@@ -107,8 +107,10 @@ varying vec3 vTint;
 ${HASH}
 void main() {
   float t = uTime + vHolo.y * 100.0;
-  // strongest at the projector, fading up into the figure
-  float rise = pow(1.0 - vUv.y, 1.5);
+  // strongest at the projector, fading up into the figure. Interpolated uv.y
+  // can overshoot 1 by a hair, and pow of a negative base is NaN, which the
+  // bloom spreads into a flickering black rectangle.
+  float rise = pow(max(1.0 - vUv.y, 0.0), 1.5);
   // soft streaks of light running up the beam
   float streaks = 0.75 + 0.25 * sin(vUv.x * 6.2832 * 7.0 + sin(vUv.x * 19.0)) * sin(vUv.y * 9.0 - t * 2.0);
   float flicker = 0.95 + 0.05 * holoHash(floor(t * 18.0));
