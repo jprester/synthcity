@@ -171,7 +171,7 @@ describe('districts', () => {
     const count = (k: BlockObject['kind']) => objectsOf(b, [k]).length;
     return {
       buildings: buildings.length,
-      towers: buildings.filter((o) => o.model.startsWith('s_05')).length,
+      towers: buildings.filter((o) => o.model.startsWith('s_05') || o.model.startsWith('skyscraper')).length,
       meanHeight: buildings.reduce((sum, o) => sum + o.scaleY, 0) / buildings.length,
       adsPerBuilding: count('sign') / buildings.length,
       smoke: count('smoke'),

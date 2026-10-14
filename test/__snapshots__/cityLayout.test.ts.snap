@@ -735,7 +735,7 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   },
   "-5,0": {
     "buildings": [
-      "s_04_03/building_01 @(-696,0,64) ry=0 s=(1,1.125,1)",
+      "highrise_03/building_01 @(-696,0,64) ry=0 s=(1,1.125,1)",
     ],
     "decorations": [],
     "ground": [
@@ -816,7 +816,7 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   },
   "-6,-1": {
     "buildings": [
-      "s_04_01/building_02 @(-848,0,-88) ry=-1.571 s=(1,0.897,1)",
+      "highrise_01/building_02 @(-848,0,-88) ry=-1.571 s=(1,0.897,1)",
     ],
     "decorations": [],
     "ground": [
@@ -893,7 +893,7 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   },
   "-6,0": {
     "buildings": [
-      "s_04_01/building_05 @(-848,0,64) ry=1.571 s=(1,0.981,1)",
+      "highrise_01/building_05 @(-848,0,64) ry=1.571 s=(1,0.981,1)",
       "storefronts/storefronts @(-772,0,140) ry=0 s=(1,1,1)",
     ],
     "decorations": [],
@@ -1431,7 +1431,7 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   },
   "2,3": {
     "buildings": [
-      "s_04_02/building_05 @(368,0,520) ry=0 s=(1,0.742,1)",
+      "highrise_02/building_05 @(368,0,520) ry=0 s=(1,0.742,1)",
     ],
     "decorations": [],
     "ground": [
@@ -1754,7 +1754,7 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   },
   "4,4": {
     "buildings": [
-      "s_05_03/building_01 @(672,0,672) ry=-1.571 s=(1,1.037,1)",
+      "skyscraper_03/building_01 @(672,0,672) ry=-1.571 s=(1,1.037,1)",
       "storefronts/building_02 @(748,0,748) ry=0 s=(1,1,1)",
     ],
     "decorations": [],
@@ -1764,7 +1764,7 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   },
   "4,5": {
     "buildings": [
-      "s_04_02/building_05 @(672,0,824) ry=0 s=(1,1.133,1)",
+      "highrise_02/building_05 @(672,0,824) ry=0 s=(1,1.133,1)",
     ],
     "decorations": [],
     "ground": [
@@ -1773,7 +1773,7 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   },
   "4,6": {
     "buildings": [
-      "s_04_01/building_01 @(672,0,976) ry=0 s=(1,1.14,1)",
+      "highrise_01/building_01 @(672,0,976) ry=0 s=(1,1.14,1)",
       "storefronts/building_07 @(748,0,1052) ry=0 s=(1,1,1)",
     ],
     "decorations": [],
@@ -1912,7 +1912,7 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   },
   "5,4": {
     "buildings": [
-      "s_04_01/building_05 @(824,0,672) ry=-1.571 s=(1,1.363,1)",
+      "highrise_01/building_05 @(824,0,672) ry=-1.571 s=(1,1.363,1)",
     ],
     "decorations": [],
     "ground": [
@@ -1921,7 +1921,7 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   },
   "5,5": {
     "buildings": [
-      "s_04_02/building_01 @(824,0,824) ry=0 s=(1,1.141,1)",
+      "highrise_02/building_01 @(824,0,824) ry=0 s=(1,1.141,1)",
     ],
     "decorations": [],
     "ground": [
@@ -2082,7 +2082,7 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   },
   "6,4": {
     "buildings": [
-      "s_05_01/building_05 @(976,0,672) ry=-1.571 s=(1,1.379,1)",
+      "skyscraper_01/building_05 @(976,0,672) ry=-1.571 s=(1,1.379,1)",
       "storefronts/building_02 @(1052,0,748) ry=0 s=(1,1,1)",
     ],
     "decorations": [],
@@ -2175,7 +2175,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-1,-4": {
     "buildings": [
-      "s_04_01/building_01 @(-88,0,-544) ry=0 s=(1,1.131,1)",
+      "highrise_01/building_01 @(-88,0,-544) ry=0 s=(1,1.131,1)",
     ],
     "decorations": [],
     "ground": [
@@ -2214,7 +2214,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-1,0": {
     "buildings": [
-      "s_05_02/building_04 @(-88,0,64) ry=0 s=(1,1.394,1)",
+      "skyscraper_02/building_04 @(-88,0,64) ry=0 s=(1,1.394,1)",
     ],
     "decorations": [],
     "ground": [
@@ -2223,7 +2223,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-1,1": {
     "buildings": [
-      "s_04_03/building_04 @(-88,0,216) ry=0 s=(1,1.203,1)",
+      "highrise_03/building_04 @(-88,0,216) ry=0 s=(1,1.203,1)",
     ],
     "decorations": [],
     "ground": [
@@ -2232,7 +2232,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-1,2": {
     "buildings": [
-      "s_04_02/building_10 @(-88,0,368) ry=0 s=(1,1.173,1)",
+      "highrise_02/building_10 @(-88,0,368) ry=0 s=(1,1.173,1)",
     ],
     "decorations": [],
     "ground": [
@@ -2379,7 +2379,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-2,0": {
     "buildings": [
-      "s_05_02/building_03 @(-240,0,64) ry=0 s=(1,1.613,1)",
+      "skyscraper_02/building_03 @(-240,0,64) ry=0 s=(1,1.613,1)",
       "storefronts/building_07 @(-164,0,140) ry=0 s=(1,1,1)",
     ],
     "decorations": [],
@@ -2389,7 +2389,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-2,1": {
     "buildings": [
-      "s_05_03/building_01 @(-240,0,216) ry=0 s=(1,1.537,1)",
+      "skyscraper_03/building_01 @(-240,0,216) ry=0 s=(1,1.537,1)",
     ],
     "decorations": [],
     "ground": [
@@ -2398,7 +2398,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-2,2": {
     "buildings": [
-      "s_05_03/building_02 @(-240,0,368) ry=-1.571 s=(1,1.416,1)",
+      "skyscraper_03/building_02 @(-240,0,368) ry=-1.571 s=(1,1.416,1)",
       "storefronts/storefronts @(-164,0,444) ry=0 s=(1,1,1)",
     ],
     "decorations": [],
@@ -2408,7 +2408,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-2,3": {
     "buildings": [
-      "s_04_01/building_02 @(-240,0,520) ry=0 s=(1,1.557,1)",
+      "highrise_01/building_02 @(-240,0,520) ry=0 s=(1,1.557,1)",
     ],
     "decorations": [],
     "ground": [
@@ -2417,7 +2417,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-2,4": {
     "buildings": [
-      "s_04_01/building_05 @(-240,0,672) ry=0 s=(1,1.365,1)",
+      "highrise_01/building_05 @(-240,0,672) ry=0 s=(1,1.365,1)",
       "storefronts/building_02 @(-164,0,748) ry=0 s=(1,1,1)",
     ],
     "decorations": [],
@@ -2537,7 +2537,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-3,0": {
     "buildings": [
-      "s_04_01/building_03 @(-392,0,64) ry=1.571 s=(1,1.687,1)",
+      "highrise_01/building_03 @(-392,0,64) ry=1.571 s=(1,1.687,1)",
     ],
     "decorations": [],
     "ground": [
@@ -2546,7 +2546,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-3,1": {
     "buildings": [
-      "s_05_01/building_03 @(-392,0,216) ry=-1.571 s=(1,1.569,1)",
+      "skyscraper_01/building_03 @(-392,0,216) ry=-1.571 s=(1,1.569,1)",
     ],
     "decorations": [],
     "ground": [
@@ -2555,7 +2555,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-3,2": {
     "buildings": [
-      "s_05_03/building_05 @(-392,0,368) ry=-1.571 s=(1,1.219,1)",
+      "skyscraper_03/building_05 @(-392,0,368) ry=-1.571 s=(1,1.219,1)",
     ],
     "decorations": [],
     "ground": [
@@ -2564,7 +2564,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-3,3": {
     "buildings": [
-      "s_04_03/building_04 @(-392,0,520) ry=0 s=(1,1.568,1)",
+      "highrise_03/building_04 @(-392,0,520) ry=0 s=(1,1.568,1)",
     ],
     "decorations": [],
     "ground": [
@@ -2573,7 +2573,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-3,4": {
     "buildings": [
-      "s_05_02/building_02 @(-392,0,672) ry=1.571 s=(1,1.531,1)",
+      "skyscraper_02/building_02 @(-392,0,672) ry=1.571 s=(1,1.531,1)",
     ],
     "decorations": [],
     "ground": [
@@ -2582,7 +2582,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-3,5": {
     "buildings": [
-      "s_04_03/building_02 @(-392,0,824) ry=1.571 s=(1,1.565,1)",
+      "highrise_03/building_02 @(-392,0,824) ry=1.571 s=(1,1.565,1)",
     ],
     "decorations": [],
     "ground": [
@@ -2591,7 +2591,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-3,6": {
     "buildings": [
-      "s_04_01/building_04 @(-392,0,976) ry=-1.571 s=(1,1.348,1)",
+      "highrise_01/building_04 @(-392,0,976) ry=-1.571 s=(1,1.348,1)",
     ],
     "decorations": [],
     "ground": [
@@ -2687,7 +2687,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-4,0": {
     "buildings": [
-      "s_04_02/building_05 @(-544,0,64) ry=1.571 s=(1,1.313,1)",
+      "highrise_02/building_05 @(-544,0,64) ry=1.571 s=(1,1.313,1)",
       "storefronts/building_07 @(-468,0,140) ry=0 s=(1,1,1)",
     ],
     "decorations": [],
@@ -2697,7 +2697,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-4,1": {
     "buildings": [
-      "s_05_01/building_03 @(-544,0,216) ry=0 s=(1,1.51,1)",
+      "skyscraper_01/building_03 @(-544,0,216) ry=0 s=(1,1.51,1)",
     ],
     "decorations": [],
     "ground": [
@@ -2706,7 +2706,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-4,2": {
     "buildings": [
-      "s_05_01/building_03 @(-544,0,368) ry=0 s=(1,1.509,1)",
+      "skyscraper_01/building_03 @(-544,0,368) ry=0 s=(1,1.509,1)",
       "storefronts/building_07 @(-468,0,444) ry=0 s=(1,1,1)",
     ],
     "decorations": [],
@@ -2716,7 +2716,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-4,3": {
     "buildings": [
-      "s_05_03/building_08 @(-544,0,520) ry=1.571 s=(1,1.689,1)",
+      "skyscraper_03/building_08 @(-544,0,520) ry=1.571 s=(1,1.689,1)",
     ],
     "decorations": [],
     "ground": [
@@ -2725,7 +2725,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-4,4": {
     "buildings": [
-      "s_05_03/building_05 @(-544,0,672) ry=-1.571 s=(1,1.392,1)",
+      "skyscraper_03/building_05 @(-544,0,672) ry=-1.571 s=(1,1.392,1)",
       "storefronts/building_03 @(-468,0,748) ry=0 s=(1,1,1)",
     ],
     "decorations": [],
@@ -2735,7 +2735,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-4,5": {
     "buildings": [
-      "s_04_02/building_09 @(-544,0,824) ry=0 s=(1,1.451,1)",
+      "highrise_02/building_09 @(-544,0,824) ry=0 s=(1,1.451,1)",
     ],
     "decorations": [],
     "ground": [
@@ -2744,7 +2744,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-4,6": {
     "buildings": [
-      "s_04_01/building_05 @(-544,0,976) ry=-1.571 s=(1,1.64,1)",
+      "highrise_01/building_05 @(-544,0,976) ry=-1.571 s=(1,1.64,1)",
       "storefronts/building_02 @(-468,0,1052) ry=0 s=(1,1,1)",
     ],
     "decorations": [],
@@ -2754,7 +2754,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-5,-1": {
     "buildings": [
-      "s_04_01/building_08 @(-696,0,-88) ry=1.571 s=(1,1.647,1)",
+      "highrise_01/building_08 @(-696,0,-88) ry=1.571 s=(1,1.647,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3107,7 +3107,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "0,-1": {
     "buildings": [
-      "s_05_02/building_01 @(64,0,-88) ry=0 s=(1,1.6,1)",
+      "skyscraper_02/building_01 @(64,0,-88) ry=0 s=(1,1.6,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3116,7 +3116,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "0,-2": {
     "buildings": [
-      "s_05_01/building_05 @(64,0,-240) ry=0 s=(1,1.637,1)",
+      "skyscraper_01/building_05 @(64,0,-240) ry=0 s=(1,1.637,1)",
       "storefronts/storefronts @(140,0,-164) ry=0 s=(1,1,1)",
     ],
     "decorations": [],
@@ -3126,7 +3126,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "0,-3": {
     "buildings": [
-      "s_05_01/building_02 @(64,0,-392) ry=-1.571 s=(1,1.245,1)",
+      "skyscraper_01/building_02 @(64,0,-392) ry=-1.571 s=(1,1.245,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3135,7 +3135,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "0,-4": {
     "buildings": [
-      "s_05_03/building_04 @(64,0,-544) ry=0 s=(1,1.376,1)",
+      "skyscraper_03/building_04 @(64,0,-544) ry=0 s=(1,1.376,1)",
       "storefronts/building_03 @(140,0,-468) ry=0 s=(1,1,1)",
     ],
     "decorations": [],
@@ -3167,7 +3167,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "0,0": {
     "buildings": [
-      "s_04_01/building_02 @(64,0,64) ry=0 s=(1,1.537,1)",
+      "highrise_01/building_02 @(64,0,64) ry=0 s=(1,1.537,1)",
       "storefronts/building_02 @(140,0,140) ry=0 s=(1,1,1)",
     ],
     "decorations": [],
@@ -3252,7 +3252,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "1,-1": {
     "buildings": [
-      "s_05_01/building_03 @(216,0,-88) ry=0 s=(1,1.568,1)",
+      "skyscraper_01/building_03 @(216,0,-88) ry=0 s=(1,1.568,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3261,7 +3261,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "1,-2": {
     "buildings": [
-      "s_05_03/building_05 @(216,0,-240) ry=0 s=(1,1.501,1)",
+      "skyscraper_03/building_05 @(216,0,-240) ry=0 s=(1,1.501,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3270,7 +3270,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "1,-3": {
     "buildings": [
-      "s_05_03/building_05 @(216,0,-392) ry=0 s=(1,1.558,1)",
+      "skyscraper_03/building_05 @(216,0,-392) ry=0 s=(1,1.558,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3279,7 +3279,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "1,-4": {
     "buildings": [
-      "s_05_03/building_04 @(216,0,-544) ry=-1.571 s=(1,1.21,1)",
+      "skyscraper_03/building_04 @(216,0,-544) ry=-1.571 s=(1,1.21,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3318,7 +3318,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "1,0": {
     "buildings": [
-      "s_05_03/building_01 @(216,0,64) ry=-1.571 s=(1,1.59,1)",
+      "skyscraper_03/building_01 @(216,0,64) ry=-1.571 s=(1,1.59,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3403,7 +3403,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "2,-1": {
     "buildings": [
-      "s_05_02/building_04 @(368,0,-88) ry=0 s=(1,1.667,1)",
+      "skyscraper_02/building_04 @(368,0,-88) ry=0 s=(1,1.667,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3412,7 +3412,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "2,-2": {
     "buildings": [
-      "s_05_02/building_05 @(368,0,-240) ry=-1.571 s=(1,1.7,1)",
+      "skyscraper_02/building_05 @(368,0,-240) ry=-1.571 s=(1,1.7,1)",
       "storefronts/building_07 @(444,0,-164) ry=0 s=(1,1,1)",
     ],
     "decorations": [],
@@ -3422,7 +3422,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "2,-3": {
     "buildings": [
-      "s_05_03/building_05 @(368,0,-392) ry=-1.571 s=(1,1.479,1)",
+      "skyscraper_03/building_05 @(368,0,-392) ry=-1.571 s=(1,1.479,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3431,7 +3431,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "2,-4": {
     "buildings": [
-      "s_04_02/building_01 @(368,0,-544) ry=1.571 s=(1,1.256,1)",
+      "highrise_02/building_01 @(368,0,-544) ry=1.571 s=(1,1.256,1)",
       "storefronts/storefronts @(444,0,-468) ry=0 s=(1,1,1)",
     ],
     "decorations": [],
@@ -3466,7 +3466,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "2,0": {
     "buildings": [
-      "s_05_01/building_04 @(368,0,64) ry=0 s=(1,1.395,1)",
+      "skyscraper_01/building_04 @(368,0,64) ry=0 s=(1,1.395,1)",
       "storefronts/building_07 @(444,0,140) ry=0 s=(1,1,1)",
     ],
     "decorations": [],
@@ -3476,7 +3476,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "2,1": {
     "buildings": [
-      "s_04_02/building_01 @(368,0,216) ry=-1.571 s=(1,1.309,1)",
+      "highrise_02/building_01 @(368,0,216) ry=-1.571 s=(1,1.309,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3539,7 +3539,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "2,6": {
     "buildings": [
-      "s_04_03/building_09 @(368,0,976) ry=0 s=(1,1.621,1)",
+      "highrise_03/building_09 @(368,0,976) ry=0 s=(1,1.621,1)",
       "storefronts/storefronts @(444,0,1052) ry=0 s=(1,1,1)",
     ],
     "decorations": [],
@@ -3549,7 +3549,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "3,-1": {
     "buildings": [
-      "s_05_03/building_03 @(520,0,-88) ry=-1.571 s=(1,1.202,1)",
+      "skyscraper_03/building_03 @(520,0,-88) ry=-1.571 s=(1,1.202,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3558,7 +3558,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "3,-2": {
     "buildings": [
-      "s_05_03/building_04 @(520,0,-240) ry=1.571 s=(1,1.15,1)",
+      "skyscraper_03/building_04 @(520,0,-240) ry=1.571 s=(1,1.15,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3567,7 +3567,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "3,-3": {
     "buildings": [
-      "s_05_03/building_02 @(520,0,-392) ry=0 s=(1,1.153,1)",
+      "skyscraper_03/building_02 @(520,0,-392) ry=0 s=(1,1.153,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3576,7 +3576,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "3,-4": {
     "buildings": [
-      "s_05_01/building_05 @(520,0,-544) ry=0 s=(1,1.509,1)",
+      "skyscraper_01/building_05 @(520,0,-544) ry=0 s=(1,1.509,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3606,7 +3606,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "3,0": {
     "buildings": [
-      "s_04_02/building_02 @(520,0,64) ry=1.571 s=(1,1.174,1)",
+      "highrise_02/building_02 @(520,0,64) ry=1.571 s=(1,1.174,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3615,7 +3615,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "3,1": {
     "buildings": [
-      "s_04_02/building_05 @(520,0,216) ry=-1.571 s=(1,1.377,1)",
+      "highrise_02/building_05 @(520,0,216) ry=-1.571 s=(1,1.377,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3688,7 +3688,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "4,-1": {
     "buildings": [
-      "s_05_03/building_02 @(672,0,-88) ry=0 s=(1,1.306,1)",
+      "skyscraper_03/building_02 @(672,0,-88) ry=0 s=(1,1.306,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3697,7 +3697,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "4,-2": {
     "buildings": [
-      "s_05_02/building_04 @(672,0,-240) ry=0 s=(1,0.991,1)",
+      "skyscraper_02/building_04 @(672,0,-240) ry=0 s=(1,0.991,1)",
       "storefronts/building_07 @(748,0,-164) ry=0 s=(1,1,1)",
     ],
     "decorations": [],
@@ -3707,7 +3707,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "4,-3": {
     "buildings": [
-      "s_05_01/building_03 @(672,0,-392) ry=0 s=(1,1.117,1)",
+      "skyscraper_01/building_03 @(672,0,-392) ry=0 s=(1,1.117,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3716,7 +3716,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "4,-4": {
     "buildings": [
-      "s_05_01/building_01 @(672,0,-544) ry=1.571 s=(1,1.19,1)",
+      "skyscraper_01/building_01 @(672,0,-544) ry=1.571 s=(1,1.19,1)",
       "storefronts/storefronts @(748,0,-468) ry=0 s=(1,1,1)",
     ],
     "decorations": [],
@@ -3750,7 +3750,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "4,0": {
     "buildings": [
-      "s_05_02/building_02 @(672,0,64) ry=-1.571 s=(1,1.496,1)",
+      "skyscraper_02/building_02 @(672,0,64) ry=-1.571 s=(1,1.496,1)",
       "storefronts/building_02 @(748,0,140) ry=0 s=(1,1,1)",
     ],
     "decorations": [],
@@ -3760,7 +3760,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "4,1": {
     "buildings": [
-      "s_04_01/building_02 @(672,0,216) ry=-1.571 s=(1,1.456,1)",
+      "highrise_01/building_02 @(672,0,216) ry=-1.571 s=(1,1.456,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3849,7 +3849,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "5,-2": {
     "buildings": [
-      "s_04_02/building_01 @(824,0,-240) ry=1.571 s=(1,1.12,1)",
+      "highrise_02/building_01 @(824,0,-240) ry=1.571 s=(1,1.12,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3858,7 +3858,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "5,-3": {
     "buildings": [
-      "s_04_02/building_01 @(824,0,-392) ry=0 s=(1,1.351,1)",
+      "highrise_02/building_01 @(824,0,-392) ry=0 s=(1,1.351,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3901,7 +3901,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "5,0": {
     "buildings": [
-      "s_04_03/building_02 @(824,0,64) ry=0 s=(1,1.389,1)",
+      "highrise_03/building_02 @(824,0,64) ry=0 s=(1,1.389,1)",
     ],
     "decorations": [],
     "ground": [
@@ -3910,7 +3910,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "5,1": {
     "buildings": [
-      "s_04_01/building_04 @(824,0,216) ry=-1.571 s=(1,1.476,1)",
+      "highrise_01/building_04 @(824,0,216) ry=-1.571 s=(1,1.476,1)",
     ],
     "decorations": [],
     "ground": [
@@ -4074,7 +4074,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "6,1": {
     "buildings": [
-      "s_04_02/building_05 @(976,0,216) ry=-1.571 s=(1,1.399,1)",
+      "highrise_02/building_05 @(976,0,216) ry=-1.571 s=(1,1.399,1)",
     ],
     "decorations": [],
     "ground": [
@@ -4083,7 +4083,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "6,2": {
     "buildings": [
-      "s_04_03/building_05 @(976,0,368) ry=-1.571 s=(1,1.195,1)",
+      "highrise_03/building_05 @(976,0,368) ry=-1.571 s=(1,1.195,1)",
       "storefronts/storefronts @(1052,0,444) ry=0 s=(1,1,1)",
     ],
     "decorations": [],

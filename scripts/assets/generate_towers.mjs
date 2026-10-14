@@ -24,6 +24,8 @@ const V_PER_UNIT = 0.009;
 const STRIPS = [0.6, 0.86]; // both lit strips with a plate margin each side
 const PLATE = [0.86, 0.98]; // plain metal plate
 const PLATE_NARROW = [0.72, 0.78]; // the plate between the strips
+const COLUMN_SPAN = 0.46; // widest u span of window wall in one piece (about 55 units)
+const FIN = { width: 1.6, depth: 1.5 }; // metal fins over the seams between window columns
 const BEACON = 0.6; // beacon cube size: small, the bloom makes them read larger
 
 // ---- geometry ----
@@ -105,40 +107,75 @@ function outline({ x, z, w, d, chamfer = 0 }) {
 // or a panel-half region stretched across the wall
 function wallU(width, region) {
   if (region === 'windows') {
-    const span = Math.min(width * U_PER_UNIT, 0.48);
+    const span = Math.min(width * U_PER_UNIT, COLUMN_SPAN);
     return [0.25 - span / 2, 0.25 + span / 2];
   }
   return region;
 }
 
-// a prism over an outline from y0 to y1: walls in `region`, a plate roof
+// a wall quad from a to b ([x, z]), y0 to y1, facing `out`
+function wall(mesh, a, b, y0, y1, [u0, u1], out) {
+  mesh.quad(
+    [
+      [a[0], y0, a[1]],
+      [b[0], y0, b[1]],
+      [b[0], y1, b[1]],
+      [a[0], y1, a[1]],
+    ],
+    [
+      [u0, y0 * V_PER_UNIT],
+      [u1, y0 * V_PER_UNIT],
+      [u1, y1 * V_PER_UNIT],
+      [u0, y1 * V_PER_UNIT],
+    ],
+    out,
+  );
+}
+
+// a prism over an outline from y0 to y1: walls in `region`, a plate roof.
+// The window half of the texture covers about 57 units of wall and can't
+// repeat sideways (the other half is panels), so wider window walls are split
+// into equal columns with a metal fin over each seam.
 function prism(mesh, box, y0, y1, region = 'windows', roof = true) {
   const pts = outline(box);
-  const cx = box.x;
-  const cz = box.z;
   for (let i = 0; i < pts.length; i++) {
     const a = pts[i];
     const b = pts[(i + 1) % pts.length];
     const width = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const [u0, u1] = wallU(width, region);
-    const mid = [(a[0] + b[0]) / 2 - cx, 0, (a[1] + b[1]) / 2 - cz];
-    mesh.quad(
-      [
-        [a[0], y0, a[1]],
-        [b[0], y0, b[1]],
-        [b[0], y1, b[1]],
-        [a[0], y1, a[1]],
-      ],
-      [
-        [u0, y0 * V_PER_UNIT],
-        [u1, y0 * V_PER_UNIT],
-        [u1, y1 * V_PER_UNIT],
-        [u0, y1 * V_PER_UNIT],
-      ],
-      mid,
-    );
+    const out = [(a[0] + b[0]) / 2 - box.x, 0, (a[1] + b[1]) / 2 - box.z];
+    const columns = region === 'windows' ? Math.ceil((width * U_PER_UNIT) / COLUMN_SPAN) : 1;
+    const at = (k) => [a[0] + ((b[0] - a[0]) * k) / columns, a[1] + ((b[1] - a[1]) * k) / columns];
+    for (let k = 0; k < columns; k++) {
+      wall(mesh, at(k), at(k + 1), y0, y1, wallU(width / columns, region), out);
+    }
+    for (let k = 1; k < columns; k++) fin(mesh, at(k), [b[0] - a[0], b[1] - a[1]], out, y0, y1);
   }
   if (roof) cap(mesh, box, y1);
+}
+
+// a thin metal fin standing out of a wall at point p (along `along`, facing out)
+function fin(mesh, p, along, out, y0, y1) {
+  const l = Math.hypot(along[0], along[1]);
+  const t = [along[0] / l, along[1] / l];
+  const n = [t[1], -t[0]];
+  if (n[0] * out[0] + n[1] * out[2] < 0) n.splice(0, 2, -n[0], -n[1]);
+  const half = FIN.width / 2;
+  const corner = (s, d) => [p[0] + t[0] * s + n[0] * d, p[1] + t[1] * s + n[1] * d];
+  const [a, b, c, d] = [corner(-half, 0), corner(-half, FIN.depth), corner(half, FIN.depth), corner(half, 0)];
+  wall(mesh, a, b, y0, y1, PLATE_NARROW, [-t[0], 0, -t[1]]);
+  wall(mesh, b, c, y0, y1, PLATE_NARROW, [n[0], 0, n[1]]);
+  wall(mesh, c, d, y0, y1, PLATE_NARROW, [t[0], 0, t[1]]);
+  const [u0, u1] = PLATE_NARROW;
+  mesh.quad(
+    [a, b, c, d].map(([x, z]) => [x, y1, z]),
+    [
+      [u0, 0],
+      [u0, 0.02],
+      [u1, 0.02],
+      [u1, 0],
+    ],
+    [0, 1, 0],
+  );
 }
 
 // a flat plate roof over an outline (a fan from its centre)
@@ -211,14 +248,20 @@ function cube(mesh, x, y, z, size) {
 
 // ---- towers ----
 
-// A tower from its spec: tiers bottom to top (box + height) with ledges
-// between them, pilasters on tiers, then on the roof an optional cap and
-// crown, rooftop boxes (plant, an antenna) and red beacons on the cap's corners
-// or the antenna's tip.
+// A building from its spec: one or more masses, each standing at its own
+// base height y (default 0): tiers bottom to top (box + height) with ledges
+// between them, pilasters on tiers, then on the roof rooftop boxes (plant), an
+// optional cap and crown with red beacons on the cap's corners, and an
+// optional antenna with a beacon on its tip.
 function tower(spec) {
   const building = new Mesh();
   const lights = new Mesh();
-  let y = 0;
+  for (const m of spec.masses ?? [spec]) mass(building, lights, { ledge: spec.ledge, ...m });
+  return { building, lights };
+}
+
+function mass(building, lights, spec) {
+  let y = spec.y ?? 0;
   const tiers = [];
   spec.tiers.forEach((t, i) => {
     const y0 = y;
@@ -233,12 +276,12 @@ function tower(spec) {
       y += spec.ledge;
     }
   });
-  for (const p of spec.pilasters) {
+  for (const p of spec.pilasters ?? []) {
     const t = tiers[p.tier];
     pilaster(building, t, { ...p, y0: t.y0 + p.from * t.h, y1: t.y0 + p.to * t.h });
   }
   const roof = y;
-  for (const box of spec.roof) prism(building, box, roof, roof + box.h, PLATE);
+  for (const box of spec.roof ?? []) prism(building, box, roof, roof + box.h, PLATE);
   if (spec.cap) {
     const c = spec.cap;
     prism(building, c, roof, roof + c.h, PLATE);
@@ -254,10 +297,11 @@ function tower(spec) {
   }
   if (spec.antenna) {
     const a = spec.antenna;
-    prism(building, { x: a.x, z: a.z, w: 1, d: 1 }, roof, roof + a.h, PLATE_NARROW);
-    cube(lights, a.x, roof + a.h, a.z, BEACON);
+    const base = roof + (a.onCrown && spec.cap ? spec.cap.h + (spec.crown?.h ?? 0) : 0);
+    const w = a.w ?? 1;
+    prism(building, { x: a.x, z: a.z, w, d: w }, base, base + a.h, PLATE_NARROW);
+    cube(lights, a.x, base + a.h, a.z, BEACON);
   }
-  return { building, lights };
 }
 
 export const TOWERS = {
@@ -333,6 +377,179 @@ export const TOWERS = {
     pilasters: [{ tier: 0, side: '+z', at: 8, width: 10, from: 0.05, to: 1 }],
     roof: [{ x: -4, z: 2, w: 12, d: 10, h: 4 }],
     antenna: { x: 6, z: -8, h: 16 },
+  },
+
+  // ---- big blocks, for big lots (128-unit blocks; the original s_04_01..03) ----
+
+  // a podium carrying two slabs of different heights
+  highrise_01: {
+    ledge: 3,
+    masses: [
+      {
+        tiers: [{ x: 0, z: 0, w: 112, d: 100, h: 64, chamfer: 6 }],
+        pilasters: [
+          { tier: 0, side: '+z', at: -30, width: 14, from: 0.1, to: 1 },
+          { tier: 0, side: '+z', at: 30, width: 14, from: 0.1, to: 1 },
+        ],
+      },
+      {
+        y: 64,
+        tiers: [
+          { x: -27, z: -4, w: 50, d: 80, h: 170, chamfer: 4 },
+          { x: -27, z: -6, w: 46, d: 72, h: 150, chamfer: 4 },
+        ],
+        pilasters: [{ tier: 0, side: '-x', at: 14, width: 12, from: 0, to: 0.9 }],
+        roof: [
+          { x: -34, z: -20, w: 16, d: 12, h: 7 },
+          { x: -20, z: 12, w: 12, d: 18, h: 10, chamfer: 1 },
+        ],
+      },
+      {
+        y: 64,
+        tiers: [
+          { x: 30, z: 8, w: 44, d: 64, h: 220, chamfer: 4 },
+          { x: 30, z: 6, w: 40, d: 56, h: 120, chamfer: 4 },
+          { x: 30, z: 6, w: 32, d: 44, h: 50, chamfer: 3 },
+        ],
+        pilasters: [
+          { tier: 0, side: '+x', at: -12, width: 12, from: 0.1, to: 1 },
+          { tier: 1, side: '+z', at: 0, width: 12, from: 0, to: 0.8 },
+        ],
+        cap: { x: 30, z: 6, w: 18, d: 24, h: 7, chamfer: 2 },
+        crown: { x: 30, z: 6, w: 8, d: 12, h: 6, chamfer: 1 },
+      },
+    ],
+  },
+  // a chunky block stepping in four times
+  highrise_02: {
+    ledge: 3,
+    tiers: [
+      { x: 0, z: 0, w: 116, d: 106, h: 130, chamfer: 10 },
+      { x: -2, z: 2, w: 102, d: 92, h: 125, chamfer: 9 },
+      { x: -2, z: 2, w: 86, d: 78, h: 110, chamfer: 8 },
+      { x: 0, z: 0, w: 64, d: 58, h: 90, chamfer: 6 },
+    ],
+    pilasters: [
+      { tier: 0, side: '-z', at: -24, width: 14, from: 0.05, to: 1 },
+      { tier: 0, side: '-z', at: 24, width: 14, from: 0.05, to: 1 },
+      { tier: 1, side: '+x', at: 0, width: 14, from: 0, to: 1 },
+      { tier: 2, side: '-x', at: 10, width: 12, from: 0.1, to: 1 },
+      { tier: 3, side: '+z', at: -8, width: 12, from: 0, to: 0.85 },
+    ],
+    roof: [{ x: -16, z: -12, w: 18, d: 14, h: 8 }],
+    cap: { x: 8, z: 6, w: 26, d: 22, h: 8, chamfer: 2 },
+    crown: { x: 8, z: 6, w: 12, d: 10, h: 6, chamfer: 1 },
+  },
+  // a low wing and a tall slab on a shared podium
+  highrise_03: {
+    ledge: 3,
+    masses: [
+      {
+        tiers: [{ x: 0, z: 0, w: 110, d: 96, h: 48, chamfer: 5 }],
+        pilasters: [{ tier: 0, side: '+x', at: 20, width: 14, from: 0.1, to: 1 }],
+      },
+      {
+        y: 48,
+        tiers: [
+          { x: -20, z: -14, w: 66, d: 62, h: 160, chamfer: 6 },
+          { x: -20, z: -14, w: 60, d: 56, h: 150, chamfer: 6 },
+          { x: -22, z: -12, w: 50, d: 46, h: 110, chamfer: 5 },
+        ],
+        pilasters: [
+          { tier: 0, side: '-z', at: 10, width: 14, from: 0, to: 1 },
+          { tier: 1, side: '-x', at: -8, width: 12, from: 0, to: 1 },
+          { tier: 2, side: '-z', at: 0, width: 12, from: 0.1, to: 0.9 },
+        ],
+        cap: { x: -22, z: -12, w: 24, d: 22, h: 7, chamfer: 2 },
+        antenna: { x: -22, z: -12, h: 40, w: 1.5, onCrown: true },
+      },
+      {
+        y: 48,
+        tiers: [{ x: 30, z: 26, w: 42, d: 40, h: 150, chamfer: 4 }],
+        roof: [{ x: 30, z: 26, w: 16, d: 14, h: 8 }],
+      },
+    ],
+  },
+
+  // ---- towers, for the densest big lots (the original s_05_01..03) ----
+
+  // a square tower stepping in, a crown and a spire
+  skyscraper_01: {
+    ledge: 3,
+    tiers: [
+      { x: 0, z: 0, w: 100, d: 100, h: 150, chamfer: 14 },
+      { x: 0, z: 0, w: 88, d: 88, h: 140, chamfer: 12 },
+      { x: 0, z: 0, w: 74, d: 74, h: 120, chamfer: 10 },
+      { x: 0, z: 0, w: 56, d: 56, h: 90, chamfer: 8 },
+    ],
+    pilasters: [
+      { tier: 0, side: '+x', at: 0, width: 16, from: 0, to: 1 },
+      { tier: 0, side: '-x', at: 0, width: 16, from: 0, to: 1 },
+      { tier: 1, side: '+z', at: 0, width: 14, from: 0, to: 1 },
+      { tier: 1, side: '-z', at: 0, width: 14, from: 0, to: 1 },
+      { tier: 2, side: '+x', at: 0, width: 12, from: 0, to: 1 },
+      { tier: 3, side: '-z', at: 0, width: 12, from: 0, to: 0.9 },
+    ],
+    cap: { x: 0, z: 0, w: 32, d: 32, h: 10, chamfer: 4 },
+    crown: { x: 0, z: 0, w: 16, d: 16, h: 12, chamfer: 3 },
+    antenna: { x: 0, z: 0, h: 70, w: 2, onCrown: true },
+  },
+  // twin towers of different heights on a base
+  skyscraper_02: {
+    ledge: 3,
+    masses: [
+      {
+        tiers: [{ x: 0, z: 0, w: 112, d: 92, h: 80, chamfer: 8 }],
+        pilasters: [
+          { tier: 0, side: '+z', at: 0, width: 16, from: 0.1, to: 1 },
+          { tier: 0, side: '-z', at: 0, width: 16, from: 0.1, to: 1 },
+        ],
+      },
+      {
+        y: 80,
+        tiers: [
+          { x: -27, z: 0, w: 50, d: 72, h: 220, chamfer: 6 },
+          { x: -27, z: 0, w: 46, d: 64, h: 160, chamfer: 6 },
+          { x: -27, z: 0, w: 38, d: 50, h: 90, chamfer: 5 },
+        ],
+        pilasters: [
+          { tier: 0, side: '-x', at: 0, width: 14, from: 0, to: 1 },
+          { tier: 1, side: '-x', at: 0, width: 12, from: 0, to: 1 },
+        ],
+        cap: { x: -27, z: 0, w: 20, d: 26, h: 8, chamfer: 2 },
+        crown: { x: -27, z: 0, w: 10, d: 12, h: 8, chamfer: 1 },
+        antenna: { x: -27, z: 0, h: 50, w: 1.5, onCrown: true },
+      },
+      {
+        y: 80,
+        tiers: [
+          { x: 30, z: 0, w: 44, d: 64, h: 200, chamfer: 6 },
+          { x: 30, z: 0, w: 38, d: 54, h: 110, chamfer: 5 },
+        ],
+        pilasters: [{ tier: 0, side: '+x', at: 0, width: 14, from: 0, to: 1 }],
+        cap: { x: 30, z: 0, w: 18, d: 24, h: 7, chamfer: 2 },
+      },
+    ],
+  },
+  // a slender octagon tapering to a needle
+  skyscraper_03: {
+    ledge: 3,
+    tiers: [
+      { x: 0, z: 0, w: 84, d: 84, h: 190, chamfer: 22 },
+      { x: 0, z: 0, w: 74, d: 74, h: 160, chamfer: 19 },
+      { x: 0, z: 0, w: 62, d: 62, h: 130, chamfer: 16 },
+      { x: 0, z: 0, w: 46, d: 46, h: 70, chamfer: 12 },
+    ],
+    pilasters: [
+      { tier: 0, side: '+z', at: 0, width: 14, from: 0, to: 1 },
+      { tier: 0, side: '-z', at: 0, width: 14, from: 0, to: 1 },
+      { tier: 1, side: '+x', at: 0, width: 12, from: 0, to: 1 },
+      { tier: 1, side: '-x', at: 0, width: 12, from: 0, to: 1 },
+      { tier: 2, side: '+z', at: 0, width: 12, from: 0, to: 1 },
+    ],
+    cap: { x: 0, z: 0, w: 26, d: 26, h: 10, chamfer: 7 },
+    crown: { x: 0, z: 0, w: 12, d: 12, h: 14, chamfer: 3 },
+    antenna: { x: 0, z: 0, h: 90, w: 2, onCrown: true },
   },
 };
 

@@ -32,7 +32,8 @@ Mesh.prototype.raycast = acceleratedRaycast;
 const models = ['01', '02', '03', '04', '05']
   .flatMap((g) => ['01', '02', '03'].map((v) => `s_${g}_${v}`))
   .concat(['01', '02', '03', '04', '05', '06'].map((i) => `mega_${i}`))
-  .concat(['06', '07', '08', '09'].map((i) => `commercial_${i}`));
+  .concat(['06', '07', '08', '09'].map((i) => `commercial_${i}`))
+  .concat(['highrise', 'skyscraper'].flatMap((n) => ['01', '02', '03'].map((i) => `${n}_${i}`)));
 
 // Vertical planes by outward normal and offset. depth > 0 merges parallel
 // surfaces within ~depth units (ribbed facades) into one plane at the front-most

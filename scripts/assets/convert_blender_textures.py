@@ -2,7 +2,7 @@
 """Takes the building texture variants out of the user's earlier Blender
 exports and levels them to match the original building textures.
 
-    python3 scripts/assets/convert_blender_textures.py <dir with 2026-commercial-building-*.glb>
+    python3 scripts/assets/convert_blender_textures.py assets-src/blender-exported
 
 The exports embed building_05 variants with lit panel strips (building_05_new,
 _new2, _new3, each with an _em emissive map). They are written to

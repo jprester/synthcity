@@ -122,6 +122,9 @@ const COMMERCIAL_MODELS: Record<string, BuildingPart[]> = {
   commercial_08: [{ model: 'commercial_08_lights', material: 'beacon_red' }],
   commercial_09: [{ model: 'commercial_09_lights', material: 'beacon_red' }],
 };
+// sign chances on the generated highrises and skyscrapers, relative to the
+// district's (so a big lot carries about as many signs as with s_04/s_05)
+const GENERATED_SIGNS = { banner: 0.45, poster: 0.66, neon: 0.5 };
 const COMMERCIAL_MATERIALS = ['building_05', 'building_11', 'building_12', 'building_13'];
 const STOREFRONT_MATERIALS = ['storefronts', 'building_02', 'building_03', 'building_07'];
 const ROTATIONS = [0, 90, 180, 270];
@@ -303,20 +306,27 @@ function bigLot(
   const rotation = pick(ROTATIONS, h('rotation'));
   const scale = (1 + h('height') * 0.5) * district.heightScale;
 
+  // the generated highrises and skyscrapers (scripts/assets/generate_towers.mjs),
+  // or the original s_04 big blocks and s_05 towers
+  const generated = district.generatedBigLots;
+  const model = generated
+    ? (isTower ? 'skyscraper_0' : 'highrise_0') + variant
+    : (isTower ? 's_05_0' : 's_04_0') + variant;
   const building: BuildingObject = {
     kind: 'building',
-    model: (isTower ? 's_05_0' : 's_04_0') + variant,
+    model,
     material,
     x: lotX,
     z: lotZ,
     rotation,
     scaleY: scale,
   };
+  if (generated) building.parts = [{ model: model + '_lights', material: 'beacon_red' }];
   objects.push(building);
 
-  // the light bars sit on the model's +x face, turned by the negated rotation
+  // the light bars sit on the s_05 model's +x face, turned by the negated rotation
   let barsFace: [number, number] | null = null;
-  if (isTower && h('light-bars') < district.lightBarChance) {
+  if (isTower && !generated && h('light-bars') < district.lightBarChance) {
     const a = (-rotation * Math.PI) / 180;
     barsFace = [Math.cos(a), -Math.sin(a)];
     objects.push({
@@ -331,8 +341,18 @@ function bigLot(
   }
 
   // maybe have ads (the old parity test came out true for about 55%)
-  // skyscrapers without the ads roll still get banners
-  placeSigns(objects as SignObject[], building, seed, district, h('ads') >= district.bigAdChance, barsFace);
+  // skyscrapers without the ads roll still get banners. The generated
+  // buildings' clean walls take more signs than s_04/s_05 did; scale their
+  // chances back to the same number per lot.
+  const signStyle = generated
+    ? {
+        ...district,
+        bannerChance: district.bannerChance * GENERATED_SIGNS.banner,
+        posterChance: district.posterChance * GENERATED_SIGNS.poster,
+        neonSigns: district.neonSigns * GENERATED_SIGNS.neon,
+      }
+    : district;
+  placeSigns(objects as SignObject[], building, seed, signStyle, h('ads') >= district.bigAdChance, barsFace);
 }
 
 function topperAt(x: number, y: number, z: number, random: Random): TopperObject {

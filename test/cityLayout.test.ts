@@ -64,14 +64,14 @@ describe('city block layout', () => {
       expect(mesh.matrixWorld.elements).toEqual(mesh.matrix.elements);
       expect(mesh.matrixWorld.elements[12]).toBe(mesh.position.x);
     }
-    // ground + every collidable + wall signs
-    const signs = generateBlock({ seed: 9746, noise: world.noise, x: 0, z: 0 }).filter(
-      (o) => o.kind == 'sign',
-    );
+    // ground + every collidable + its parts (beacons) + wall signs
+    const objects = generateBlock({ seed: 9746, noise: world.noise, x: 0, z: 0 });
+    const signs = objects.filter((o) => o.kind == 'sign');
+    const parts = objects.reduce((n, o) => n + (o.kind == 'building' ? (o.parts?.length ?? 0) : 0), 0);
     expect(signs.length).toBeGreaterThan(0);
     // blade signs are two quads back to back
     const quads = signs.reduce((n, o) => n + (o.kind == 'sign' && o.mount == 'blade' ? 2 : 1), 0);
-    expect(instanced.length).toBe(block.meshes.length + block.meshesCollid.length + quads);
+    expect(instanced.length).toBe(block.meshes.length + block.meshesCollid.length + parts + quads);
   });
 
   it('builds the same meshes for a world seed regardless of Math.random', () => {

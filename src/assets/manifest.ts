@@ -90,6 +90,7 @@ const BUILDINGS = ['01', '02', '03', '04', '05'].flatMap((group) =>
 );
 
 const COMMERCIAL_MODELS = ['06', '07', '08', '09'].map((id) => `commercial_${id}`);
+const GENERATED_BIG = ['highrise', 'skyscraper'].flatMap((name) => ids(3).map((id) => `${name}_${id}`));
 
 export const MODELS: ModelEntry[] = [
   // the player's car; the OBJs face +x, the game expects -z
@@ -113,4 +114,7 @@ export const MODELS: ModelEntry[] = [
     key: `commercial_${id}_lights`,
     file: `models/commercial_${id}_lights.obj`,
   })),
+  // highrises and skyscrapers for big lots outside 'mixed', generated the same way
+  ...GENERATED_BIG.map((key) => ({ key, file: `models/${key}.obj`, collides: true })),
+  ...GENERATED_BIG.map((key) => ({ key: `${key}_lights`, file: `models/${key}_lights.obj` })),
 ];
