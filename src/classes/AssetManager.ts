@@ -28,6 +28,9 @@ import { useInstanceArt } from '../rendering/adArt.ts';
 import { beamMaterial, hologramMaterial, useHologramShading } from '../rendering/hologram.ts';
 import type { ModelEntry, TextureEntry } from '../assets/manifest.ts';
 
+// building texture sets of the commercial buildings, beyond the original ten
+const NEW_BUILDING_IDS = ['11', '12', '13'];
+
 // the geometry of an OBJ file's first mesh
 const firstGeometry = (obj: Group): BufferGeometry => (obj.children[0] as Mesh).geometry;
 
@@ -350,13 +353,35 @@ class AssetManager {
       fog: false,
     }));
     useInstanceArt(videos, this.time);
+
+    // commercial towers (after the videos, to keep material ids): building_05
+    // variants with lit panel strips, and red beacons
+    for (const id of NEW_BUILDING_IDS) {
+      this.materials['building_' + id] = new MeshPhongMaterial({
+        map: this.getTexture('building_' + id),
+        specular: 0xffffff,
+        specularMap: this.getTexture('building_05_rough'),
+        envMap: this.getTexture('env_night'),
+        emissive: 0xffffff, // hue set per world seed in setBuildingHues
+        emissiveMap: this.getTexture('building_' + id + '_em'),
+        emissiveIntensity: this.buildingWindowsEmissiveIntensity,
+        bumpMap: this.getTexture('building_' + id),
+        bumpScale: 5,
+      });
+    }
+    this.materials['beacon_red'] = new MeshPhongMaterial({
+      color: 0x000000,
+      emissive: 0xff0018,
+      emissiveIntensity: this.environment.windowLights ? 0.6 : 0.2, // subtle: the bloom spreads them
+      side: DoubleSide,
+    });
   }
 
   // Pale emissive window tint per building material, derived from the world
   // seed. Materials are created before the seed is final (it can still change
   // in the settings form), so this runs at launch.
   setBuildingHues(seed: Seed): void {
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 10 + NEW_BUILDING_IDS.length; i++) {
       const id = this.padNumber(i + 1);
       const hue = hashFloat(seed, i, 'building-hue');
       (this.materials['building_' + id] as MeshPhongMaterial).emissive.setHSL(hue, 1, 0.95, SRGBColorSpace);

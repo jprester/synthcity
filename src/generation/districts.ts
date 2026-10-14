@@ -21,6 +21,7 @@ export interface DistrictStyle {
   // small-lot building group (s_01 / s_02 / s_03) by the lot's density value
   groupBounds: [number, number];
   heightScale: number; // multiplies every building's height
+  commercialChance: number; // chance an s_03 lot gets a commercial building instead
   // ads
   noAdsBand: [number, number] | null; // lots with density in this band have no ads
   smallAdChance: number; // chance a small lot outside the band has ads
@@ -50,6 +51,7 @@ export const DISTRICT_STYLES: Record<DistrictKind, DistrictStyle> = {
     megaBelow: 0.2,
     groupBounds: [0.267, 0.534],
     heightScale: 1,
+    commercialChance: 0,
     noAdsBand: [0.33, 0.66],
     smallAdChance: 1,
     bigAdChance: 0.55,
@@ -73,6 +75,7 @@ export const DISTRICT_STYLES: Record<DistrictKind, DistrictStyle> = {
     megaBelow: 0.3,
     groupBounds: [0.2, 0.45],
     heightScale: 1.15,
+    commercialChance: 0.45,
     noAdsBand: [0.4, 0.6],
     smallAdChance: 1,
     bigAdChance: 0.85,
@@ -96,6 +99,7 @@ export const DISTRICT_STYLES: Record<DistrictKind, DistrictStyle> = {
     megaBelow: 0.2,
     groupBounds: [0.15, 0.35],
     heightScale: 0.95,
+    commercialChance: 0.35,
     noAdsBand: null,
     smallAdChance: 1,
     bigAdChance: 1,
@@ -119,6 +123,7 @@ export const DISTRICT_STYLES: Record<DistrictKind, DistrictStyle> = {
     megaBelow: 0,
     groupBounds: [0.3, 0.75],
     heightScale: 0.7,
+    commercialChance: 0,
     noAdsBand: null,
     smallAdChance: 0.2,
     bigAdChance: 0.25,
@@ -142,6 +147,7 @@ export const DISTRICT_STYLES: Record<DistrictKind, DistrictStyle> = {
     megaBelow: 0,
     groupBounds: [0.45, 0.8],
     heightScale: 0.85,
+    commercialChance: 0,
     noAdsBand: [0.2, 0.8],
     smallAdChance: 0.6,
     bigAdChance: 0.3,

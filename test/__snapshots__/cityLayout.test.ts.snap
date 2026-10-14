@@ -1033,7 +1033,7 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
       "s_03_01/building_05 @(32,0,-728) ry=0 s=(1,1.123,1)",
       "s_03_02/building_01 @(32,0,-664) ry=-1.571 s=(1,0.725,1)",
       "s_03_02/building_05 @(96,0,-728) ry=1.571 s=(1,0.768,1)",
-      "s_03_02/building_07 @(96,0,-664) ry=-1.571 s=(1,0.726,1)",
+      "commercial_06/building_13 @(96,0,-664) ry=-1.571 s=(1,0.726,1)",
     ],
     "decorations": [
       "Hologram /hologram_screens @(32,142.329,-664) ry=0 s=(40.873,121.645,1)",
@@ -1045,15 +1045,13 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   },
   "0,-6": {
     "buildings": [
-      "s_03_03/building_03 @(32,0,-880) ry=1.571 s=(1,0.997,1)",
-      "s_03_03/building_02 @(32,0,-816) ry=0 s=(1,1.027,1)",
+      "commercial_06/building_11 @(32,0,-880) ry=1.571 s=(1,0.997,1)",
+      "commercial_06/building_11 @(32,0,-816) ry=0 s=(1,1.027,1)",
       "s_03_03/building_05 @(96,0,-880) ry=0 s=(1,0.764,1)",
       "s_03_01/building_01 @(96,0,-816) ry=1.571 s=(1,1.056,1)",
       "storefronts/building_07 @(140,0,-772) ry=0 s=(1,1,1)",
     ],
-    "decorations": [
-      "Spotlight spotlight/spotlight_02 @(32,159.598,-880) ry=0 s=(17.273,17.273,17.273)",
-    ],
+    "decorations": [],
     "ground": [
       "ground/ground @(64,0,-848) ry=0 s=(1,1,1)",
     ],
@@ -1207,13 +1205,13 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   "1,-5": {
     "buildings": [
       "s_03_03/building_02 @(184,0,-728) ry=-1.571 s=(1,0.977,1)",
-      "s_03_01/building_03 @(184,0,-664) ry=0 s=(1,0.801,1)",
-      "s_03_03/building_07 @(248,0,-728) ry=0 s=(1,1.117,1)",
-      "s_03_03/building_05 @(248,0,-664) ry=0 s=(1,0.988,1)",
+      "commercial_07/building_11 @(184,0,-664) ry=0 s=(1,0.801,1)",
+      "commercial_06/building_13 @(248,0,-728) ry=0 s=(1,1.117,1)",
+      "commercial_08/building_13 @(248,0,-664) ry=0 s=(1,0.988,1)",
     ],
     "decorations": [
-      "Hologram /hologram_posters @(184,148.223,-664) ry=0 s=(90.06,90.06,1)",
-      "Beam /hologram_beam @(184,136.893,-664) ry=0 s=(50,33.844,50)",
+      "Hologram /hologram_posters @(184,171.495,-664) ry=0 s=(90.06,90.06,1)",
+      "Beam /hologram_beam @(184,160.165,-664) ry=0 s=(50,33.844,50)",
     ],
     "ground": [
       "ground/ground @(216,0,-696) ry=0 s=(1,1,1)",
@@ -1223,7 +1221,7 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
     "buildings": [
       "s_03_02/building_01 @(184,0,-880) ry=-1.571 s=(1,1.029,1)",
       "s_03_02/building_04 @(184,0,-816) ry=1.571 s=(1,0.904,1)",
-      "s_03_02/building_03 @(248,0,-880) ry=0 s=(1,0.788,1)",
+      "commercial_07/building_11 @(248,0,-880) ry=0 s=(1,0.788,1)",
       "s_03_03/building_02 @(248,0,-816) ry=-1.571 s=(1,0.994,1)",
     ],
     "decorations": [],
@@ -1365,8 +1363,8 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   "2,-5": {
     "buildings": [
       "s_03_02/building_05 @(336,0,-728) ry=1.571 s=(1,0.888,1)",
-      "s_03_03/building_05 @(336,0,-664) ry=-1.571 s=(1,0.896,1)",
-      "s_03_01/building_01 @(400,0,-728) ry=1.571 s=(1,1.136,1)",
+      "commercial_06/building_12 @(336,0,-664) ry=-1.571 s=(1,0.896,1)",
+      "commercial_06/building_05 @(400,0,-728) ry=1.571 s=(1,1.136,1)",
       "s_03_02/building_07 @(400,0,-664) ry=0 s=(1,1.066,1)",
     ],
     "decorations": [
@@ -1380,13 +1378,12 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   "2,-6": {
     "buildings": [
       "s_03_03/building_05 @(336,0,-880) ry=-1.571 s=(1,0.876,1)",
-      "s_03_03/building_05 @(336,0,-816) ry=-1.571 s=(1,1.057,1)",
+      "commercial_08/building_12 @(336,0,-816) ry=-1.571 s=(1,1.057,1)",
       "s_03_03/building_02 @(400,0,-880) ry=1.571 s=(1,1.015,1)",
-      "s_03_03/building_07 @(400,0,-816) ry=1.571 s=(1,0.814,1)",
+      "commercial_08/building_13 @(400,0,-816) ry=1.571 s=(1,0.814,1)",
       "storefronts/building_02 @(444,0,-772) ry=0 s=(1,1,1)",
     ],
     "decorations": [
-      "Spotlight spotlight/spotlight_03 @(336,169.063,-816) ry=0 s=(12.665,12.665,12.665)",
       "Smoke smoke/smoke_02 @(400,192.921,-880) ry=0 s=(6.013,6.699,6.013)",
     ],
     "ground": [
@@ -1523,12 +1520,12 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   "3,-5": {
     "buildings": [
       "s_03_01/building_03 @(488,0,-728) ry=0 s=(1,0.764,1)",
-      "s_03_02/building_03 @(488,0,-664) ry=0 s=(1,0.813,1)",
-      "s_03_03/building_03 @(552,0,-728) ry=-1.571 s=(1,0.992,1)",
-      "s_03_03/building_03 @(552,0,-664) ry=1.571 s=(1,0.924,1)",
+      "commercial_09/building_11 @(488,0,-664) ry=0 s=(1,0.813,1)",
+      "commercial_09/building_11 @(552,0,-728) ry=-1.571 s=(1,0.992,1)",
+      "commercial_09/building_11 @(552,0,-664) ry=1.571 s=(1,0.924,1)",
     ],
     "decorations": [
-      "Topper topper_05/hologram_large_04 @(488,154.477,-664) ry=0 s=(1.37,1.37,1.37)",
+      "Topper topper_05/hologram_large_04 @(488,165.859,-664) ry=0 s=(1.37,1.37,1.37)",
     ],
     "ground": [
       "ground/ground @(520,0,-696) ry=0 s=(1,1,1)",
@@ -1539,7 +1536,7 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
       "s_03_01/building_07 @(488,0,-880) ry=-1.571 s=(1,0.747,1)",
       "s_03_01/building_07 @(488,0,-816) ry=0 s=(1,0.808,1)",
       "s_03_02/building_04 @(552,0,-880) ry=1.571 s=(1,0.899,1)",
-      "s_03_02/building_03 @(552,0,-816) ry=-1.571 s=(1,1.085,1)",
+      "commercial_06/building_11 @(552,0,-816) ry=-1.571 s=(1,1.085,1)",
     ],
     "decorations": [
       "Hologram /hologram_posters @(552,176.181,-880) ry=0 s=(48.272,72.491,1)",
@@ -1837,14 +1834,14 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   "5,-5": {
     "buildings": [
       "s_03_02/building_03 @(792,0,-728) ry=-1.571 s=(1,0.716,1)",
-      "s_03_01/building_07 @(792,0,-664) ry=-1.571 s=(1,1.043,1)",
+      "commercial_06/building_13 @(792,0,-664) ry=-1.571 s=(1,1.043,1)",
       "s_03_01/building_02 @(856,0,-728) ry=1.571 s=(1,0.738,1)",
-      "s_03_03/building_05 @(856,0,-664) ry=0 s=(1,0.926,1)",
+      "commercial_07/building_12 @(856,0,-664) ry=0 s=(1,0.926,1)",
     ],
     "decorations": [
       "Hologram /hologram_posters @(856,145.284,-728) ry=0 s=(23.029,91.711,1)",
       "Beam /hologram_beam @(856,126.215,-728) ry=0 s=(16.12,41.996,16.12)",
-      "Topper topper_07/hologram_large_02 @(856,175.906,-664) ry=0 s=(0.856,0.856,0.856)",
+      "Topper topper_07/hologram_large_02 @(856,194.423,-664) ry=0 s=(0.856,0.856,0.856)",
     ],
     "ground": [
       "ground/ground @(824,0,-696) ry=0 s=(1,1,1)",
@@ -1852,13 +1849,13 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   },
   "5,-6": {
     "buildings": [
-      "s_03_01/building_05 @(792,0,-880) ry=-1.571 s=(1,0.879,1)",
-      "s_03_01/building_07 @(792,0,-816) ry=-1.571 s=(1,0.884,1)",
+      "commercial_07/building_13 @(792,0,-880) ry=-1.571 s=(1,0.879,1)",
+      "commercial_09/building_13 @(792,0,-816) ry=-1.571 s=(1,0.884,1)",
       "s_02_03/building_05 @(856,0,-880) ry=1.571 s=(1,1.012,1)",
-      "s_03_03/building_07 @(856,0,-816) ry=0 s=(1,0.738,1)",
+      "commercial_09/building_13 @(856,0,-816) ry=0 s=(1,0.738,1)",
     ],
     "decorations": [
-      "Topper topper_01/hologram_large_05 @(856,140.128,-816) ry=0 s=(1.39,1.39,1.39)",
+      "Topper topper_01/hologram_large_05 @(856,150.453,-816) ry=0 s=(1.39,1.39,1.39)",
     ],
     "ground": [
       "ground/ground @(824,0,-848) ry=0 s=(1,1,1)",
@@ -1934,14 +1931,14 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   "5,6": {
     "buildings": [
       "s_03_02/building_07 @(792,0,944) ry=0 s=(1,0.996,1)",
-      "s_03_02/building_03 @(792,0,1008) ry=0 s=(1,1.068,1)",
+      "commercial_07/building_11 @(792,0,1008) ry=0 s=(1,1.068,1)",
       "s_03_02/building_04 @(856,0,944) ry=0 s=(1,0.954,1)",
-      "s_03_01/building_02 @(856,0,1008) ry=0 s=(1,0.959,1)",
+      "commercial_09/building_05 @(856,0,1008) ry=0 s=(1,0.959,1)",
     ],
     "decorations": [
       "Hologram /hologram_posters @(792,193.756,944) ry=0 s=(110,73.25,1)",
       "Beam /hologram_beam @(792,180.022,944) ry=0 s=(50,32.047,50)",
-      "Topper topper_09/hologram_large_04 @(856,182.233,1008) ry=0 s=(1.405,1.405,1.405)",
+      "Topper topper_09/hologram_large_04 @(856,195.661,1008) ry=0 s=(1.405,1.405,1.405)",
     ],
     "ground": [
       "ground/ground @(824,0,976) ry=0 s=(1,1,1)",
@@ -2002,15 +1999,15 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   },
   "6,-5": {
     "buildings": [
-      "s_03_01/building_05 @(944,0,-728) ry=1.571 s=(1,1.039,1)",
+      "commercial_06/building_12 @(944,0,-728) ry=1.571 s=(1,1.039,1)",
       "s_03_02/building_02 @(944,0,-664) ry=1.571 s=(1,1.026,1)",
-      "s_03_01/building_02 @(1008,0,-728) ry=0 s=(1,1.091,1)",
+      "commercial_07/building_05 @(1008,0,-728) ry=0 s=(1,1.091,1)",
       "s_03_01/building_04 @(1008,0,-664) ry=-1.571 s=(1,1.121,1)",
     ],
     "decorations": [
       "Topper topper_08/hologram_large_01 @(944,194.896,-664) ry=0 s=(1.761,1.761,1.761)",
-      "Hologram /hologram_posters @(1008,201.723,-728) ry=0 s=(27.536,104.979,1)",
-      "Beam /hologram_beam @(1008,186.506,-728) ry=0 s=(19.275,41.461,19.275)",
+      "Hologram /hologram_posters @(1008,233.429,-728) ry=0 s=(27.536,104.979,1)",
+      "Beam /hologram_beam @(1008,218.213,-728) ry=0 s=(19.275,41.461,19.275)",
     ],
     "ground": [
       "ground/ground @(976,0,-696) ry=0 s=(1,1,1)",
@@ -2019,8 +2016,8 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   "6,-6": {
     "buildings": [
       "s_03_03/building_05 @(944,0,-880) ry=-1.571 s=(1,0.813,1)",
-      "s_03_01/building_07 @(944,0,-816) ry=1.571 s=(1,0.736,1)",
-      "s_03_02/building_03 @(1008,0,-880) ry=0 s=(1,1.072,1)",
+      "commercial_06/building_13 @(944,0,-816) ry=1.571 s=(1,0.736,1)",
+      "commercial_07/building_11 @(1008,0,-880) ry=0 s=(1,1.072,1)",
       "s_03_01/building_04 @(1008,0,-816) ry=0 s=(1,0.89,1)",
       "storefronts/building_07 @(1052,0,-772) ry=0 s=(1,1,1)",
     ],
@@ -2095,8 +2092,8 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   },
   "6,5": {
     "buildings": [
-      "s_03_02/building_01 @(944,0,792) ry=-1.571 s=(1,0.717,1)",
-      "s_03_03/building_07 @(944,0,856) ry=0 s=(1,1.054,1)",
+      "commercial_07/building_05 @(944,0,792) ry=-1.571 s=(1,0.717,1)",
+      "commercial_06/building_13 @(944,0,856) ry=0 s=(1,1.054,1)",
       "s_03_02/building_05 @(1008,0,792) ry=0 s=(1,1.066,1)",
       "s_03_01/building_07 @(1008,0,856) ry=-1.571 s=(1,0.906,1)",
     ],
@@ -2110,9 +2107,9 @@ exports[`city block layout > matches the recorded layout for seed 6362 1`] = `
   "6,6": {
     "buildings": [
       "s_03_03/building_03 @(944,0,944) ry=0 s=(1,0.927,1)",
-      "s_03_03/building_05 @(944,0,1008) ry=-1.571 s=(1,0.834,1)",
+      "commercial_07/building_12 @(944,0,1008) ry=-1.571 s=(1,0.834,1)",
       "s_03_01/building_02 @(1008,0,944) ry=0 s=(1,1.024,1)",
-      "s_03_03/building_03 @(1008,0,1008) ry=0 s=(1,1.1,1)",
+      "commercial_08/building_11 @(1008,0,1008) ry=0 s=(1,1.1,1)",
       "storefronts/building_03 @(1052,0,1052) ry=0 s=(1,1,1)",
     ],
     "decorations": [
@@ -2130,15 +2127,15 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   "-1,-1": {
     "buildings": [
       "s_03_02/building_07 @(-120,0,-120) ry=1.571 s=(1,0.828,1)",
-      "s_03_02/building_01 @(-120,0,-56) ry=0 s=(1,1.053,1)",
-      "s_03_03/building_03 @(-56,0,-120) ry=1.571 s=(1,0.753,1)",
+      "commercial_09/building_05 @(-120,0,-56) ry=0 s=(1,1.053,1)",
+      "commercial_08/building_11 @(-56,0,-120) ry=1.571 s=(1,0.753,1)",
       "s_03_02/building_03 @(-56,0,-56) ry=0 s=(1,0.75,1)",
     ],
     "decorations": [
-      "Hologram /hologram_posters @(-120,209.155,-56) ry=0 s=(95.699,95.699,1)",
-      "Beam /hologram_beam @(-120,190.266,-56) ry=0 s=(50,42.814,50)",
-      "Hologram /hologram_posters @(-56,156.373,-120) ry=0 s=(110,73.25,1)",
-      "Beam /hologram_beam @(-56,139.658,-120) ry=0 s=(50,35.028,50)",
+      "Hologram /hologram_posters @(-120,223.125,-56) ry=0 s=(95.699,95.699,1)",
+      "Beam /hologram_beam @(-120,204.236,-56) ry=0 s=(50,42.814,50)",
+      "Hologram /hologram_posters @(-56,192.248,-120) ry=0 s=(110,73.25,1)",
+      "Beam /hologram_beam @(-56,175.532,-120) ry=0 s=(50,35.028,50)",
     ],
     "ground": [
       "ground/ground @(-88,0,-88) ry=0 s=(1,1,1)",
@@ -2146,8 +2143,8 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-1,-2": {
     "buildings": [
-      "s_03_02/building_04 @(-120,0,-272) ry=1.571 s=(1,1.062,1)",
-      "s_03_01/building_07 @(-120,0,-208) ry=1.571 s=(1,1.135,1)",
+      "commercial_08/building_12 @(-120,0,-272) ry=1.571 s=(1,1.062,1)",
+      "commercial_07/building_13 @(-120,0,-208) ry=1.571 s=(1,1.135,1)",
       "s_03_03/building_05 @(-56,0,-272) ry=0 s=(1,1.034,1)",
       "s_03_01/building_02 @(-56,0,-208) ry=0 s=(1,1.085,1)",
     ],
@@ -2162,13 +2159,13 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-1,-3": {
     "buildings": [
-      "s_03_01/building_07 @(-120,0,-424) ry=0 s=(1,0.93,1)",
-      "s_03_02/building_03 @(-120,0,-360) ry=1.571 s=(1,0.753,1)",
+      "commercial_09/building_13 @(-120,0,-424) ry=0 s=(1,0.93,1)",
+      "commercial_06/building_11 @(-120,0,-360) ry=1.571 s=(1,0.753,1)",
       "s_03_02/building_03 @(-56,0,-424) ry=0 s=(1,1.003,1)",
       "s_03_01/building_04 @(-56,0,-360) ry=0 s=(1,0.95,1)",
     ],
     "decorations": [
-      "Smoke smoke/smoke_02 @(-120,176.747,-424) ry=0 s=(4.664,5.094,4.664)",
+      "Smoke smoke/smoke_02 @(-120,189.77,-424) ry=0 s=(4.664,5.094,4.664)",
       "Hologram /hologram_posters @(-56,179.25,-360) ry=0 s=(110,73.25,1)",
       "Beam /hologram_beam @(-56,162.364,-360) ry=0 s=(50,35.198,50)",
     ],
@@ -2294,8 +2291,8 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
     "buildings": [
       "s_03_03/building_03 @(-272,0,-120) ry=1.571 s=(1,0.861,1)",
       "s_03_02/building_04 @(-272,0,-56) ry=-1.571 s=(1,0.939,1)",
-      "s_03_03/building_04 @(-208,0,-120) ry=0 s=(1,0.729,1)",
-      "s_03_01/building_04 @(-208,0,-56) ry=-1.571 s=(1,0.788,1)",
+      "commercial_09/building_12 @(-208,0,-120) ry=0 s=(1,0.729,1)",
+      "commercial_06/building_12 @(-208,0,-56) ry=-1.571 s=(1,0.788,1)",
     ],
     "decorations": [],
     "ground": [
@@ -2337,19 +2334,19 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   "-2,-4": {
     "buildings": [
       "s_03_03/building_07 @(-272,0,-576) ry=0 s=(1,0.768,1)",
-      "s_03_02/building_01 @(-272,0,-512) ry=-1.571 s=(1,1.11,1)",
+      "commercial_09/building_05 @(-272,0,-512) ry=-1.571 s=(1,1.11,1)",
       "s_03_02/building_02 @(-208,0,-576) ry=-1.571 s=(1,0.991,1)",
-      "s_03_02/building_01 @(-208,0,-512) ry=0 s=(1,0.876,1)",
+      "commercial_08/building_05 @(-208,0,-512) ry=0 s=(1,0.876,1)",
       "storefronts/storefronts @(-164,0,-468) ry=0 s=(1,1,1)",
     ],
     "decorations": [
       "Hologram /hologram_posters @(-272,156.199,-576) ry=0 s=(110,73.25,1)",
       "Beam /hologram_beam @(-272,142.292,-576) ry=0 s=(50,32.219,50)",
       "Smoke smoke/smoke_01 @(-272,145.838,-576) ry=0 s=(4.256,6.042,4.256)",
-      "Hologram /hologram_posters @(-272,218.587,-512) ry=0 s=(81.071,121.746,1)",
-      "Beam /hologram_beam @(-272,200.559,-512) ry=0 s=(50,48.465,50)",
+      "Hologram /hologram_posters @(-272,233.313,-512) ry=0 s=(81.071,121.746,1)",
+      "Beam /hologram_beam @(-272,215.285,-512) ry=0 s=(50,48.465,50)",
       "Topper topper_03/hologram_large_04 @(-208,188.376,-576) ry=0 s=(1.324,1.324,1.324)",
-      "Topper topper_03/hologram_large_03 @(-208,166.454,-512) ry=0 s=(1.342,1.342,1.342)",
+      "Topper topper_03/hologram_large_03 @(-208,212.886,-512) ry=0 s=(1.342,1.342,1.342)",
     ],
     "ground": [
       "ground/ground @(-240,0,-544) ry=0 s=(1,1,1)",
@@ -2456,13 +2453,12 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   "-3,-1": {
     "buildings": [
       "s_03_01/building_04 @(-424,0,-120) ry=0 s=(1,1.091,1)",
-      "s_03_03/building_04 @(-424,0,-56) ry=0 s=(1,0.893,1)",
+      "commercial_08/building_12 @(-424,0,-56) ry=0 s=(1,0.893,1)",
       "s_03_01/building_04 @(-360,0,-120) ry=0 s=(1,1.114,1)",
       "s_03_03/building_02 @(-360,0,-56) ry=0 s=(1,0.79,1)",
     ],
     "decorations": [
       "Topper topper_06/hologram_large_03 @(-424,207.35,-120) ry=0 s=(1.792,1.792,1.792)",
-      "Spotlight spotlight/spotlight_01 @(-424,142.802,-56) ry=0 s=(14.838,14.838,14.838)",
     ],
     "ground": [
       "ground/ground @(-392,0,-88) ry=0 s=(1,1,1)",
@@ -2470,14 +2466,14 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-3,-2": {
     "buildings": [
-      "s_03_01/building_03 @(-424,0,-272) ry=0 s=(1,1.087,1)",
-      "s_03_03/building_01 @(-424,0,-208) ry=1.571 s=(1,1.013,1)",
+      "commercial_07/building_11 @(-424,0,-272) ry=0 s=(1,1.087,1)",
+      "commercial_09/building_05 @(-424,0,-208) ry=1.571 s=(1,1.013,1)",
       "s_03_01/building_07 @(-360,0,-272) ry=-1.571 s=(1,0.912,1)",
       "s_03_03/building_01 @(-360,0,-208) ry=1.571 s=(1,1.126,1)",
     ],
     "decorations": [
-      "Smoke smoke/smoke_01 @(-424,206.547,-272) ry=0 s=(1.772,2.313,1.772)",
-      "Smoke smoke/smoke_03 @(-424,192.525,-208) ry=0 s=(2.732,2.755,2.732)",
+      "Smoke smoke/smoke_01 @(-424,228.289,-272) ry=0 s=(1.772,2.313,1.772)",
+      "Smoke smoke/smoke_03 @(-424,206.712,-208) ry=0 s=(2.732,2.755,2.732)",
     ],
     "ground": [
       "ground/ground @(-392,0,-240) ry=0 s=(1,1,1)",
@@ -2488,7 +2484,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
       "s_02_01/building_02 @(-424,0,-424) ry=-1.571 s=(1,1.006,1)",
       "s_03_01/building_04 @(-424,0,-360) ry=-1.571 s=(1,0.927,1)",
       "s_03_02/building_04 @(-360,0,-424) ry=1.571 s=(1,0.847,1)",
-      "s_03_03/building_01 @(-360,0,-360) ry=1.571 s=(1,1.087,1)",
+      "commercial_08/building_05 @(-360,0,-360) ry=1.571 s=(1,1.087,1)",
     ],
     "decorations": [
       "Hologram /hologram_posters @(-424,176.221,-360) ry=0 s=(73.499,110.376,1)",
@@ -2500,14 +2496,14 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-3,-4": {
     "buildings": [
-      "s_03_01/building_01 @(-424,0,-576) ry=-1.571 s=(1,0.913,1)",
-      "s_03_02/building_07 @(-424,0,-512) ry=1.571 s=(1,0.868,1)",
-      "s_03_01/building_04 @(-360,0,-576) ry=0 s=(1,0.743,1)",
-      "s_03_03/building_04 @(-360,0,-512) ry=1.571 s=(1,0.995,1)",
+      "commercial_08/building_05 @(-424,0,-576) ry=-1.571 s=(1,0.913,1)",
+      "commercial_07/building_13 @(-424,0,-512) ry=1.571 s=(1,0.868,1)",
+      "commercial_06/building_12 @(-360,0,-576) ry=0 s=(1,0.743,1)",
+      "commercial_07/building_12 @(-360,0,-512) ry=1.571 s=(1,0.995,1)",
     ],
     "decorations": [
-      "Hologram /hologram_posters @(-360,136.468,-576) ry=0 s=(108.612,108.612,1)",
-      "Beam /hologram_beam @(-360,127.027,-576) ry=0 s=(50,36.594,50)",
+      "Hologram /hologram_posters @(-360,125.366,-576) ry=0 s=(108.612,108.612,1)",
+      "Beam /hologram_beam @(-360,115.925,-576) ry=0 s=(50,36.594,50)",
     ],
     "ground": [
       "ground/ground @(-392,0,-544) ry=0 s=(1,1,1)",
@@ -2605,9 +2601,9 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   "-4,-1": {
     "buildings": [
       "s_03_03/building_05 @(-576,0,-120) ry=0 s=(1,1.061,1)",
-      "s_03_01/building_07 @(-576,0,-56) ry=0 s=(1,0.983,1)",
+      "commercial_06/building_13 @(-576,0,-56) ry=0 s=(1,0.983,1)",
       "s_03_01/building_05 @(-512,0,-120) ry=0 s=(1,0.855,1)",
-      "s_03_01/building_05 @(-512,0,-56) ry=0 s=(1,0.937,1)",
+      "commercial_06/building_13 @(-512,0,-56) ry=0 s=(1,0.937,1)",
     ],
     "decorations": [],
     "ground": [
@@ -2617,7 +2613,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   "-4,-2": {
     "buildings": [
       "s_03_01/building_04 @(-576,0,-272) ry=1.571 s=(1,0.791,1)",
-      "s_03_03/building_05 @(-576,0,-208) ry=0 s=(1,0.897,1)",
+      "commercial_06/building_13 @(-576,0,-208) ry=0 s=(1,0.897,1)",
       "s_03_02/building_01 @(-512,0,-272) ry=-1.571 s=(1,0.833,1)",
       "s_03_03/building_03 @(-512,0,-208) ry=0 s=(1,1.015,1)",
       "storefronts/building_03 @(-468,0,-164) ry=0 s=(1,1,1)",
@@ -2625,7 +2621,6 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
     "decorations": [
       "Hologram /hologram_screens @(-576,145.824,-272) ry=0 s=(26.766,79.662,1)",
       "Beam /hologram_beam @(-576,135.249,-272) ry=0 s=(18.736,30.491,18.736)",
-      "Spotlight spotlight/spotlight_01 @(-576,143.552,-208) ry=0 s=(14.834,14.834,14.834)",
       "Topper topper_06/hologram_large_04 @(-512,192.787,-208) ry=0 s=(1.263,1.263,1.263)",
     ],
     "ground": [
@@ -2771,7 +2766,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
       "s_03_02/building_05 @(-728,0,-272) ry=-1.571 s=(1,1.141,1)",
       "s_03_02/building_07 @(-728,0,-208) ry=1.571 s=(1,1.017,1)",
       "s_03_03/building_01 @(-664,0,-272) ry=-1.571 s=(1,1.348,1)",
-      "s_03_02/building_04 @(-664,0,-208) ry=-1.571 s=(1,0.869,1)",
+      "commercial_07/building_12 @(-664,0,-208) ry=-1.571 s=(1,0.869,1)",
     ],
     "decorations": [],
     "ground": [
@@ -2832,10 +2827,10 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-5,0": {
     "buildings": [
-      "s_03_03/building_07 @(-728,0,32) ry=0 s=(1,0.983,1)",
-      "s_03_02/building_01 @(-728,0,96) ry=-1.571 s=(1,0.899,1)",
+      "commercial_09/building_13 @(-728,0,32) ry=0 s=(1,0.983,1)",
+      "commercial_07/building_05 @(-728,0,96) ry=-1.571 s=(1,0.899,1)",
       "s_03_03/building_03 @(-664,0,32) ry=-1.571 s=(1,0.812,1)",
-      "s_03_01/building_05 @(-664,0,96) ry=1.571 s=(1,0.752,1)",
+      "commercial_06/building_12 @(-664,0,96) ry=1.571 s=(1,0.752,1)",
     ],
     "decorations": [
       "Topper topper_04/hologram_large_03 @(-664,154.334,32) ry=0 s=(0.832,0.832,0.832)",
@@ -2848,8 +2843,8 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
     "buildings": [
       "s_03_03/building_03 @(-728,0,184) ry=0 s=(1,0.976,1)",
       "s_03_01/building_01 @(-728,0,248) ry=1.571 s=(1,1.1,1)",
-      "s_03_02/building_02 @(-664,0,184) ry=1.571 s=(1,0.828,1)",
-      "s_03_01/building_02 @(-664,0,248) ry=-1.571 s=(1,0.959,1)",
+      "commercial_07/building_11 @(-664,0,184) ry=1.571 s=(1,0.828,1)",
+      "commercial_08/building_11 @(-664,0,248) ry=-1.571 s=(1,0.959,1)",
     ],
     "decorations": [
       "Spotlight spotlight/spotlight_01 @(-728,156.173,184) ry=0 s=(15.173,15.173,15.173)",
@@ -2857,7 +2852,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
       "Beam /hologram_beam @(-728,180.946,184) ry=0 s=(20.734,44.451,20.734)",
       "Smoke smoke/smoke_02 @(-728,185.456,184) ry=0 s=(1.95,2.674,1.95)",
       "Smoke smoke/smoke_02 @(-728,208.941,248) ry=0 s=(4.817,6.918,4.817)",
-      "Smoke smoke/smoke_01 @(-664,182.151,248) ry=0 s=(8.464,10.86,8.464)",
+      "Smoke smoke/smoke_01 @(-664,232.961,248) ry=0 s=(8.464,10.86,8.464)",
     ],
     "ground": [
       "ground/ground @(-696,0,216) ry=0 s=(1,1,1)",
@@ -2882,7 +2877,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
       "s_03_01/building_05 @(-728,0,488) ry=0 s=(1,0.815,1)",
       "s_03_01/building_02 @(-728,0,552) ry=0 s=(1,1.075,1)",
       "s_03_03/building_01 @(-664,0,488) ry=1.571 s=(1,0.745,1)",
-      "s_03_01/building_07 @(-664,0,552) ry=0 s=(1,0.837,1)",
+      "commercial_06/building_13 @(-664,0,552) ry=0 s=(1,0.837,1)",
     ],
     "decorations": [
       "Hologram /hologram_posters @(-728,155.144,488) ry=0 s=(26.079,105.756,1)",
@@ -2931,7 +2926,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
     "buildings": [
       "s_02_02/building_05 @(-880,0,-120) ry=1.571 s=(1,0.874,1)",
       "s_02_02/building_01 @(-880,0,-56) ry=0 s=(1,0.968,1)",
-      "s_03_03/building_04 @(-816,0,-120) ry=-1.571 s=(1,1.283,1)",
+      "commercial_06/building_12 @(-816,0,-120) ry=-1.571 s=(1,1.283,1)",
       "s_03_03/building_05 @(-816,0,-56) ry=-1.571 s=(1,1.232,1)",
     ],
     "decorations": [],
@@ -2943,8 +2938,8 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
     "buildings": [
       "s_02_02/building_05 @(-880,0,-272) ry=0 s=(1,1.063,1)",
       "s_03_03/building_03 @(-880,0,-208) ry=0 s=(1,1.306,1)",
-      "s_03_01/building_03 @(-816,0,-272) ry=-1.571 s=(1,1.22,1)",
-      "s_03_02/building_07 @(-816,0,-208) ry=-1.571 s=(1,1.374,1)",
+      "commercial_06/building_11 @(-816,0,-272) ry=-1.571 s=(1,1.22,1)",
+      "commercial_07/building_13 @(-816,0,-208) ry=-1.571 s=(1,1.374,1)",
       "storefronts/building_02 @(-772,0,-164) ry=0 s=(1,1,1)",
     ],
     "decorations": [
@@ -3007,15 +3002,15 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-6,0": {
     "buildings": [
-      "s_03_03/building_03 @(-880,0,32) ry=0 s=(1,1.061,1)",
-      "s_03_01/building_07 @(-880,0,96) ry=1.571 s=(1,0.757,1)",
-      "s_03_01/building_05 @(-816,0,32) ry=-1.571 s=(1,1.025,1)",
+      "commercial_06/building_11 @(-880,0,32) ry=0 s=(1,1.061,1)",
+      "commercial_06/building_13 @(-880,0,96) ry=1.571 s=(1,0.757,1)",
+      "commercial_06/building_12 @(-816,0,32) ry=-1.571 s=(1,1.025,1)",
       "s_03_02/building_01 @(-816,0,96) ry=-1.571 s=(1,0.96,1)",
       "storefronts/building_07 @(-772,0,140) ry=0 s=(1,1,1)",
     ],
     "decorations": [
-      "Hologram /hologram_screens @(-816,185.758,32) ry=0 s=(29.155,86.77,1)",
-      "Beam /hologram_beam @(-816,175.194,32) ry=0 s=(20.408,32.256,20.408)",
+      "Hologram /hologram_screens @(-816,170.446,32) ry=0 s=(29.155,86.77,1)",
+      "Beam /hologram_beam @(-816,159.882,32) ry=0 s=(20.408,32.256,20.408)",
       "Hologram /hologram_screens @(-816,187.094,96) ry=0 s=(33.535,99.808,1)",
       "Beam /hologram_beam @(-816,173.492,96) ry=0 s=(23.475,38.554,23.475)",
     ],
@@ -3027,12 +3022,12 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
     "buildings": [
       "s_03_01/building_02 @(-880,0,184) ry=0 s=(1,1.085,1)",
       "s_03_01/building_02 @(-880,0,248) ry=0 s=(1,0.917,1)",
-      "s_03_03/building_05 @(-816,0,184) ry=-1.571 s=(1,1.077,1)",
-      "s_03_03/building_07 @(-816,0,248) ry=1.571 s=(1,0.823,1)",
+      "commercial_08/building_13 @(-816,0,184) ry=-1.571 s=(1,1.077,1)",
+      "commercial_06/building_13 @(-816,0,248) ry=1.571 s=(1,0.823,1)",
     ],
     "decorations": [
-      "Hologram /hologram_posters @(-816,212.778,184) ry=0 s=(107.019,107.019,1)",
-      "Beam /hologram_beam @(-816,199.614,184) ry=0 s=(50,39.918,50)",
+      "Hologram /hologram_posters @(-816,264.054,184) ry=0 s=(107.019,107.019,1)",
+      "Beam /hologram_beam @(-816,250.891,184) ry=0 s=(50,39.918,50)",
     ],
     "ground": [
       "ground/ground @(-848,0,216) ry=0 s=(1,1,1)",
@@ -3059,14 +3054,14 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "-6,3": {
     "buildings": [
-      "s_03_02/building_05 @(-880,0,488) ry=1.571 s=(1,1.058,1)",
+      "commercial_06/building_12 @(-880,0,488) ry=1.571 s=(1,1.058,1)",
       "s_03_03/building_02 @(-880,0,552) ry=0 s=(1,0.859,1)",
       "s_03_02/building_04 @(-816,0,488) ry=0 s=(1,0.788,1)",
       "s_03_01/building_01 @(-816,0,552) ry=0 s=(1,1.091,1)",
     ],
     "decorations": [
-      "Hologram /hologram_posters @(-880,205.958,488) ry=0 s=(68.375,102.681,1)",
-      "Beam /hologram_beam @(-880,191.282,488) ry=0 s=(47.863,40.346,47.863)",
+      "Hologram /hologram_posters @(-880,179.784,488) ry=0 s=(68.375,102.681,1)",
+      "Beam /hologram_beam @(-880,165.108,488) ry=0 s=(47.863,40.346,47.863)",
       "Topper topper_04/hologram_large_05 @(-816,149.733,488) ry=0 s=(1.575,1.575,1.575)",
     ],
     "ground": [
@@ -3334,11 +3329,11 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
     "buildings": [
       "s_03_01/building_02 @(184,0,184) ry=1.571 s=(1,1.201,1)",
       "s_02_03/building_02 @(184,0,248) ry=1.571 s=(1,1.177,1)",
-      "s_03_02/building_04 @(248,0,184) ry=-1.571 s=(1,1.274,1)",
+      "commercial_07/building_12 @(248,0,184) ry=-1.571 s=(1,1.274,1)",
       "s_02_02/building_05 @(248,0,248) ry=-1.571 s=(1,1.187,1)",
     ],
     "decorations": [
-      "Smoke smoke/smoke_03 @(248,242.061,184) ry=0 s=(7.043,9.776,7.043)",
+      "Smoke smoke/smoke_03 @(248,267.541,184) ry=0 s=(7.043,9.776,7.043)",
     ],
     "ground": [
       "ground/ground @(216,0,216) ry=0 s=(1,1,1)",
@@ -3383,7 +3378,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   "1,5": {
     "buildings": [
       "s_02_02/building_07 @(184,0,792) ry=-1.571 s=(1,0.899,1)",
-      "s_03_03/building_01 @(184,0,856) ry=1.571 s=(1,1.183,1)",
+      "commercial_08/building_05 @(184,0,856) ry=1.571 s=(1,1.183,1)",
       "s_03_02/building_01 @(248,0,792) ry=1.571 s=(1,0.871,1)",
       "s_03_01/building_04 @(248,0,856) ry=0 s=(1,1.122,1)",
     ],
@@ -3531,7 +3526,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   "2,5": {
     "buildings": [
       "s_02_02/building_01 @(336,0,792) ry=0 s=(1,1.084,1)",
-      "s_03_03/building_05 @(336,0,856) ry=0 s=(1,1.354,1)",
+      "commercial_09/building_12 @(336,0,856) ry=0 s=(1,1.354,1)",
       "s_02_03/building_03 @(400,0,792) ry=1.571 s=(1,1.214,1)",
       "s_02_01/building_03 @(400,0,856) ry=-1.571 s=(1,0.956,1)",
     ],
@@ -3872,15 +3867,15 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   },
   "5,-4": {
     "buildings": [
-      "s_03_02/building_04 @(792,0,-576) ry=1.571 s=(1,1.063,1)",
+      "commercial_07/building_12 @(792,0,-576) ry=1.571 s=(1,1.063,1)",
       "s_03_01/building_07 @(792,0,-512) ry=0 s=(1,1.072,1)",
-      "s_03_02/building_01 @(856,0,-576) ry=0 s=(1,0.911,1)",
-      "s_03_02/building_07 @(856,0,-512) ry=0 s=(1,1.009,1)",
+      "commercial_06/building_05 @(856,0,-576) ry=0 s=(1,0.911,1)",
+      "commercial_08/building_13 @(856,0,-512) ry=0 s=(1,1.009,1)",
     ],
     "decorations": [
-      "Topper topper_06/hologram_large_04 @(792,201.878,-576) ry=0 s=(0.994,0.994,0.994)",
-      "Hologram /hologram_posters @(856,184.029,-576) ry=0 s=(110,110,1)",
-      "Beam /hologram_beam @(856,164.555,-576) ry=0 s=(50,46.974,50)",
+      "Topper topper_06/hologram_large_04 @(792,223.128,-576) ry=0 s=(0.994,0.994,0.994)",
+      "Hologram /hologram_posters @(856,161.512,-576) ry=0 s=(110,110,1)",
+      "Beam /hologram_beam @(856,142.038,-576) ry=0 s=(50,46.974,50)",
     ],
     "ground": [
       "ground/ground @(824,0,-544) ry=0 s=(1,1,1)",
@@ -3926,7 +3921,7 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
     "buildings": [
       "s_02_02/building_05 @(792,0,336) ry=0 s=(1,0.888,1)",
       "s_02_01/building_04 @(792,0,400) ry=0 s=(1,0.873,1)",
-      "s_03_03/building_01 @(856,0,336) ry=0 s=(1,1.228,1)",
+      "commercial_09/building_05 @(856,0,336) ry=0 s=(1,1.228,1)",
       "s_02_02/building_02 @(856,0,400) ry=0 s=(1,1.271,1)",
     ],
     "decorations": [],
@@ -4001,18 +3996,18 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
     "buildings": [
       "s_03_01/building_07 @(944,0,-272) ry=1.571 s=(1,0.955,1)",
       "s_03_02/building_05 @(944,0,-208) ry=-1.571 s=(1,0.801,1)",
-      "s_03_02/building_01 @(1008,0,-272) ry=0 s=(1,0.847,1)",
-      "s_03_02/building_04 @(1008,0,-208) ry=-1.571 s=(1,0.992,1)",
+      "commercial_09/building_05 @(1008,0,-272) ry=0 s=(1,0.847,1)",
+      "commercial_07/building_12 @(1008,0,-208) ry=-1.571 s=(1,0.992,1)",
       "storefronts/storefronts @(1052,0,-164) ry=0 s=(1,1,1)",
     ],
     "decorations": [
       "Hologram /hologram_posters @(944,181.079,-272) ry=0 s=(22.476,89.509,1)",
       "Beam /hologram_beam @(944,163.297,-272) ry=0 s=(15.733,40.16,15.733)",
       "Topper topper_04/hologram_large_04 @(944,152.127,-208) ry=0 s=(1.66,1.66,1.66)",
-      "Hologram /hologram_posters @(1008,165.68,-272) ry=0 s=(55.596,83.489,1)",
-      "Beam /hologram_beam @(1008,153.115,-272) ry=0 s=(38.917,33.437,38.917)",
-      "Hologram /hologram_posters @(1008,188.738,-208) ry=0 s=(67.012,100.634,1)",
-      "Beam /hologram_beam @(1008,179.241,-208) ry=0 s=(46.908,34.655,46.908)",
+      "Hologram /hologram_posters @(1008,176.922,-272) ry=0 s=(55.596,83.489,1)",
+      "Beam /hologram_beam @(1008,164.357,-272) ry=0 s=(38.917,33.437,38.917)",
+      "Hologram /hologram_posters @(1008,207.849,-208) ry=0 s=(67.012,100.634,1)",
+      "Beam /hologram_beam @(1008,198.352,-208) ry=0 s=(46.908,34.655,46.908)",
     ],
     "ground": [
       "ground/ground @(976,0,-240) ry=0 s=(1,1,1)",
@@ -4067,9 +4062,9 @@ exports[`city block layout > matches the recorded layout for seed 9746 1`] = `
   "6,0": {
     "buildings": [
       "s_02_02/building_07 @(944,0,32) ry=-1.571 s=(1,0.994,1)",
-      "s_03_01/building_05 @(944,0,96) ry=-1.571 s=(1,0.994,1)",
+      "commercial_06/building_12 @(944,0,96) ry=-1.571 s=(1,0.994,1)",
       "s_02_02/building_07 @(1008,0,32) ry=0 s=(1,0.865,1)",
-      "s_03_03/building_02 @(1008,0,96) ry=-1.571 s=(1,0.966,1)",
+      "commercial_09/building_05 @(1008,0,96) ry=-1.571 s=(1,0.966,1)",
       "storefronts/building_03 @(1052,0,140) ry=0 s=(1,1,1)",
     ],
     "decorations": [],

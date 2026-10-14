@@ -33,6 +33,12 @@ export interface BuildingObject extends Placed {
   kind: 'building';
   rotation: number; // degrees about y
   scaleY: number;
+  parts?: BuildingPart[]; // extra meshes in other materials (beacons), with the building's transform; no collision
+}
+
+export interface BuildingPart {
+  model: string;
+  material: string;
 }
 
 // storefronts and tramway at a road crossing; collides
@@ -106,6 +112,17 @@ const BUILDING_MATERIALS = [
 ];
 const BIG_BUILDING_MATERIALS = ['building_01', 'building_02', 'building_03', 'building_04', 'building_05'];
 const RARE_BUILDING_MATERIALS = ['building_06', 'building_08', 'building_09', 'building_10'];
+// Commercial towers (scripts/assets/generate_towers.mjs, after the user's
+// earlier Blender buildings): tall lot buildings for s_03 lots in some
+// districts, with their beacons. They take building_05 and its lit-panel
+// variants.
+const COMMERCIAL_MODELS: Record<string, BuildingPart[]> = {
+  commercial_06: [],
+  commercial_07: [{ model: 'commercial_07_lights', material: 'beacon_red' }],
+  commercial_08: [{ model: 'commercial_08_lights', material: 'beacon_red' }],
+  commercial_09: [{ model: 'commercial_09_lights', material: 'beacon_red' }],
+};
+const COMMERCIAL_MATERIALS = ['building_05', 'building_11', 'building_12', 'building_13'];
 const STOREFRONT_MATERIALS = ['storefronts', 'building_02', 'building_03', 'building_07'];
 const ROTATIONS = [0, 90, 180, 270];
 const MEGA_MODELS = ['mega_01', 'mega_02', 'mega_03', 'mega_04', 'mega_05', 'mega_06'];
@@ -220,12 +237,20 @@ function smallLot(
   else if (typeNoise < district.groupBounds[1]) group = 2;
   else group = 3;
 
+  // some districts put a commercial building on s_03 lots
+  const commercial = group == 3 && h('commercial') < district.commercialChance;
+  const model = commercial
+    ? pick(Object.keys(COMMERCIAL_MODELS), h('commercial-variant'))
+    : 's_0' + group + '_0' + variant;
+  // height of toppers and smoke: above the s_03 roofs, or the commercial building's top
+  const roof = commercial ? FACADES[model].height + 10 : 190;
+
   let topper = false;
   if (group == 3) {
     // topper (the old noise threshold hit about 6% of these lots)
     topper = h('topper') < district.topperChance;
     // spotlight: sized for the s_03_03 roof
-    if (spotLights && variant == 3 && h('spotlight') < district.spotlightChance && !topper) {
+    if (spotLights && model == 's_03_03' && h('spotlight') < district.spotlightChance && !topper) {
       objects.push(spotlight(lotX, 160 * scale, lotZ, hashRandom(seed, lotX, lotZ, 'spotlight-look')));
     }
   }
@@ -236,27 +261,27 @@ function smallLot(
   const hasAds = !inQuietBand && h('ad-chance') < district.smallAdChance;
 
   // a hologram projection takes the roof instead of a topper
-  const model = 's_0' + group + '_0' + variant;
   const hologram = group == 3 && hasAds && h('hologram') < district.hologramChance;
   if (hologram) {
     objects.push(hologramAt(seed, lotX, FACADES[model].height * scale, lotZ));
   } else if (topper && hasAds) {
-    objects.push(topperAt(lotX, 190 * scale, lotZ, hashRandom(seed, lotX, lotZ, 'topper-look')));
+    objects.push(topperAt(lotX, roof * scale, lotZ, hashRandom(seed, lotX, lotZ, 'topper-look')));
   }
 
   if (h('smoke') < district.smokeChance) {
-    objects.push(smoke(lotX, 190 * scale, lotZ, hashRandom(seed, lotX, lotZ, 'smoke-look')));
+    objects.push(smoke(lotX, roof * scale, lotZ, hashRandom(seed, lotX, lotZ, 'smoke-look')));
   }
 
   const building: BuildingObject = {
     kind: 'building',
     model,
-    material: pick(BUILDING_MATERIALS, h('material')),
+    material: pick(commercial ? COMMERCIAL_MATERIALS : BUILDING_MATERIALS, h('material')),
     x: lotX,
     z: lotZ,
     rotation,
     scaleY: scale,
   };
+  if (commercial && COMMERCIAL_MODELS[model].length) building.parts = COMMERCIAL_MODELS[model];
   objects.push(building);
 
   if (hasAds) placeSigns(objects as SignObject[], building, seed, district);

@@ -67,6 +67,19 @@ class GeneratorItem_CityBlock implements GeneratorItem {
           mesh.rotateY((o.rotation * Math.PI) / 180);
           this.meshesCollid.push(mesh);
           brightness.set(mesh, windowBrightness(context.seed, o.x, o.z, district));
+          // extra parts in other materials (the commercial towers' beacons)
+          if (o.parts) {
+            mesh.updateMatrixWorld();
+            for (const part of o.parts) {
+              this.instances.push(
+                context.instances.add(
+                  assets.getModel(part.model),
+                  assets.getMaterial(part.material),
+                  mesh.matrixWorld,
+                ),
+              );
+            }
+          }
           if (context.rooftops && !occupiedRoofs.has(`${o.x},${o.z}`)) {
             this.detailMeshes.push(...context.rooftops.build(o, mesh.geometry, district));
           }
