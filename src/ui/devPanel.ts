@@ -102,6 +102,13 @@ export function createDevPanel(game: Game): GUI {
     uniform('maxLength', 8, 0.1, 'max streak length');
     uniform('dropWidth', 0.08, 0.001, 'drop width');
     uniform('fallSpeed', 30, 0.5, 'fall speed');
+    if (game.wet) {
+      const wet = game.wet;
+      weather.add(wet, 'wetness', 0, 1, 0.01).name('wet surfaces');
+      weather.add(wet.trace.uniforms.strength, 'value', 0, 4, 0.05).name('reflection strength');
+      weather.add(wet.smear.uniforms.reach, 'value', 0, 6, 0.1).name('reflection smear');
+      weather.add(wet, 'enabled').name('reflections');
+    }
   }
   const debug = { stats: !!game.stats };
   sim

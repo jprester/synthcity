@@ -153,8 +153,14 @@ Dry views are unchanged.
 | [Street](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=4217&at=-12,-62&alt=16&yaw=0&pitch=-14&fov=62&skip=1&music=0&sfx=0&gui=0)      | Streaks lit by tail lights and facades, invisible against shadow |
 | [Expressway](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=9746&at=-12,-406&alt=36&yaw=0&pitch=-21&fov=58&skip=1&music=0&sfx=0&gui=0) | Rain lit by the neon sign; the decks shelter the street below    |
 | [Downtown](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=9746&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&skip=1&music=0&sfx=0&gui=0)   | Depth from three layers of drops in front of the skyline         |
+| [Underpass](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=9746&at=-12,-420&alt=5&yaw=180&pitch=3&fov=70&skip=1&music=0&sfx=0&gui=0)   | Tail lights smeared on wet asphalt; puddles mirror the towers    |
 | [Drive](http://localhost:5173/?look=cinematic&rain=1&mode=drive&seed=9746&skip=1&music=0&sfx=0&gui=0)                                                   | Streaks lean with the car's speed; none inside the cabin         |
 
 Each drop is anchored in world space and wrapped into a box around the camera,
 so streaming and teleports never change the rain. The streaks are lit by a
 blurred copy of the city behind them. They are not lit by off-screen lights.
+
+Rain also wets level surfaces. Streets and decks get puddles that mirror
+the city, with ripples from falling drops. Elsewhere, reflections smear
+vertically like light on wet asphalt. Reflections are screen space: they
+show only what is in frame and fade at its edges.

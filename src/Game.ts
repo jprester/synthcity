@@ -52,6 +52,7 @@ import { installWindowLighting } from './rendering/windowLighting.ts';
 import { cinematicGrade } from './rendering/cinematicGrade.ts';
 import { HeightFogPass } from './rendering/HeightFogPass.ts';
 import { RainPass } from './rendering/rain.ts';
+import { WetPass } from './rendering/wet.ts';
 import { ease, frameScale, paceFrame } from './classes/frameRate.ts';
 
 import { CITY_BLOCK_SIZE, ROAD_WIDTH, CELL_SIZE, createDistrictNoise } from './generation/world.ts';
@@ -144,6 +145,7 @@ export class Game {
   grade: ShaderPass | null = null;
   heightFog: HeightFogPass | null = null;
   rain: RainPass | null = null;
+  wet: WetPass | null = null;
   // camera velocity (units per second), for rain streaks and windshield drops
   readonly cameraVelocity = new Vector3();
   readonly lastCameraPosition = new Vector3();
@@ -329,6 +331,14 @@ export class Game {
       this.assets.getMaterial('spinner_windows_simple').depthWrite = false;
       this.assets.getMaterial('spinner_windows_advanced').depthWrite = false;
       if (this.settings.rain > 0) {
+        // Reflections first, so they show the city without the streaks.
+        this.wet = new WetPass(
+          this.player.camera,
+          this.assets.time,
+          this.settings.rain,
+          new Color(this.environment.fog.color),
+        );
+        this.composer.addPass(this.wet);
         // The cockpit holds the drive camera; keep rain outside its glass.
         this.rain = new RainPass(
           this.player.camera,

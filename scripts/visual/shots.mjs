@@ -106,6 +106,8 @@ for (const [name, seed, at, alt, yaw, pitch, fov, frames] of [
   ['express', 9746, '-12,-406', 36, 0, -21, 58, [1]],
   ['downtown', 9746, '-12,456', 780, 0, -20, 45, [1]],
   ['windows', 9746, '278,33', 183, -51, 14, 53, [1]],
+  // street level under the crossing deck: puddles and wet reflections
+  ['underpass', 9746, '-12,-420', 5, 180, 3, 70, [1, 240]],
 ]) {
   SHOTS.push({
     name: 'rain-' + name,

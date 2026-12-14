@@ -69,6 +69,18 @@ Try the [rainy street](http://localhost:5173/?look=cinematic&rain=1&mode=freeroa
 - Tests: `test/weather.test.ts` (determinism, world anchoring under teleports and negative coordinates, continuity while moving, shelters against generated decks and skybridges). Visual shots: `rain-street` (two times), `rain-express`, `rain-downtown`, `rain-windows`, `rain-drive` (two times).
 - Cost: `npm run perf -- --look cinematic --rain 1 --seconds 10` against `--rain 0`, paired twice on the Apple M5 at 1080p: about 0.2–0.4 ms per frame (≈162–167 fps dry, 155–158 fps rainy).
 
+### R2 · Wet surfaces and reflections
+
+Best seen at street level: the [underpass](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=9746&at=-12,-420&alt=5&yaw=180&pitch=3&fov=70&skip=1&music=0&sfx=0&gui=1). In the dev panel's **Weather** folder, untick **reflections** for a before/after comparison.
+
+- `src/rendering/wet.ts` (`WetPass`) runs before the rain, so reflections show the city without streaks. At half resolution it rebuilds normals from depth (using the neighbour with the smaller depth step, so silhouettes do not tilt surfaces). It keeps level surfaces only: roads, decks, roofs and car roofs. It then traces a screen-space reflection ray: 24 geometric steps from 0.4 units, a fixed per-pixel offset against banding (no temporal history, so captures stay deterministic), five bisection steps, and a thickness test so rays passing behind thin objects miss them.
+- Puddles come from world-space noise and stand only at street and deck height (0, 11 and 26 units). Cars and roofs carry a thinner film. Puddles get near-mirror reflections with raindrop rings on the world clock. The rings fade by the ground footprint of a pixel, including grazing stretch, so they never alias. Elsewhere a 21-tap vertical smear gives the long light streaks of wet asphalt. Reflectance is Fresnel-weighted: standing water about 1.3× Fresnel, film about 0.6×, both above physical values for a cinematic read.
+- Missed rays fall back to a faint sky tint when they point upwards. Off-screen objects cannot be reflected: screen space has a known limit at the frame edges, softened by a fade. The road shader's procedural light pools still stand in for off-screen traffic.
+- It composites additively into the scene buffer without sampling depth. Sampling would form a feedback loop with the depth attachment the city wrote. It needs no swap, so rain and haze keep reading the city depth.
+- Dev panel: wet surfaces, reflection strength (default 2.5), reflection smear and an on/off switch.
+- Cost: rain and reflections together come to about 0.4–0.8 ms per frame in paired 1080p drive runs on the Apple M5 (≈190–200 fps dry, ≈170–182 fps wet). Street-level views have more reflective pixels than the high drive route.
+- New shot `rain-underpass` (two times).
+
 ### Next steps
 
-R2 wet surfaces and reflections, R3 rain fronts, drifting mist and steam, R4 windshield droplets and clearing, R5 performance pass. See the sections below as they land.
+R3 rain fronts, drifting mist and steam, R4 windshield droplets and clearing, R5 performance pass. See the sections below as they land.
