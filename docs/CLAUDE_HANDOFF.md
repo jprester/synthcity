@@ -111,6 +111,12 @@ All three are part of the rain setting; dry Cinematic has none of them. Try a [s
 - Measured per-pass GPU cost at 1080p on the M5 (300 frozen frames each, passes toggled): windshield ≈0.35 ms, wet ≈0.3–0.4 ms, rain + steam ≈0.2–0.3 ms.
 - Tests: spawn budget (per-update limit, nearest first, catches up to a fresh generator after any walk, teleports fill at once); collider deferred removal (in-range list, remove then re-add).
 
+### Owner feedback after R5
+
+- Rain read as too intense, with streaks flying horizontally at the viewer in drive mode. Streaks now take only 12% of the camera's motion (`relVelocity = velocity − 0.12 · cameraVelocity`), and gain is 1.45 (was 2.4).
+- Windscreen drops ran up the glass under airflow; the owner expects them to run down. Flow is now down and slightly outward, drops are smaller (radius 0.12–0.27) and arrive more slowly (fill 9 s to 4 s). Keep weather effort modest from here: the owner prefers subtle rain.
+- Traffic flicker: traffic cells spawn their cars about 760 units out, in view, so whole lanes popped in on every traffic-cell crossing (124 pop-ins in view in 20 s of driving). The `cars` material now fades cars by horizontal distance (560–720) in an `onBeforeCompile` patch. Dry reference frames changed by ≤0.011% (distant car pixels only).
+
 ### Next steps
 
 Rain milestone complete. Ideas: lightning flashes lighting the fog; drops on the car body; splashes at ground level; per-district rain intensity; a quality setting that drops SSR to quarter resolution on weak GPUs.

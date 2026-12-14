@@ -87,7 +87,9 @@ const rainVertex = `
       gl_Position = vec4(2., 2., 2., 1.); // outside the clip volume: no fragments
       return;
     }
-    vec3 relVelocity = velocity - cameraVelocity;
+    // Only a little of the camera's own motion: fully relative streaks
+    // turn horizontal at drive speed and read as flying at the viewer.
+    vec3 relVelocity = velocity - cameraVelocity * .12;
     float relSpeed = max(length(relVelocity), 1e-3);
     vec3 dir = relVelocity / relSpeed;
     vec3 view = rel / max(d, 1e-3);
@@ -205,7 +207,7 @@ export class RainPass extends Pass {
           tLight: { value: this.lightB.texture },
           resolution: { value: this.resolution },
           ambient: { value: new Vector3(0.012, 0.022, 0.03) },
-          gain: { value: 2.4 },
+          gain: { value: 1.45 },
         },
         vertexShader: rainVertex,
         fragmentShader: rainFragment,

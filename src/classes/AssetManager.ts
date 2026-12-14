@@ -234,6 +234,23 @@ class AssetManager {
       emissiveIntensity: 1.0,
       side: DoubleSide,
     });
+    // Traffic cells spawn their cars about 760 units out, in view; fade
+    // cars out with horizontal distance before that, so lanes of cars do
+    // not pop in as the camera crosses traffic cells.
+    this.materials['cars'].onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vCarWorld;')
+        .replace(
+          '#include <project_vertex>',
+          '#include <project_vertex>\nvCarWorld = (modelMatrix * vec4(transformed, 1.)).xyz;',
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vCarWorld;')
+        .replace(
+          '#include <dithering_fragment>',
+          '#include <dithering_fragment>\ngl_FragColor.rgb *= 1. - smoothstep(560., 720., length(vCarWorld.xz - cameraPosition.xz));',
+        );
+    };
 
     this.materials['storefronts'] = new MeshPhongMaterial({
       map: this.getTexture('storefronts'),

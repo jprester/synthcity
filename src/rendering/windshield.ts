@@ -128,7 +128,7 @@ const fieldFragment = `
       float stretch = 1. + 6. * length(flow) * (.6 + .8 * k);
       vec2 along = length(flow) > 1e-4 ? normalize(flow) : vec2(0., 1.);
       vec2 local = vec2(dot(d, vec2(along.y, -along.x)), dot(d, along) / stretch);
-      float radius = (.17 + .2 * h.x * h.x) * grow;
+      float radius = (.12 + .15 * h.x * h.x) * grow;
       float r = length(local) / max(radius, 1e-3);
       if (r < 1.) {
         float edge = 1. - smoothstep(.72, 1., r);
@@ -148,12 +148,12 @@ const fieldFragment = `
     vec3 d = normalize(carInverse * dir);
     vec2 g = vec2(atan(d.x, d.z), asin(clamp(d.y, -1., 1.)));
 
-    // Airflow pushes drops up and outwards; below about 20 units/s they
-    // hold. The wiper clears the windscreen; side glass only by airflow.
+    // At speed drops run down the glass, spreading a little; below about
+    // 20 units/s they hold. The wiper clears the windscreen; side glass only by airflow.
     float airflow = smoothstep(20., 110., speed);
-    vec2 flow = vec2(sign(g.x) * .35 + g.x * .4, 1.) * .16 * airflow;
+    vec2 flow = vec2(g.x * .25, -1.) * .07 * airflow;
     float cleared = sinceWipe(g, worldTime);
-    float fill = mix(6., 2.2, rain);
+    float fill = mix(9., 4., rain);
     vec3 big = drops(g, 17., cleared, fill, flow, 0.);
     vec3 small = drops(g, 40., cleared, fill * .6, flow * 1.4, 17.);
     vec3 drop = big.z > small.z * .8 ? big : small;
