@@ -122,7 +122,10 @@ const surfaces = `
     float group=cellLight(floor(room/vec2(4.,2.)));
     float panel=cellLight(room);
     float lit=bridge?1.:step(.49,group)*step(.46,panel);
-    vec3 tint=bridge?vec3(.065,.19,.27):group>.92?vec3(.32,.147,.044):vec3(.052,.185,.29);
+    // Mostly warm offices (amber, warm white), some cool white, at the
+    // brightness the cyan rooms had; skybridge corridors stay cool.
+    float kind=cellLight(room+vec2(5.,11.));
+    vec3 tint=bridge?vec3(.065,.19,.27):kind<.4?vec3(.32,.147,.044):kind<.78?vec3(.21,.165,.115):vec3(.12,.17,.24);
     tint*=.55+.74*panel;
     float aperture=1.-smoothstep(1.-aa,1.+aa,edge);
     float emission=mix((bridge?.31:.37*lit)*aperture,bridge?.25:.036,smoothstep(.27,.85,pixel));
@@ -184,7 +187,7 @@ const surfaces = `
 
 export function architectureMaterial(time: { readonly value: number }, panels: Texture, city: Texture) {
   const material = new MeshBasicMaterial();
-  material.customProgramCacheKey = () => 'architecture-v2';
+  material.customProgramCacheKey = () => 'architecture-v3';
   material.onBeforeCompile = (shader) => {
     shader.uniforms.worldTime = time;
     shader.uniforms.cladding = { value: panels };

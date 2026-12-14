@@ -54,7 +54,7 @@ export const TEXTURES: TextureEntry[] = [
   { key: 'mega_building_01', file: 'textures/mega_building_01.jpg', tiled: true },
   { key: 'mega_building_01_em', file: 'textures/mega_building_01_em.jpg', tiled: true },
 
-  // buildings: colour, emissive windows, specular
+  // buildings: colour, emissive windows, specular (scripts/assets/facades.sh, docs/TEXTURES.md)
   ...ids(10).flatMap((id) => [
     { key: `building_${id}`, file: `textures/building_${id}.jpg`, tiled: true },
     { key: `building_${id}_em`, file: `textures/building_${id}_em.jpg`, tiled: true },
@@ -76,11 +76,11 @@ export const TEXTURES: TextureEntry[] = [
   ...ids(3).map((id) => ({ key: `smoke_${id}`, file: `textures/smoke_${id}.jpg` })),
   ...ids(4).map((id) => ({ key: `spotlight_${id}`, file: `textures/spotlight_${id}.jpg` })),
 
-  // the commercial towers' textures (scripts/assets/convert_blender_textures.py):
-  // building_05 variants with lit panel strips, sharing building_05's specular map
+  // the commercial towers' textures (scripts/assets/facades.sh, like building_01..10)
   ...['11', '12', '13'].flatMap((id) => [
     { key: `building_${id}`, file: `textures/building_${id}.jpg`, tiled: true },
     { key: `building_${id}_em`, file: `textures/building_${id}_em.jpg`, tiled: true },
+    { key: `building_${id}_rough`, file: `textures/building_${id}_spec.jpg`, tiled: true },
   ]),
 ];
 

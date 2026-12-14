@@ -48,7 +48,7 @@ import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-
 import { Collider } from './classes/Collider.ts';
 import { InstancePool } from './classes/InstancePool.ts';
 import { RooftopKit } from './classes/RooftopKit.ts';
-import { installWindowLighting } from './rendering/windowLighting.ts';
+import { installFacadeLighting, installWindowLighting } from './rendering/windowLighting.ts';
 import { cinematicGrade } from './rendering/cinematicGrade.ts';
 import { HeightFogPass } from './rendering/HeightFogPass.ts';
 import { RainPass } from './rendering/rain.ts';
@@ -448,7 +448,14 @@ export class Game {
     if (cinematic) (this.assets.getMaterial('beacon_red') as MeshPhongMaterial).emissiveIntensity = 2.4;
     this.assets.setBuildingHues(this.settings.worldSeed);
     for (const [key, material] of Object.entries(this.assets.materials)) {
-      if (/^(building_\d+|mega_building_01)$/.test(key)) {
+      // The facade textures (building_*) carry their own pattern of lit
+      // windows; a room grid on top would cut those windows at its edges, so
+      // smooth patches vary them instead (installFacadeLighting).
+      // The mega building's texture lights every window, so in Cinematic
+      // the room grid picks which rooms are occupied.
+      if (/^building_\d+$/.test(key))
+        installFacadeLighting(material as MeshPhongMaterial, this.settings.worldSeed);
+      if (key === 'mega_building_01') {
         installWindowLighting(material as MeshPhongMaterial, cinematic ? this.settings.worldSeed : undefined);
       }
     }

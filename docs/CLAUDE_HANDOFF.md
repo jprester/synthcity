@@ -118,6 +118,15 @@ All three are part of the rain setting; dry Cinematic has none of them. Try a [s
 - Street-traffic flicker (the one the owner meant): the instanced road cars had a roof plane and four lamp planes 0.01 off the cabin top and the body's end faces. With the drive camera's near plane at 0.15, depth resolves only about 0.4 units at 1,000, so rows of cars z-fought beyond about 150 units, worst on wide multi-lane roads. The planes are gone; `roads.ts` paints the roof and lamps onto the cabin and body faces (new `vHeight` varying). Avoid coplanar decal planes on anything seen from a distance.
 - Flying-traffic pop-in: traffic cells spawn their cars about 760 units out, in view, so whole lanes popped in on every traffic-cell crossing (124 pop-ins in view in 20 s of driving). The `cars` material now fades cars by horizontal distance (560–720) in an `onBeforeCompile` patch. Dry reference frames changed by ≤0.011% (distant car pixels only).
 
+### Building textures and window light
+
+The owner lifted the "original look" guardrails (AGENTS.md updated). Following the owner's reference images (dark realistic towers, sparse warm windows, red/neon accents):
+
+- building_01..13 are a new family generated with the local image model (`assets-src/facades/`, `scripts/assets/facades.sh`, `build_facade_textures.py`). See docs/TEXTURES.md.
+- Window light is warm: landmark glazing in `architecture.ts` (was 92% cyan), the per-material hue in `setBuildingHues`, and the mega building's room grid.
+- The facade textures no longer use the room grid (it cut windows); `installFacadeLighting` varies their own lit windows in smooth, per-building patches so the repeating texture doesn't stamp the same pattern up tall towers.
+- Further texture detail work is handed to Codex: docs/TEXTURES.md, "Next texture work".
+
 ### Next steps
 
 Rain milestone complete. Ideas: lightning flashes lighting the fog; drops on the car body; splashes at ground level; per-district rain intensity; a quality setting that drops SSR to quarter resolution on weak GPUs.

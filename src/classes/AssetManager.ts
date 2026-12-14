@@ -371,13 +371,12 @@ class AssetManager {
     }));
     useInstanceArt(videos, this.time);
 
-    // commercial towers (after the videos, to keep material ids): building_05
-    // variants with lit panel strips, and red beacons
+    // commercial towers (after the videos, to keep material ids), and red beacons
     for (const id of NEW_BUILDING_IDS) {
       this.materials['building_' + id] = new MeshPhongMaterial({
         map: this.getTexture('building_' + id),
         specular: 0xffffff,
-        specularMap: this.getTexture('building_05_rough'),
+        specularMap: this.getTexture('building_' + id + '_rough'),
         envMap: this.getTexture('env_night'),
         emissive: 0xffffff, // hue set per world seed in setBuildingHues
         emissiveMap: this.getTexture('building_' + id + '_em'),
@@ -400,8 +399,10 @@ class AssetManager {
   setBuildingHues(seed: Seed): void {
     for (let i = 0; i < 10 + NEW_BUILDING_IDS.length; i++) {
       const id = this.padNumber(i + 1);
-      const hue = hashFloat(seed, i, 'building-hue');
-      (this.materials['building_' + id] as MeshPhongMaterial).emissive.setHSL(hue, 1, 0.95, SRGBColorSpace);
+      // Window light per material: mostly warm white, some cool white.
+      const h = hashFloat(seed, i, 'building-hue');
+      const hue = h < 0.75 ? 0.06 + 0.07 * (h / 0.75) : 0.55 + 0.08 * ((h - 0.75) / 0.25);
+      (this.materials['building_' + id] as MeshPhongMaterial).emissive.setHSL(hue, 0.7, 0.9, SRGBColorSpace);
     }
   }
 
