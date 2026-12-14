@@ -263,23 +263,28 @@ class AssetManager {
     // buildings
     for (let i = 0; i < 10; i++) {
       const id = this.padNumber(i + 1);
-      const normalMap = this.textures['building_' + id + '_normal'];
+      const surface = this.textures['building_' + id + '_surface'];
       // Eight full floors per tile. Repeat vertically without shrinking the
       // source or wrapping across the window/wall split in U.
-      if (normalMap) {
-        for (const suffix of ['', '_rough', '_em', '_normal']) {
+      if (surface) {
+        for (const suffix of ['', '_em', '_surface']) {
           this.getTexture('building_' + id + suffix).repeat.y = 4;
         }
       }
       this.materials['building_' + id] = new MeshPhongMaterial({
         map: this.getTexture('building_' + id),
         specular: 0xffffff,
-        specularMap: this.getTexture('building_' + id + '_rough'),
         envMap: this.getTexture('env_night'),
         emissive: 0xffffff, // hue set per world seed in setBuildingHues
         emissiveMap: this.getTexture('building_' + id + '_em'),
         emissiveIntensity: this.buildingWindowsEmissiveIntensity,
-        ...(normalMap ? { normalMap } : { bumpMap: this.getTexture('building_' + id), bumpScale: 5 }),
+        ...(surface
+          ? { normalMap: surface }
+          : {
+              specularMap: this.getTexture('building_' + id + '_rough'),
+              bumpMap: this.getTexture('building_' + id),
+              bumpScale: 5,
+            }),
       });
     }
 

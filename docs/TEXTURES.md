@@ -12,7 +12,7 @@ The look follows the owner's reference images: realistic, very dark facades with
 - `wall_*`: walls (concrete, grimy concrete, steel, corrugated metal, stone)
 
 ```bash
-scripts/assets/facades.sh build      # sources -> public/assets/textures/building_01..13 (+ _em, _spec)
+scripts/assets/facades.sh build      # sources -> public/assets/textures/building_01..13 (+ _em and either _spec or _surface)
 scripts/assets/facades.sh generate   # regenerate the sources (about 70 s each)
 ```
 
@@ -27,9 +27,26 @@ Run `scripts/assets/facades.sh showcase` to rebuild only these pairs with Pillow
 | 01    | win_smoked.jpg | wall_cassette.jpg | [Office](http://localhost:5173/?look=cinematic&mode=freeroam&seed=9746&at=25,-32&alt=603&yaw=151&pitch=9&fov=51&skip=1&music=0&sfx=0&gui=0)      |
 | 09    | win_lab.jpg    | wall_fluted.jpg   | [Industrial](http://localhost:5173/?look=cinematic&mode=freeroam&seed=9746&at=-567,762&alt=445&yaw=22&pitch=9&fov=51&skip=1&music=0&sfx=0&gui=0) |
 
-Both pairs use 1254 × 1254 originals. The measured bounds in `scripts/assets/facade_relief.py` rectify eight floors per image. Re-measure the openings and mullion counts when replacing a source. The build gives each half the full 1024 × 1024 tile. Three.js repeats all four maps four times vertically, keeping U within the original atlas half. Check both raw tiles and assembled maps in a 2×2 repeat.
+Both pairs use 1254 × 1254 originals. The measured bounds in `scripts/assets/facade_relief.py` rectify eight floors per image. Re-measure the openings and mullion counts when replacing a source. The build gives each half the full 1024 × 1024 tile. Three.js repeats all three maps four times vertically, keeping U within the original atlas half. Check both raw tiles and assembled maps in a 2×2 repeat.
 
-The aperture mask separates specular glass from matte panels and confines emission to interiors. The tangent-space normal PNG uses raised mullions and recessed panes on the left and filtered wall relief on the right. Wrapped differences preserve slope across repeats. Keep normals in linear space. Two additional RGBA8 textures with mipmaps cost about 21 MiB of GPU memory.
+The aperture mask separates specular glass from matte panels and confines emission to interiors. The tangent-space normal uses raised mullions and recessed panes on the left and filtered wall relief on the right. Wrapped differences preserve slope across repeats. Keep normals in linear space.
+
+### Compression
+
+`building_01_surface.webp` and `building_09_surface.webp` combine tangent-space normals (RGB) and specular intensity (alpha). Pillow needs WebP support. Use lossless encoding with exact transparent colours, no sRGB conversion, and no alpha premultiplication. The builder reproduces the previous grayscale JPEG mask in memory to keep its edge values. The colour and emissive JPEGs are unchanged.
+
+`AssetManager` binds the packed surface as the normal map. `installFacadeLighting` reads both signals with one texture fetch and uses the existing Three.js tangent-space transform. Check the shader chunk when upgrading Three.js. Other facades keep their separate specular maps and bump path.
+
+| Both showcase materials together     |        Original |          Packed |
+| ------------------------------------ | --------------: | --------------: |
+| Surface files only                   | 3,524,184 bytes | 2,994,598 bytes |
+| Including colour and emission        | 4,441,016 bytes | 3,911,430 bytes |
+| Texture count                        |               8 |               6 |
+| Estimated RGBA8 storage with mipmaps |        85.3 MiB |          64 MiB |
+
+WebP reduces transfer size. Eliminating the extra texture saves GPU memory. The estimate assumes 2048 × 1024 RGBA8 textures with a full mip chain and excludes driver overhead. A trial encoding both packed surfaces as UASTC KTX2 with mipmaps and supercompression gave 2,097,019 bytes before the runtime transcoder. Revisit that lossy option when extending the family, with checks on multiple GPU formats.
+
+To verify a rebuild, run `scripts/assets/facades.sh showcase`, check the two WebPs for unexpected changes, then run `npm run check` and `npm run visual:compare`. Compression alone should leave the references unchanged.
 
 The `material-office` and `material-lab` regression shots use the above cameras. The procedural landmark shader has its own grouped occupancy and subdued metal response. Its close-up is `cinematic-windows`. For the optional higher-contrast preview, set contrast to 1.57 and bloom threshold to 0.17 in the dev panel. Defaults remain 1.06 and 0. Rain remains opt-in.
 

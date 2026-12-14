@@ -1,5 +1,5 @@
 import { hashFloat, type Seed } from '../hash.ts';
-import type { MeshPhongMaterial } from 'three';
+import { ShaderChunk, type MeshPhongMaterial } from 'three';
 
 // The pool packs a facade's brightness into three.js's native instanceColor
 // buffer. Only emission uses it: the dark wall's diffuse colour stays intact.
@@ -83,6 +83,25 @@ export function installWindowLighting(material: MeshPhongMaterial, seed?: Seed):
 // cuts a window in two as a room grid would.
 export function installFacadeLighting(material: MeshPhongMaterial, seed: Seed): void {
   material.onBeforeCompile = (shader) => {
+    // The measured facade profiles share one linear sample for tangent
+    // normal (RGB) and specular intensity (A). Keep Three's TBN handling.
+    if (material.normalMap) {
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <specularmap_fragment>',
+          `
+          vec4 facadeSurface = texture2D(normalMap, vNormalMapUv);
+          float specularStrength = facadeSurface.a;
+        `,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          ShaderChunk.normal_fragment_maps.replaceAll(
+            'texture2D( normalMap, vNormalMapUv )',
+            'facadeSurface',
+          ),
+        );
+    }
     shader.uniforms.patchSeed = { value: hashFloat(seed, 'facade-patches') * 127 };
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -133,6 +152,6 @@ export function installFacadeLighting(material: MeshPhongMaterial, seed: Seed): 
         totalEmissiveRadiance *= vWindowBrightness * patches;`,
       );
   };
-  material.customProgramCacheKey = () => 'facade-patches-v1';
+  material.customProgramCacheKey = () => (material.normalMap ? 'facade-surface-v1' : 'facade-patches-v1');
   material.needsUpdate = true;
 }

@@ -9,13 +9,15 @@ halves repeat). This writes, into public/assets/textures/:
 
   building_<id>.jpg       colour: windows | wall, levelled to the city's average
   building_<id>_em.jpg    emissive: the lit windows of the window image, black elsewhere
-  building_<id>_spec.jpg  specular: glass shiny, wall matte (as the originals)
+  building_<id>_spec.jpg  specular for legacy facades
+  building_<id>_surface.webp  linear normal RGB + specular A for measured profiles
 
 The source images come from the local image model (img "..." --tile, see
 docs/TEXTURES.md); any seamless image works. Needs numpy and Pillow.
 """
 
 import argparse
+from io import BytesIO
 from pathlib import Path
 
 from facade_relief import PROFILES, relief_maps
@@ -72,8 +74,13 @@ def main():
         prefix = f'building_{args.id}'
         save(colour, prefix + '.jpg')
         save(np.concatenate([glow, np.zeros_like(glow)], axis=1), prefix + '_em.jpg')
-        save(np.repeat(spec[..., None], 3, axis=2), prefix + '_spec.jpg')
-        Image.fromarray(np.rint(normal).astype(np.uint8)).save(TEXTURES / (prefix + '_normal.png'))
+        # Match the approved JPEG mask exactly, including its filtered edges.
+        # A grayscale JPEG uses the same luminance quantization as the old RGB mask.
+        mask = BytesIO()
+        Image.fromarray(np.clip(spec, 0, 255).astype(np.uint8)).save(mask, 'JPEG', quality=90)
+        surface = Image.fromarray(np.rint(normal).astype(np.uint8))
+        surface.putalpha(Image.open(mask))
+        surface.save(TEXTURES / (prefix + '_surface.webp'), lossless=True, exact=True, method=6)
         return
 
     windows, wall = load(args.windows, args.repeat), load(args.wall)
