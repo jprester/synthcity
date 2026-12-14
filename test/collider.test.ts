@@ -63,4 +63,29 @@ describe('Collider', () => {
     collider.remove(a.uuid);
     expect(collider.intersectsSphere(nearWall, 1)).toBe(false);
   });
+
+  // Removals are marked and the list compacted on the next read.
+  const row = () => Array.from({ length: 6 }, (_, i) => building(i * 30, 0, 1, 0));
+
+  it('drops removed meshes from the list and from those in range', () => {
+    const collider = new Collider();
+    const all = row();
+    for (const m of all) collider.add(m);
+    collider.updateMeshesInRange(all[0].position);
+    expect(collider.meshesInRange).toHaveLength(6);
+    collider.remove(all[1].uuid);
+    collider.remove(all[4].uuid);
+    expect(collider.meshesInRange).not.toContain(all[1]);
+    expect(collider.meshes).toEqual([all[0], all[2], all[3], all[5]]);
+  });
+
+  it('keeps a mesh that is removed and added again before the list is read', () => {
+    const collider = new Collider();
+    const all = row();
+    for (const m of all) collider.add(m);
+    collider.remove(all[2].uuid);
+    collider.add(all[2]);
+    expect(collider.meshes.filter((m) => m === all[2])).toHaveLength(1);
+    expect(collider.meshes).toHaveLength(6);
+  });
 });

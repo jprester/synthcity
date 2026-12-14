@@ -103,6 +103,14 @@ All three are part of the rain setting; dry Cinematic has none of them. Try a [s
 - Cost: about 0.5 ms on top of the rest of the weather in paired 1080p drive runs on the Apple M5 (≈190–203 fps dry, ≈151–159 fps with all rain effects). The drop field is evaluated per full-resolution glass pixel over 18 cells; this is the main R5 target.
 - Known limits: glass coordinates treat the glazing as a sphere around the eye, so drops do not follow the exact curvature of the model's glass. The existing static `rain_normal` texture on the glass material still adds its fine streaks.
 
+### R5 · Performance and streaming
+
+- **Windscreen:** the drop field (18 cells per pixel) is evaluated at half resolution into a HalfFloat target (slope, coverage, blade). The full-resolution composite only does the lens lookups. Cost went from about 0.73 to about 0.35 ms at 1080p, and the result looks the same (rain-drive frames differ by up to 0.1%, slightly softer drop rims).
+- **Cell-crossing hitch:** crossing a cell cost 5–6 ms of CPU in one frame. Nearly all of it was `Collider.remove`: a linear find and splice over every collision mesh in the city, about 220 times per crossing. Removals are now marked and the list compacted once on the next read (order never mattered: sphere tests are boolean, raycasts sort by distance). Spawning is spread too: `Generator` takes a `spawn_budget` (city blocks: 6 per update, nearest first). The first fill and teleports stay immediate. A crossing now costs about 1.5 ms; p99 frame time in a 15 s drive is 7.6 ms on the M5.
+- No per-frame string allocations in the rain shelter or steam cell checks.
+- Measured per-pass GPU cost at 1080p on the M5 (300 frozen frames each, passes toggled): windshield ≈0.35 ms, wet ≈0.3–0.4 ms, rain + steam ≈0.2–0.3 ms.
+- Tests: spawn budget (per-update limit, nearest first, catches up to a fresh generator after any walk, teleports fill at once); collider deferred removal (in-range list, remove then re-add).
+
 ### Next steps
 
-R5 performance pass. See the sections below as they land.
+Rain milestone complete. Ideas: lightning flashes lighting the fog; drops on the car body; splashes at ground level; per-district rain intensity; a quality setting that drops SSR to quarter resolution on weak GPUs.

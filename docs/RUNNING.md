@@ -1,0 +1,79 @@
+# Running SynthCity: quick reference
+
+## Start it
+
+```bash
+npm install          # once
+npm run dev          # http://localhost:5173 (with the tweak panel)
+```
+
+To try the production build instead: `npm run build && npm run preview` (http://localhost:4173, no panel unless you add `gui=1`).
+
+Click the canvas to grab the mouse and start the audio. Press Esc to release the mouse.
+
+## Ready-made links (dev server)
+
+Every link skips the boot terminal and mutes the audio. Drop `&music=0&sfx=0` to hear the radio.
+
+### Drive mode
+
+- [Rainy drive](http://localhost:5173/?look=cinematic&rain=1&mode=drive&seed=9746&skip=1&music=0&sfx=0) (all the newest work: rain, wet streets, mist, steam, windscreen drops and wiper)
+- [Dry Cinematic drive](http://localhost:5173/?look=cinematic&mode=drive&seed=9746&skip=1&music=0&sfx=0)
+- [Classic drive](http://localhost:5173/?look=classic&mode=drive&seed=9746&skip=1&music=0&sfx=0) (the original look)
+
+### Freeroam viewpoints (rain)
+
+- [Rainy street](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=4217&at=-12,-62&alt=16&yaw=0&pitch=-14&fov=62&skip=1&music=0&sfx=0)
+- [Underpass: wet reflections](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=9746&at=-12,-420&alt=5&yaw=180&pitch=3&fov=70&skip=1&music=0&sfx=0)
+- [Steam vent](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=4217&at=-12,-176&alt=15&yaw=180&pitch=-4&fov=62&skip=1&music=0&sfx=0)
+- [Downtown skyline in rain](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=9746&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&skip=1&music=0&sfx=0)
+- [Expressway](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=9746&at=-12,-406&alt=36&yaw=0&pitch=-21&fov=58&skip=1&music=0&sfx=0)
+
+### Freeroam viewpoints (dry)
+
+- [Downtown skyline](http://localhost:5173/?look=cinematic&mode=freeroam&seed=9746&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&skip=1&music=0&sfx=0) (change `look=cinematic` to `look=classic` to compare the two)
+- [Office windows](http://localhost:5173/?look=cinematic&mode=freeroam&seed=9746&at=278,33&alt=183&yaw=-51&pitch=14&fov=53&skip=1&music=0&sfx=0)
+- [Day environment](http://localhost:5173/?env=day&mode=freeroam&seed=9746&skip=1&music=0&sfx=0)
+
+## Query parameters
+
+| Parameter    | Values                    | What it does                                                          |
+| ------------ | ------------------------- | --------------------------------------------------------------------- |
+| `look`       | `cinematic`, `classic`    | Night treatment. Cinematic is the new look; Classic is the original.  |
+| `rain`       | `0`–`1` (e.g. `1`, `0.4`) | Rain and all weather effects. Cinematic only.                         |
+| `mode`       | `drive`, `freeroam`       | Fly the car, or roam freely.                                          |
+| `seed`       | any number                | World seed: same seed, same city.                                     |
+| `env`        | `night`, `day`            | Environment.                                                          |
+| `skip`       | `1`                       | Skip the boot terminal and launch as soon as assets load.             |
+| `music`      | `0`, `1`                  | Radio.                                                                |
+| `sfx`        | `0`, `1`                  | Sound effects.                                                        |
+| `at`         | `x,z`                     | Start position (world units).                                         |
+| `alt`        | number                    | Start height (freeroam).                                              |
+| `yaw`        | degrees                   | Start heading (freeroam). `yaw=0` looks along +z, `yaw=180` along −z. |
+| `pitch`      | degrees                   | Start pitch (freeroam); negative looks down.                          |
+| `fov`        | degrees                   | Field of view.                                                        |
+| `gui`        | `0`, `1`                  | Tweak panel (on by default under `npm run dev`).                      |
+| `stats`      | `1`                       | Overlay: fps, draw calls, camera position and district.               |
+| `dpr`        | number (default 1.25)     | Highest device pixel ratio rendered.                                  |
+| `fps`        | number (default 60)       | Frame-rate cap; `0` for none.                                         |
+| `scale`      | number                    | Render scaling.                                                       |
+| `windshield` | `simple`, `advanced`      | Car glass material.                                                   |
+| `videos`     | `0`                       | Hold video ads on their first frame (for repeatable screenshots).     |
+
+To find a spot of your own, turn on `stats=1`, fly there, and copy the position the overlay shows into `at=`.
+
+## Tweak panel tips
+
+- **Weather** folder: rain amount, the live local rain front, wet surfaces and reflections on/off (useful for before/after).
+- **Sky and fog → ground mist**.
+- Set **time scale** to 0 to freeze the world (rain, steam, wiper) and inspect a detail.
+- **Launch** relaunches with another seed, mode, look or rain amount.
+- Panel changes are temporary. **copy values** puts them on the clipboard.
+
+## Checks
+
+```bash
+npm run check                           # lint, format, types, tests, build
+npm run visual:compare                  # reference frames vs baseline (~2.5 min)
+npm run perf -- --look cinematic --rain 1 --seconds 10   # real GPU frame times
+```

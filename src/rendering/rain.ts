@@ -154,7 +154,9 @@ export class RainPass extends Pass {
   readonly shelterRect = Array.from({ length: MAX_SHELTERS }, () => new Vector4());
   readonly shelterTop = new Array<number>(MAX_SHELTERS).fill(-1e6);
   readonly resolution = new Vector2(1, 1);
-  shelterCell = '';
+  // Shelter grid cell of the last update (NaN: none yet).
+  shelterX = NaN;
+  shelterZ = NaN;
 
   constructor(
     readonly camera: PerspectiveCamera,
@@ -244,9 +246,11 @@ export class RainPass extends Pass {
 
   updateShelters(): void {
     const p = this.camera.position;
-    const cell = `${Math.floor(p.x / SHELTER_STEP)},${Math.floor(p.z / SHELTER_STEP)}`;
-    if (cell === this.shelterCell) return;
-    this.shelterCell = cell;
+    const x = Math.floor(p.x / SHELTER_STEP),
+      z = Math.floor(p.z / SHELTER_STEP);
+    if (x === this.shelterX && z === this.shelterZ) return;
+    this.shelterX = x;
+    this.shelterZ = z;
     const shelters: Shelter[] = sheltersNear(this.seed, p.x, p.z, SHELTER_RADIUS, this.districtAt);
     shelters.sort(
       (a, b) =>

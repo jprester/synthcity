@@ -17,6 +17,10 @@ export interface GeneratorOptions<C> {
   cell_count: number; // grid width in cells; the disc's diameter
   spawn_obj: GeneratorItemClass<C>;
   context?: C; // passed through to every spawned item unchanged
+  // Most items to spawn per update after a step, nearest first; the rest
+  // follow on later updates, so crossing a cell does not spawn a whole
+  // row in one frame. The first fill and teleports are never limited.
+  spawn_budget?: number;
   debug?: boolean;
 }
 
@@ -32,6 +36,8 @@ class Generator<C = unknown> {
   px: number;
   pz: number;
   grid: (GeneratorItem | null)[][];
+  spawn_budget: number;
+  pending = false; // cells of the disc still waiting for their item
 
   constructor(options: GeneratorOptions<C>) {
     this.camera = options.camera;
@@ -40,6 +46,7 @@ class Generator<C = unknown> {
     this.debug = options.debug || false;
     this.spawn_obj = options.spawn_obj;
     this.context = options.context as C;
+    this.spawn_budget = options.spawn_budget ?? Infinity;
 
     // init position
     this.x = Math.floor(this.camera.position.x / this.cell_size);
@@ -74,16 +81,19 @@ class Generator<C = unknown> {
       if (Math.abs(dx) >= this.cell_count || Math.abs(dz) >= this.cell_count) {
         // jumped further than the grid (e.g. crash respawn): nothing survives
         this.remove_all();
+        this.add_items();
       } else {
         // remove items
         this.remove_items(dx, dz);
 
         // shift array
         this.shift_grid(dx, dz);
-      }
 
-      // add items (and drop those shifted outside the disc)
-      this.add_items();
+        // add items (and drop those shifted outside the disc)
+        this.add_items(this.spawn_budget);
+      }
+    } else if (this.pending) {
+      this.add_items(this.spawn_budget);
     }
 
     // update items
@@ -158,29 +168,31 @@ class Generator<C = unknown> {
     }
   }
 
-  add_items(): void {
-    var i, j, xx, zz;
-    var rad = Math.ceil(this.cell_count / 2);
-    for (i = 0; i < this.grid.length; i++) {
-      for (j = 0; j < this.grid[i].length; j++) {
-        if (this.distance({ x: rad, y: rad }, { x: i, y: j }) > rad) {
+  add_items(budget = Infinity): void {
+    const rad = Math.ceil(this.cell_count / 2);
+    const empty: [number, number, number][] = [];
+    for (let i = 0; i < this.grid.length; i++) {
+      for (let j = 0; j < this.grid[i].length; j++) {
+        const d = this.distance({ x: rad, y: rad }, { x: i, y: j });
+        if (d > rad) {
           // shifted into a corner outside the disc
           this.remove_item(i, j);
-        } else {
-          if (this.grid[i][j] == null) {
-            xx =
-              Math.floor(this.camera.position.x / this.cell_size) * this.cell_size +
-              j * this.cell_size -
-              Math.floor((this.cell_count * this.cell_size) / 2);
-            zz =
-              Math.floor(this.camera.position.z / this.cell_size) * this.cell_size +
-              i * this.cell_size -
-              Math.floor((this.cell_count * this.cell_size) / 2);
-            this.grid[i][j] = new this.spawn_obj(xx, zz, this.context);
-          }
+        } else if (this.grid[i][j] == null) {
+          empty.push([d, i, j]);
         }
       }
     }
+    // Nearest first; ties in grid order, so the result is deterministic.
+    if (empty.length > budget) empty.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+    const n = Math.min(budget, empty.length);
+    const half = Math.floor((this.cell_count * this.cell_size) / 2);
+    for (let e = 0; e < n; e++) {
+      const [, i, j] = empty[e];
+      const xx = this.x * this.cell_size + j * this.cell_size - half;
+      const zz = this.z * this.cell_size + i * this.cell_size - half;
+      this.grid[i][j] = new this.spawn_obj(xx, zz, this.context);
+    }
+    this.pending = empty.length > n;
   }
 
   update_items(k: number): void {

@@ -11,7 +11,6 @@ const _sphere = new Sphere();
 class Collider {
   enabled = false;
   debug = false;
-  meshes: Mesh[] = [];
   rayCaster = new Raycaster();
 
   // distance optimization
@@ -22,15 +21,35 @@ class Collider {
   vectorFrom = new Vector2();
   vectorTo = new Vector2();
 
-  add(mesh: Mesh): void {
-    this.meshes.push(mesh);
+  // A city block leaving the disc removes a few hundred meshes at once.
+  // Removing each from the list (find and splice over every mesh in the
+  // city) cost about 4 ms per cell crossing, so removals are marked and
+  // the list is compacted once, the next time it is read. Order does not
+  // matter: sphere tests return a boolean and raycasts sort by distance.
+  private list: Mesh[] = [];
+  private removed = new Set<string>();
 
-    // console.log(this.meshes);
+  get meshes(): Mesh[] {
+    if (this.removed.size > 0) {
+      const removed = this.removed;
+      this.list = this.list.filter((m) => !removed.has(m.uuid));
+      removed.clear();
+    }
+    return this.list;
+  }
+  set meshes(meshes: Mesh[]) {
+    this.list = meshes;
+    this.removed.clear();
+  }
+
+  add(mesh: Mesh): void {
+    // removed and added again before the list was compacted
+    if (this.removed.has(mesh.uuid)) void this.meshes;
+    this.list.push(mesh);
   }
 
   remove(uuid: string): void {
-    const index = this.meshes.findIndex((e) => e.uuid === uuid);
-    if (index != -1) this.meshes.splice(index, 1);
+    this.removed.add(uuid);
     const inRange = this.meshesInRange.findIndex((e) => e.uuid === uuid);
     if (inRange != -1) this.meshesInRange.splice(inRange, 1);
   }
@@ -85,14 +104,15 @@ class Collider {
     // update meshesInRange
     if (updateMeshesInRange) {
       this.meshesInRange = [];
-      for (let i = 0; i < this.meshes.length; i++) {
+      const meshes = this.meshes;
+      for (let i = 0; i < meshes.length; i++) {
         this.vectorFrom.set(pos.x, pos.z);
-        this.vectorTo.set(this.meshes[i].position.x, this.meshes[i].position.z);
+        this.vectorTo.set(meshes[i].position.x, meshes[i].position.z);
         if (this.vectorFrom.distanceTo(this.vectorTo) < this.maxDist) {
-          this.meshesInRange.push(this.meshes[i]);
+          this.meshesInRange.push(meshes[i]);
           // debug
           if (this.debug) {
-            this.meshes[i].material = new MeshBasicMaterial({
+            meshes[i].material = new MeshBasicMaterial({
               color: 0x444444,
               wireframe: true,
             });

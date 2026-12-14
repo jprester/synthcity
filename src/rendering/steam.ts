@@ -100,7 +100,8 @@ export class SteamPlumes {
   readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
   readonly vents = new Float32Array(MAX_VENTS * 4);
   readonly attribute = new InstancedBufferAttribute(this.vents, 4);
-  cell = '';
+  cellX = NaN; // camera cell of the last update (NaN: none yet)
+  cellZ = NaN;
 
   constructor(
     readonly seed: Seed,
@@ -147,9 +148,9 @@ export class SteamPlumes {
     this.mesh.material.uniforms.cameraPos.value.copy(camera);
     const cx = Math.floor(camera.x / CELL_SIZE),
       cz = Math.floor(camera.z / CELL_SIZE);
-    const cell = `${cx},${cz}`;
-    if (cell === this.cell) return;
-    this.cell = cell;
+    if (cx === this.cellX && cz === this.cellZ) return;
+    this.cellX = cx;
+    this.cellZ = cz;
     let n = 0;
     for (let i = -VENT_RADIUS; i <= VENT_RADIUS + 1; i++) {
       for (let j = -VENT_RADIUS; j <= VENT_RADIUS + 1; j++) {
@@ -157,7 +158,11 @@ export class SteamPlumes {
           z = (cz + j) * CELL_SIZE;
         for (const v of steamVents(this.seed, x, z, this.districtAt(x, z))) {
           if (n >= MAX_VENTS) break;
-          this.vents.set([v.x, v.z, v.strength, v.phase], n * 4);
+          const o = n * 4;
+          this.vents[o] = v.x;
+          this.vents[o + 1] = v.z;
+          this.vents[o + 2] = v.strength;
+          this.vents[o + 3] = v.phase;
           n++;
         }
       }

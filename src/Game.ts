@@ -490,6 +490,9 @@ export class Game {
       camera: this.player.camera,
       cell_size: CELL_SIZE,
       cell_count: 40,
+      // A step spawns a row of up to 40 blocks (about 0.2 ms each); spread
+      // it over frames, nearest first. The row is far out in the haze.
+      spawn_budget: 6,
       spawn_obj: GeneratorItem_CityBlock,
       context: world,
     });

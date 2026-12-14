@@ -37,9 +37,15 @@ const keys = (items: Iterable<Item>) => [...items].map((i) => `${i.x},${i.z}`).s
 const gridKeys = (gen: Generator) =>
   (gen.grid.flat().filter(Boolean) as Item[]).map((i) => `${i.x},${i.z}`).sort();
 
-function make(camera: Camera, count = 8, size = 10) {
+function make(camera: Camera, count = 8, size = 10, budget?: number) {
   const spawn = makeSpawn();
-  const gen = new Generator({ camera, cell_size: size, cell_count: count, spawn_obj: spawn.Item });
+  const gen = new Generator({
+    camera,
+    cell_size: size,
+    cell_count: count,
+    spawn_obj: spawn.Item,
+    spawn_budget: budget,
+  });
   return { gen, ...spawn };
 }
 
@@ -124,5 +130,57 @@ describe('Generator', () => {
     expect(keys(live)).toEqual(keys(make({ position: { x: -12, z: 0 } }, 12, 152).live));
     expect(gridKeys(gen)).toEqual(keys(live));
     expect(log.doubleRemoved).toBe(0);
+  });
+
+  describe('with a spawn budget', () => {
+    it('fills the first disc at once, then spawns at most the budget per update, nearest first', () => {
+      const camera = { position: { x: 0, z: 0 } };
+      const { gen, live, log } = make(camera, 20, 10, 3);
+      expect(keys(live)).toEqual(keys(make({ position: { x: 0, z: 0 } }, 20).live));
+      camera.position.x = 25; // two cells: a double row to spawn
+      let before = log.created;
+      gen.update();
+      expect(log.created - before).toBe(3);
+      // the first to come are the nearest new cells
+      const spawned = [...live].slice(-3);
+      for (const i of spawned) expect(Math.hypot(i.x - 20, i.z)).toBeLessThan(105);
+      expect(gen.pending).toBe(true);
+      let updates = 1;
+      while (gen.pending) {
+        before = log.created;
+        gen.update();
+        expect(log.created - before).toBeLessThanOrEqual(3);
+        updates++;
+      }
+      expect(updates).toBeGreaterThan(2);
+      expect(keys(live)).toEqual(keys(make({ position: { x: 25, z: 0 } }, 20).live));
+      expect(gridKeys(gen)).toEqual(keys(live));
+    });
+
+    it('after any walk and enough updates, holds exactly what a fresh generator would', () => {
+      const camera = { position: { x: 0, z: 0 } };
+      const g = make(camera, 8, 10, 2);
+      for (const [x, z] of path) {
+        camera.position.x = x;
+        camera.position.z = z;
+        g.gen.update();
+        // keep walking before it has caught up, half the time
+        if (x % 2) continue;
+        while (g.gen.pending) g.gen.update();
+        expect(keys(g.live)).toEqual(keys(make({ position: { x, z } }).live));
+      }
+      while (g.gen.pending) g.gen.update();
+      expect(gridKeys(g.gen)).toEqual(keys(g.live));
+      expect(g.log.doubleRemoved).toBe(0);
+    });
+
+    it('fills a teleport at once', () => {
+      const camera = { position: { x: 0, z: 0 } };
+      const { gen, live } = make(camera, 12, 152, 2);
+      camera.position.x = 5000;
+      gen.update();
+      expect(gen.pending).toBe(false);
+      expect(keys(live)).toEqual(keys(make({ position: { x: 5000, z: 0 } }, 12, 152).live));
+    });
   });
 });
