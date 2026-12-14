@@ -18,6 +18,8 @@ docs/TEXTURES.md); any seamless image works. Needs numpy and Pillow.
 import argparse
 from pathlib import Path
 
+from facade_relief import PROFILES, relief_maps
+
 import numpy as np
 from PIL import Image
 
@@ -63,7 +65,16 @@ def main():
     parser.add_argument('--lit', type=float, default=6, help='percent of window pixels that glow')
     parser.add_argument('--repeat', type=int, default=2, help='window image repeats per half')
     parser.add_argument('--wall-gain', type=float, default=1.0, help='wall brightness relative to the windows')
+    parser.add_argument('--profile', choices=PROFILES)
     args = parser.parse_args()
+    if args.profile:
+        colour, glow, spec, normal = relief_maps(args.profile, args.windows, load(args.wall))
+        prefix = f'building_{args.id}'
+        save(colour, prefix + '.jpg')
+        save(np.concatenate([glow, np.zeros_like(glow)], axis=1), prefix + '_em.jpg')
+        save(np.repeat(spec[..., None], 3, axis=2), prefix + '_spec.jpg')
+        Image.fromarray(np.rint(normal).astype(np.uint8)).save(TEXTURES / (prefix + '_normal.png'))
+        return
 
     windows, wall = load(args.windows, args.repeat), load(args.wall)
     em_windows = lit_windows(windows, args.lit)

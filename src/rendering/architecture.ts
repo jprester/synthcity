@@ -121,14 +121,16 @@ const surfaces = `
     float aa=clamp(.5*max(footprint.x/halfSize.x,footprint.y/halfSize.y),.008,.23);
     float group=cellLight(floor(room/vec2(4.,2.)));
     float panel=cellLight(room);
-    float lit=bridge?1.:step(.49,group)*step(.46,panel);
+    // Shared lighting across office suites, with dark stretches between floors.
+    float suite=cellLight(floor(room/vec2(4.,1.))+vec2(7.,13.));
+    float lit=bridge?1.:step(.58,.42*group+.58*suite)*step(.43,panel);
     // Mostly warm offices (amber, warm white), some cool white, at the
     // brightness the cyan rooms had; skybridge corridors stay cool.
     float kind=cellLight(room+vec2(5.,11.));
     vec3 tint=bridge?vec3(.065,.19,.27):kind<.4?vec3(.32,.147,.044):kind<.78?vec3(.21,.165,.115):vec3(.12,.17,.24);
-    tint*=.55+.74*panel;
+    tint*=(.55+.74*panel)*(bridge?1.:.76);
     float aperture=1.-smoothstep(1.-aa,1.+aa,edge);
-    float emission=mix((bridge?.31:.37*lit)*aperture,bridge?.25:.036,smoothstep(.27,.85,pixel));
+    float emission=mix((bridge?.31:.37*lit)*aperture,bridge?.25:.023,smoothstep(.27,.85,pixel));
     vec3 farColor=metal*.86+tint*emission;
     if(pixel>.46 || edge>1.19)return farColor;
 
@@ -147,8 +149,8 @@ const surfaces = `
     vec3 reflected=reflect(-normalize(vEye),normalize(vFacing));
     vec2 envUV=equirectUv(reflected);
     vec3 reflection=textureLod(city,envUV,1.+pixel*7.).rgb;
-    reflection*=reflection*vec3(.14,.28,.32)*(.35+grazing);
-    vec3 pane=inside*(.8+.55*detail.b)+reflection+vec3(.001,.003,.006);
+    reflection*=reflection*vec3(.09,.16,.19)*(.35+grazing);
+    vec3 pane=inside*(.8+.55*detail.b)+reflection+vec3(.0006,.0015,.003);
     vec3 frame=metal*.46+vec3(.002,.005,.009);
     frame+=vec3(.005,.010,.014)*(1.-smoothstep(.01,.055,abs(edge-1.055)));
     frame+=tint*lit*.09*smoothstep(.58,1.,-q.y);
@@ -169,7 +171,7 @@ const surfaces = `
     float joint=smoothstep(.45,.5,max(local.x,local.y));
     vec3 metal=vec3(.002,.005,.009)*(.42+.68*cellLight(floor(tile))+.36*cellLight(floor(tile/vec2(4.,2.))));
     metal*=.65+sky*.54+grazing*1.5;
-    metal*=.44+detail*5.;
+    metal*=.32+detail*2.7;
     metal+=vec3(.002,.005,.009)*smoothstep(.15,.38,detail.r);
     metal*=1.-.7*joint;
     if(vFinish==3. && abs(n.y)<.96)return fixture(metal,accent);

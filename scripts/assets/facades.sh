@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Building facade textures (building_01..13): seamless source images from the
-# local image model, combined by build_facade_textures.py.
+# Building facade textures (building_01..13): seamless source images from GPT Image
+# and the local model, combined by build_facade_textures.py.
 #
-#   scripts/assets/facades.sh generate   # regenerate the sources (about 70 s each, needs `img`)
+#   scripts/assets/facades.sh generate   # regenerate the local sources (about 70 s each, needs `img`)
 #   scripts/assets/facades.sh build      # rebuild public/assets/textures/building_01..13
 #
 # Sources live in assets-src/facades/. See docs/TEXTURES.md.
@@ -32,12 +32,17 @@ generate() {
   gen wall_stone "dark stone tile cladding with grime, wet" 34
 }
 
+showcase() {
+  python3 scripts/assets/build_facade_textures.py 01 "$SRC/win_smoked.jpg" "$SRC/wall_cassette.jpg" --profile smoked
+  python3 scripts/assets/build_facade_textures.py 09 "$SRC/win_lab.jpg" "$SRC/wall_fluted.jpg" --profile lab
+}
+
 build() {
+  showcase
   # id, windows, wall, window repeats per half
   while read -r id windows wall repeat; do
     python3 scripts/assets/build_facade_textures.py "$id" "$SRC/$windows.jpg" "$SRC/$wall.jpg" --repeat "$repeat"
   done <<'TABLE'
-01 win_office wall_concrete 2
 02 win_ribbon wall_steel 2
 03 win_concrete wall_corrugated 2
 04 win_black wall_concrete 2
@@ -45,7 +50,6 @@ build() {
 06 win_resid wall_corrugated 1
 07 win_brutal wall_grime 2
 08 win_fins wall_stone 2
-09 win_industrial wall_corrugated 3
 10 win_office wall_grime 3
 11 win_corporate wall_steel 2
 12 win_tower wall_concrete 2

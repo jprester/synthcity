@@ -124,3 +124,17 @@ SHOTS.push({
   view: { look: 'cinematic', rain: '1' },
   frames: [120, 300],
 });
+
+// Close views of building_01 and the rarer building_09 above the sign band.
+for (const [name, at, alt, yaw] of [
+  ['office', '25,-32', '603', '151'],
+  ['lab', '-567,762', '445', '22'],
+]) {
+  SHOTS.push({
+    name: 'material-' + name,
+    mode: 'freeroam',
+    seed: 9746,
+    view: { look: 'cinematic', at, alt, yaw, pitch: '9', fov: '51' },
+    frames: [1],
+  });
+}

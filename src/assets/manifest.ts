@@ -61,6 +61,12 @@ export const TEXTURES: TextureEntry[] = [
     { key: `building_${id}_rough`, file: `textures/building_${id}_spec.jpg`, tiled: true },
   ]),
 
+  ...['01', '09'].map((id) => ({
+    key: `building_${id}_normal`,
+    file: `textures/building_${id}_normal.png`,
+    tiled: true,
+  })),
+
   // ad art atlases, built by scripts/assets/build_ad_atlases.py (entries in src/assets/adAtlases.json)
   { key: 'ads_neon', file: 'textures/ads_neon.webp', anisotropic: true, srgb: true },
   { key: 'ads_posters', file: 'textures/ads_posters.webp', anisotropic: true, srgb: true },

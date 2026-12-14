@@ -5,3 +5,4 @@ screenshots/visual/current
 screenshots/visual/diff
 .DS_Store
 *.local
+scripts/assets/__pycache__/
