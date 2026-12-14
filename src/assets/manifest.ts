@@ -26,6 +26,14 @@ const pad = (n: number) => String(n).padStart(2, '0');
 // ids '01'..'NN'
 const ids = (count: number) => Array.from({ length: count }, (_, i) => pad(i + 1));
 
+function facadeTextures(key: string): TextureEntry[] {
+  return [
+    { key, file: `textures/${key}.jpg`, tiled: true },
+    { key: key + '_em', file: `textures/${key}_em.jpg`, tiled: true },
+    { key: key + '_surface', file: `textures/${key}_surface.webp`, tiled: true },
+  ];
+}
+
 export const TEXTURES: TextureEntry[] = [
   { key: 'sky_night', file: 'textures/sky_night.jpg', srgb: true, equirect: true },
   { key: 'sky_day', file: 'textures/sky_day.jpg', srgb: true, equirect: true },
@@ -51,17 +59,8 @@ export const TEXTURES: TextureEntry[] = [
 
   { key: 'storefronts', file: 'textures/storefronts_02.jpg', tiled: true },
   { key: 'storefronts_em', file: 'textures/storefronts_02_em.jpg', tiled: true },
-  { key: 'mega_building_01', file: 'textures/mega_building_01.jpg', tiled: true },
-  { key: 'mega_building_01_em', file: 'textures/mega_building_01_em.jpg', tiled: true },
-
-  // buildings: colour, emissive windows, specular (scripts/assets/facades.sh, docs/TEXTURES.md)
-  ...ids(10).flatMap((id) => [
-    { key: `building_${id}`, file: `textures/building_${id}.jpg`, tiled: true },
-    { key: `building_${id}_em`, file: `textures/building_${id}_em.jpg`, tiled: true },
-    id === '01' || id === '09'
-      ? { key: `building_${id}_surface`, file: `textures/building_${id}_surface.webp`, tiled: true }
-      : { key: `building_${id}_rough`, file: `textures/building_${id}_spec.jpg`, tiled: true },
-  ]),
+  ...facadeTextures('mega_building_01'),
+  ...ids(13).flatMap((id) => facadeTextures('building_' + id)),
 
   // ad art atlases, built by scripts/assets/build_ad_atlases.py (entries in src/assets/adAtlases.json)
   { key: 'ads_neon', file: 'textures/ads_neon.webp', anisotropic: true, srgb: true },
@@ -77,13 +76,6 @@ export const TEXTURES: TextureEntry[] = [
   ...ids(5).map((id) => ({ key: `ads_large_${id}`, file: `textures/ads_large_${id}.jpg` })),
   ...ids(3).map((id) => ({ key: `smoke_${id}`, file: `textures/smoke_${id}.jpg` })),
   ...ids(4).map((id) => ({ key: `spotlight_${id}`, file: `textures/spotlight_${id}.jpg` })),
-
-  // the commercial towers' textures (scripts/assets/facades.sh, like building_01..10)
-  ...['11', '12', '13'].flatMap((id) => [
-    { key: `building_${id}`, file: `textures/building_${id}.jpg`, tiled: true },
-    { key: `building_${id}_em`, file: `textures/building_${id}_em.jpg`, tiled: true },
-    { key: `building_${id}_rough`, file: `textures/building_${id}_spec.jpg`, tiled: true },
-  ]),
 ];
 
 // small building variants s_01..s_03 (lots), s_04 (big blocks), s_05 (towers)

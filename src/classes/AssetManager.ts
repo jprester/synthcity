@@ -260,45 +260,25 @@ class AssetManager {
       shininess: 0,
     });
 
-    // buildings
-    for (let i = 0; i < 10; i++) {
-      const id = this.padNumber(i + 1);
-      const surface = this.textures['building_' + id + '_surface'];
-      // Eight full floors per tile. Repeat vertically without shrinking the
-      // source or wrapping across the window/wall split in U.
-      if (surface) {
-        for (const suffix of ['', '_em', '_surface']) {
-          this.getTexture('building_' + id + suffix).repeat.y = 4;
-        }
+    // Match floor density across tiles with different numbers of source rows.
+    // Only V repeats, so the two atlas halves stay separate.
+    const facade = (key: string, repeats: number) => {
+      for (const suffix of ['', '_em', '_surface']) {
+        this.getTexture(key + suffix).repeat.y = repeats;
       }
-      this.materials['building_' + id] = new MeshPhongMaterial({
-        map: this.getTexture('building_' + id),
+      this.materials[key] = new MeshPhongMaterial({
+        map: this.getTexture(key),
+        normalMap: this.getTexture(key + '_surface'),
         specular: 0xffffff,
         envMap: this.getTexture('env_night'),
-        emissive: 0xffffff, // hue set per world seed in setBuildingHues
-        emissiveMap: this.getTexture('building_' + id + '_em'),
+        emissive: 0xffffff,
+        emissiveMap: this.getTexture(key + '_em'),
         emissiveIntensity: this.buildingWindowsEmissiveIntensity,
-        ...(surface
-          ? { normalMap: surface }
-          : {
-              specularMap: this.getTexture('building_' + id + '_rough'),
-              bumpMap: this.getTexture('building_' + id),
-              bumpScale: 5,
-            }),
       });
-    }
-
-    // mega building
-    this.materials['mega_building_01'] = new MeshPhongMaterial({
-      map: this.getTexture('mega_building_01'),
-      specular: 0x777777,
-      shininess: 1,
-      emissive: 0xffffff,
-      emissiveMap: this.getTexture('mega_building_01_em'),
-      emissiveIntensity: this.buildingWindowsEmissiveIntensity,
-      bumpMap: this.getTexture('mega_building_01'),
-      bumpScale: 10,
-    });
+    };
+    const repeats = [4, 1.6, 4, 3, 3.2, 1.7, 3.2, 4, 4, 4];
+    repeats.forEach((v, i) => facade('building_' + this.padNumber(i + 1), v));
+    facade('mega_building_01', 1);
 
     // wall signs: one material per art atlas; each sign instance samples its
     // own art rectangle (src/rendering/adArt.ts). Emission only: a black diffuse colour keeps the
@@ -384,19 +364,7 @@ class AssetManager {
     useInstanceArt(videos, this.time);
 
     // commercial towers (after the videos, to keep material ids), and red beacons
-    for (const id of NEW_BUILDING_IDS) {
-      this.materials['building_' + id] = new MeshPhongMaterial({
-        map: this.getTexture('building_' + id),
-        specular: 0xffffff,
-        specularMap: this.getTexture('building_' + id + '_rough'),
-        envMap: this.getTexture('env_night'),
-        emissive: 0xffffff, // hue set per world seed in setBuildingHues
-        emissiveMap: this.getTexture('building_' + id + '_em'),
-        emissiveIntensity: this.buildingWindowsEmissiveIntensity,
-        bumpMap: this.getTexture('building_' + id),
-        bumpScale: 5,
-      });
-    }
+    NEW_BUILDING_IDS.forEach((id, i) => facade('building_' + id, [2.1, 1.8, 1.9][i]));
     this.materials['beacon_red'] = new MeshPhongMaterial({
       color: 0x000000,
       emissive: 0xff0018,

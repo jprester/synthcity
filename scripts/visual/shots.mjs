@@ -138,3 +138,17 @@ for (const [name, at, alt, yaw] of [
     frames: [1],
   });
 }
+
+// Inspect the new apartment grid and the model-space projection on mega_01.
+for (const [name, at, alt, yaw, pitch] of [
+  ['housing', '-279,120', '600', '151', '9'],
+  ['foundry', '2010,-187', '490', '-24', '6'],
+]) {
+  SHOTS.push({
+    name: 'material-' + name,
+    mode: 'freeroam',
+    seed: 9746,
+    view: { look: 'cinematic', at, alt, yaw, pitch, fov: '54' },
+    frames: [1],
+  });
+}

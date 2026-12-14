@@ -33,28 +33,28 @@ generate() {
 }
 
 showcase() {
-  python3 scripts/assets/build_facade_textures.py 01 "$SRC/win_smoked.jpg" "$SRC/wall_cassette.jpg" --profile smoked
-  python3 scripts/assets/build_facade_textures.py 09 "$SRC/win_lab.jpg" "$SRC/wall_fluted.jpg" --profile lab
+  python3 scripts/assets/build_facade_textures.py building_01 smoked cassette
+  python3 scripts/assets/build_facade_textures.py building_09 lab fluted
 }
 
 build() {
   showcase
-  # id, windows, wall, window repeats per half
-  while read -r id windows wall repeat; do
-    python3 scripts/assets/build_facade_textures.py "$id" "$SRC/$windows.jpg" "$SRC/$wall.jpg" --repeat "$repeat"
+  while read -r id windows wall; do
+    python3 scripts/assets/build_facade_textures.py "building_$id" "$windows" "$wall"
   done <<'TABLE'
-02 win_ribbon wall_steel 2
-03 win_concrete wall_corrugated 2
-04 win_black wall_concrete 2
-05 win_glass wall_steel 2
-06 win_resid wall_corrugated 1
-07 win_brutal wall_grime 2
-08 win_fins wall_stone 2
-10 win_office wall_grime 3
-11 win_corporate wall_steel 2
-12 win_tower wall_concrete 2
-13 win_grid wall_grime 2
+02 ribbon cassette
+03 housing concrete
+04 black fluted
+05 glass cassette
+06 resid corrugated
+07 brutal grime
+08 blades fluted
+10 exchange cassette
+11 corporate cassette
+12 tower concrete
+13 grid fluted
 TABLE
+  python3 scripts/assets/build_facade_textures.py mega_building_01 foundry
 }
 
 "${1:-build}"

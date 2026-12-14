@@ -3,26 +3,37 @@ import { MeshPhongMaterial, ShaderLib, Texture, type WebGLRenderer } from 'three
 import { TEXTURES } from '../src/assets/manifest.ts';
 import { installFacadeLighting } from '../src/rendering/windowLighting.ts';
 
-function facadeShader(packed: boolean) {
+function facadeShader(packed: boolean, mega = false) {
   const material = new MeshPhongMaterial(
     packed ? { normalMap: new Texture() } : { specularMap: new Texture() },
   );
-  installFacadeLighting(material, 9746);
+  installFacadeLighting(material, 9746, mega);
   const shader = { ...ShaderLib.phong, uniforms: {} } as Parameters<typeof material.onBeforeCompile>[0];
   material.onBeforeCompile(shader, {} as WebGLRenderer);
-  return { code: shader.fragmentShader, key: material.customProgramCacheKey() };
+  return { vertex: shader.vertexShader, code: shader.fragmentShader, key: material.customProgramCacheKey() };
 }
 
 describe('packed facade surfaces', () => {
-  it('uses one linear surface instead of a separate specular texture per showcase material', () => {
-    for (const id of ['01', '09']) {
-      const maps = TEXTURES.filter(({ key }) => key.startsWith('building_' + id));
+  it('uses one linear surface instead of a separate specular texture per facade', () => {
+    const facades = TEXTURES.filter(({ key }) => /^(mega_)?building_\d+$/.test(key));
+    expect(facades).toHaveLength(14);
+    for (const { key: prefix } of facades) {
+      const maps = TEXTURES.filter(({ key }) => key.startsWith(prefix));
       expect(maps).toHaveLength(3);
       const surface = maps.find(({ key }) => key.endsWith('_surface'));
       expect(surface?.file).toMatch(/_surface\.webp$/);
       expect(surface?.tiled).toBe(true);
       expect(surface?.srgb).toBeFalsy();
     }
+  });
+
+  it('projects only mega walls upright and suppresses roof lights', () => {
+    const tower = facadeShader(true);
+    const mega = facadeShader(true, true);
+    expect(mega.key).not.toBe(tower.key);
+    expect(mega.vertex).toContain('vMapUv = vNormalMapUv = vEmissiveMapUv = foundryUV');
+    expect(mega.vertex).toContain('smoothstep(.35, .65, abs(normal.y))');
+    expect(tower.vertex).not.toContain('foundryUV');
   });
 
   it('reads both channels from one sample and keeps the legacy shader separate', () => {
