@@ -53,6 +53,7 @@ import { cinematicGrade } from './rendering/cinematicGrade.ts';
 import { HeightFogPass } from './rendering/HeightFogPass.ts';
 import { RainPass } from './rendering/rain.ts';
 import { WetPass } from './rendering/wet.ts';
+import { GlassMaskPass, WindshieldPass } from './rendering/windshield.ts';
 import { ease, frameScale, paceFrame } from './classes/frameRate.ts';
 
 import { CITY_BLOCK_SIZE, ROAD_WIDTH, CELL_SIZE, createDistrictNoise } from './generation/world.ts';
@@ -146,6 +147,7 @@ export class Game {
   heightFog: HeightFogPass | null = null;
   rain: RainPass | null = null;
   wet: WetPass | null = null;
+  windshield: WindshieldPass | null = null;
   // camera velocity (units per second), for rain streaks and windshield drops
   readonly cameraVelocity = new Vector3();
   readonly lastCameraPosition = new Vector3();
@@ -350,6 +352,9 @@ export class Game {
         );
         this.composer.addPass(this.rain);
       }
+      const player = this.player;
+      const glass = this.rain && player instanceof PlayerCar ? new GlassMaskPass(player.camera) : null;
+      if (glass) this.composer.addPass(glass);
       this.heightFog = new HeightFogPass(
         this.player.camera,
         this.settings.worldSeed,
@@ -362,6 +367,21 @@ export class Game {
       if (cinematic) {
         this.grade = cinematicGrade();
         this.composer.addPass(this.grade);
+      }
+      // Drops on the glass sit in front of the haze; before FXAA and bloom
+      // so their highlights bloom like any other light.
+      const rain = this.rain;
+      if (glass && rain && player instanceof PlayerCar) {
+        this.windshield = new WindshieldPass(
+          player.camera,
+          player.car,
+          glass,
+          this.assets.time,
+          this.settings.rain,
+          () => player.velocity.length() * 60,
+          () => rain.front,
+        );
+        this.composer.addPass(this.windshield);
       }
     }
 

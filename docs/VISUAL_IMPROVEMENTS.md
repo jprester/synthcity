@@ -169,3 +169,7 @@ The rain comes in fronts that drift with the wind, from light rain to
 downpour, and the haze thickens with them. Low mist drifts over the
 streets, and steam rises from manholes and kerb grates, most of all in
 industrial districts. The steam is lit by the lights around it.
+
+In drive mode, drops gather on the windscreen and side windows. They refract
+the city, stream away in the airflow at speed, and an intermittent wiper
+clears the windscreen, faster in heavier rain.

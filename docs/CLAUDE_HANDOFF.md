@@ -91,6 +91,18 @@ All three are part of the rain setting; dry Cinematic has none of them. Try a [s
 - Tests: fronts (range, both extremes occur, continuity in space and time), tileable mist, vents (on streets, clear of junctions and decks, determinism, district ordering).
 - Cost: paired 1080p drive runs on the Apple M5: ≈195–203 fps dry vs ≈165–184 fps with all weather (about 0.5–1.0 ms).
 
+### R4 · Windshield droplets, airflow and wiper
+
+[Rainy drive](http://localhost:5173/?look=cinematic&rain=1&mode=drive&seed=9746&skip=1&music=0&sfx=0&gui=1). To inspect a stroke, set **time scale** to 0 in the dev panel, then step `assets.time` by hand: a stroke lasts 1.1 s per wiper period.
+
+- `src/rendering/windshield.ts` has two passes, added only in drive mode with rain. `GlassMaskPass` runs right after the rain while the city depth is still in the buffer (later passes swap and clear it). It writes a half-resolution mask of where the view goes beyond the cabin (more than about 3 units away), because the glass itself writes no depth. `WindshieldPass` runs after the colour grade and before FXAA and bloom, so drop highlights bloom like other lights.
+- Drops live in glass coordinates: azimuth and elevation of the view ray in the car's frame. Drops stay on the glass when the driver looks around, and the side windows get them too. Two layers of cells (17 and 40 per radian) each hold one drop with a hashed position, size and arrival time. A drop appears once its cell has been clear longer than its arrival time, which shortens in heavier rain (`fill` 6 s to 2.2 s).
+- Rendering: each drop is a shallow lens. The scene seen through it is pulled in and flipped, darker at the rim, with a highlight.
+- Clearing: an intermittent wiper pivots below the dash and sweeps ±77° from vertical at a constant speed. Strokes come every 2.4–6 s, faster in heavier rain. For each glass point the shader works out when the blade last passed, so drops vanish exactly behind the blade and build up again. The blade is drawn as a soft, out-of-focus band while it moves. Above about 20 units/s, airflow streams drops up and outwards and stretches them along their path. Under airflow every drop cycles on its own 0.9–2.2 s life, so the glass never clears at once.
+- All of it runs on the world clock, so pause freezes the drops and captures are deterministic. `rain-drive` frames 120 and 300 show accumulation.
+- Cost: about 0.5 ms on top of the rest of the weather in paired 1080p drive runs on the Apple M5 (≈190–203 fps dry, ≈151–159 fps with all rain effects). The drop field is evaluated per full-resolution glass pixel over 18 cells; this is the main R5 target.
+- Known limits: glass coordinates treat the glazing as a sphere around the eye, so drops do not follow the exact curvature of the model's glass. The existing static `rain_normal` texture on the glass material still adds its fine streaks.
+
 ### Next steps
 
-R4 windshield droplets and clearing, R5 performance pass. See the sections below as they land.
+R5 performance pass. See the sections below as they land.

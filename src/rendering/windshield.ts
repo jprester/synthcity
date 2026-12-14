@@ -1,0 +1,249 @@
+import { HalfFloatType, LinearFilter, Matrix3, ShaderMaterial, Vector2, WebGLRenderTarget } from 'three';
+import type { Object3D, PerspectiveCamera, WebGLRenderer } from 'three';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+
+const quadVertex = `varying vec2 vUv;
+  void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
+
+// Where the drive camera looks through glass: anything beyond the cabin.
+// The glass writes no depth, so the city's depth shows through it; the
+// cockpit's own surfaces are within a few units.
+const maskFragment = `
+  varying vec2 vUv;
+  uniform sampler2D tDepth;
+  uniform mat4 inverseProjection;
+  void main() {
+    float d = texture2D(tDepth, vUv).r;
+    vec4 v = inverseProjection * vec4(vUv * 2. - 1., d * 2. - 1., 1.);
+    float far = d >= 1. ? 1e4 : length(v.xyz / v.w);
+    gl_FragColor = vec4(smoothstep(2.4, 3.2, far));
+  }`;
+
+// Records the glass mask while the city's depth is still in the buffer
+// (later passes swap buffers and clear it). Runs after the RenderPass.
+export class GlassMaskPass extends Pass {
+  readonly target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
+  readonly material: ShaderMaterial;
+  readonly quad: FullScreenQuad;
+  constructor(camera: PerspectiveCamera) {
+    super();
+    this.needsSwap = false;
+    this.target.texture.minFilter = this.target.texture.magFilter = LinearFilter;
+    this.material = new ShaderMaterial({
+      uniforms: { tDepth: { value: null }, inverseProjection: { value: camera.projectionMatrixInverse } },
+      vertexShader: quadVertex,
+      fragmentShader: maskFragment,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.quad = new FullScreenQuad(this.material);
+  }
+  override setSize(width: number, height: number): void {
+    this.target.setSize(Math.max(1, Math.ceil(width / 2)), Math.max(1, Math.ceil(height / 2)));
+  }
+  override render(renderer: WebGLRenderer, _w: WebGLRenderTarget, readBuffer: WebGLRenderTarget): void {
+    this.material.uniforms.tDepth.value = readBuffer.depthTexture;
+    renderer.setRenderTarget(this.target);
+    this.quad.render(renderer);
+  }
+  override dispose(): void {
+    this.target.dispose();
+    this.material.dispose();
+    this.quad.dispose();
+  }
+}
+
+// Drops live in glass coordinates: azimuth and elevation of the view ray
+// in the car's frame (radians), so they stay on the glass as the driver
+// looks around. Each grid cell holds one drop with hashed position, size
+// and arrival time. A drop appears once its cell has been clear longer
+// than its arrival time; the wiper and the airflow clear cells.
+const dropsFragment = `
+  varying vec2 vUv;
+  uniform sampler2D tDiffuse, tMask;
+  uniform mat4 inverseProjection, cameraWorld;
+  uniform mat3 carInverse;
+  uniform vec2 resolution;
+  uniform float worldTime, speed, rain, pixelAngle, wiperPeriod;
+
+  const float SWEEP = .55;                 // seconds per stroke
+  const vec2 PIVOT = vec2(0., -.42);       // wiper pivot, below the dash
+  const float A0 = -1.35, A1 = 1.35;       // blade angle from vertical
+  const float BLADE = .95;                 // blade length (radians of view)
+
+  vec2 hash22(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973));
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.xx + p3.yz) * p3.zy);
+  }
+  float hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * .1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+
+  // Wiper: one up-and-down stroke per period, at a constant angular speed.
+  float bladeAngle(float t) {
+    float c = mod(t, wiperPeriod);
+    float u = c < SWEEP ? c / SWEEP : c < 2. * SWEEP ? 2. - c / SWEEP : 0.;
+    return mix(A0, A1, u);
+  }
+  // Seconds since the blade last passed over glass point g (large if the
+  // blade never reaches it).
+  float sinceWipe(vec2 g, float t) {
+    vec2 r = g - PIVOT;
+    float reach = length(r);
+    if (reach > BLADE || reach < .05) return 1e4;
+    float u = (atan(r.x, r.y) - A0) / (A1 - A0);
+    if (u < 0. || u > 1.) return 1e4;
+    float c = mod(t, wiperPeriod);
+    float up = u * SWEEP, down = (2. - u) * SWEEP;
+    float last = c >= down ? down : c >= up ? up : down - wiperPeriod;
+    return c - last;
+  }
+
+  // One layer of drops. Returns the lens slope (xy) and coverage (z).
+  // flow: drift of a drop over the glass (radians per second).
+  vec3 drops(vec2 g, float density, float cleared, float fill, vec2 flow, float seed) {
+    vec2 q = g * density;
+    vec2 cell = floor(q);
+    vec3 result = vec3(0.);
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 c = cell + vec2(i, j);
+      vec2 h = hash22(c + seed);
+      float k = hash12(c + seed + 9.1);
+      // Under airflow drops keep arriving and leaving: each has its own
+      // cycle, offset so the glass never clears all at once.
+      float life = mix(1e4, mix(2.2, .9, k), step(1e-3, length(flow)));
+      float age = min(cleared, mod(worldTime + k * life, life));
+      float arrival = k * fill;
+      if (age < arrival) continue;
+      float moved = age - arrival;
+      float grow = smoothstep(0., .35, moved);
+      vec2 centre = c + .15 + .7 * h + flow * density * moved;
+      vec2 d = q - centre;
+      // Moving drops stretch along their path.
+      float stretch = 1. + 6. * length(flow) * (.6 + .8 * k);
+      vec2 along = length(flow) > 1e-4 ? normalize(flow) : vec2(0., 1.);
+      vec2 local = vec2(dot(d, vec2(along.y, -along.x)), dot(d, along) / stretch);
+      float radius = (.17 + .2 * h.x * h.x) * grow;
+      float r = length(local) / max(radius, 1e-3);
+      if (r < 1.) {
+        float edge = 1. - smoothstep(.72, 1., r);
+        // A drop is a shallow lens: steep at the rim, flat in the middle.
+        vec2 slope = local / max(radius, 1e-3) * (.35 + .65 * r * r);
+        if (edge > result.z) result = vec3(slope, edge);
+      }
+    }
+    return result;
+  }
+
+  void main() {
+    vec4 scene = texture2D(tDiffuse, vUv);
+    float glass = texture2D(tMask, vUv).r;
+    if (glass <= 0. || rain <= 0.) { gl_FragColor = scene; return; }
+    vec4 view = inverseProjection * vec4(vUv * 2. - 1., 1., 1.);
+    vec3 dir = normalize(mat3(cameraWorld) * (view.xyz / view.w));
+    vec3 d = normalize(carInverse * dir);
+    vec2 g = vec2(atan(d.x, d.z), asin(clamp(d.y, -1., 1.)));
+
+    // Airflow pushes drops up and outwards; below about 20 units/s they
+    // hold. The wiper clears the windscreen; side glass only by airflow.
+    float airflow = smoothstep(20., 110., speed);
+    vec2 flow = vec2(sign(g.x) * .35 + g.x * .4, 1.) * .16 * airflow;
+    float cleared = sinceWipe(g, worldTime);
+    float fill = mix(6., 2.2, rain);
+    vec3 big = drops(g, 17., cleared, fill, flow, 0.);
+    vec3 small = drops(g, 40., cleared, fill * .6, flow * 1.4, 17.);
+    vec3 drop = big.z > small.z * .8 ? big : small;
+    float coverage = drop.z * glass;
+
+    // Seen through a drop, the scene is pulled in and flipped (a lens),
+    // darker at the rim, with a highlight towards the light.
+    vec2 offset = -drop.xy * vec2(1., resolution.x / resolution.y) * .022;
+    vec3 through = texture2D(tDiffuse, vUv + offset).rgb;
+    through += texture2D(tDiffuse, vUv + offset * 1.35).rgb;
+    through *= .5 * (.82 - .35 * dot(drop.xy, drop.xy));
+    float highlight = pow(max(0., dot(normalize(vec3(-drop.xy, .6)), normalize(vec3(-.4, .55, .7)))), 24.);
+    vec3 color = through + highlight * .35 * (.4 + through);
+
+    // The blade itself, dark against the glass while it moves.
+    vec2 r = g - PIVOT;
+    float angle = bladeAngle(worldTime);
+    vec2 axis = vec2(sin(angle), cos(angle));
+    float across = abs(dot(r, vec2(axis.y, -axis.x)));
+    float onBlade = step(.18, dot(r, axis)) * step(dot(r, axis), BLADE);
+    // Close to the eye and out of focus: a soft band about 1.4° wide.
+    float blade = onBlade * (1. - smoothstep(.006, .014 + pixelAngle, across)) * glass * .92;
+
+    vec3 result = mix(scene.rgb, color, coverage);
+    // At rest the blade lies below the glass.
+    float moving = mod(worldTime, wiperPeriod) < 2. * SWEEP ? 1. : 0.;
+    result = mix(result, vec3(.004, .005, .006), blade * moving);
+    gl_FragColor = vec4(result, scene.a);
+  }`;
+
+export class WindshieldPass extends Pass {
+  readonly material: ShaderMaterial;
+  readonly quad: FullScreenQuad;
+  readonly carInverse = new Matrix3();
+  amount: number;
+
+  constructor(
+    readonly camera: PerspectiveCamera,
+    readonly car: Object3D,
+    mask: GlassMaskPass,
+    time: { readonly value: number },
+    amount: number,
+    readonly speed: () => number, // units per second
+    readonly front: () => number, // local rain front
+  ) {
+    super();
+    this.amount = amount;
+    this.material = new ShaderMaterial({
+      uniforms: {
+        tDiffuse: { value: null },
+        tMask: { value: mask.target.texture },
+        inverseProjection: { value: camera.projectionMatrixInverse },
+        cameraWorld: { value: camera.matrixWorld },
+        carInverse: { value: this.carInverse },
+        resolution: { value: new Vector2(1, 1) },
+        worldTime: time,
+        speed: { value: 0 },
+        rain: { value: amount },
+        pixelAngle: { value: 0.002 },
+        wiperPeriod: { value: 4 },
+      },
+      vertexShader: quadVertex,
+      fragmentShader: dropsFragment,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.quad = new FullScreenQuad(this.material);
+  }
+
+  override render(
+    renderer: WebGLRenderer,
+    writeBuffer: WebGLRenderTarget,
+    readBuffer: WebGLRenderTarget,
+  ): void {
+    const u = this.material.uniforms;
+    u.tDiffuse.value = readBuffer.texture;
+    u.resolution.value.set(readBuffer.width, readBuffer.height);
+    const rain = this.amount * this.front();
+    u.rain.value = rain;
+    u.speed.value = this.speed();
+    // Faster strokes in heavier rain, as a driver would set them.
+    u.wiperPeriod.value = 2.4 + 3.6 * (1 - rain);
+    u.pixelAngle.value = (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / readBuffer.height;
+    this.car.updateMatrixWorld();
+    this.carInverse.setFromMatrix4(this.car.matrixWorld).invert();
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
+    this.quad.render(renderer);
+  }
+
+  override dispose(): void {
+    this.material.dispose();
+    this.quad.dispose();
+  }
+}
