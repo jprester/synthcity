@@ -116,6 +116,7 @@ export function roadMaterial(clock: { readonly value: number }, cars = false) {
       varying vec2 vLocal;
       varying float vDistance;
       flat varying float vCross;
+      varying float vHeight;
     ` +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
@@ -126,6 +127,7 @@ export function roadMaterial(clock: { readonly value: number }, cars = false) {
       vDistance=length((modelViewMatrix * instanceMatrix * vec4(position,1.)).xyz);
       vRoad=instanceData;
       vLocal=position.xz;
+      vHeight=position.y;
       ${
         cars
           ? `
@@ -145,6 +147,7 @@ export function roadMaterial(clock: { readonly value: number }, cars = false) {
       varying vec2 vLocal;
       varying float vDistance;
       flat varying float vCross;
+      varying float vHeight;
     ` +
       (cars ? '' : asphalt) +
       shader.fragmentShader.replace(
@@ -153,12 +156,21 @@ export function roadMaterial(clock: { readonly value: number }, cars = false) {
           ? `
       vec3 paint=mix(vec3(.001,.002,.003),vec3(.013,.025,.038),fract(vPart.z*.32+vRoad.x+vPart.y*.21));
       if(vPart.x==1.) paint=vec3(.0007,.002,.004);
-      if(vPart.x==2.) paint=vec3(.54,.91,1.23);
-      if(vPart.x==3.) paint=vec3(1.6,.001,.0005);
+      float across=abs(vLocal.x-vPart.y);
+      // roof panel on the cabin top (it rises to 1.40)
+      if(vPart.x==1. && vHeight>1.395)
+        paint=mix(vec3(.001,.002,.003),vec3(.013,.025,.038),fract(vPart.z*.32+vRoad.x+vPart.y*.21));
       if(vPart.x<1.5){
         float band=smoothstep(.68,.74,abs(vLocal.x-vPart.y));
         paint*=1.-.72*band;
         paint+=vec3(.001,.004,.006)*pow(abs(sin(vLocal.y*1.6)),9.);
+      }
+      // lamps on the body's end faces (|z| = 2.2); the geometry of
+      // westbound and southbound lanes is turned, so its front is -z
+      if(vPart.x==0. && abs(vLocal.y)>2.19 && abs(vHeight-.71)<.135){
+        bool ahead=vLocal.y*vPart.y>0.;
+        if(ahead && abs(across-.61)<.25) paint=vec3(.54,.91,1.23);
+        if(!ahead && abs(across-.61)<.31) paint=vec3(1.6,.001,.0005);
       }
       diffuseColor.rgb=paint;
     `

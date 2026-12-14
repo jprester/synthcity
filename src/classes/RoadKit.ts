@@ -79,12 +79,11 @@ function vehicles(elevated: boolean) {
         if (points.getY(i) > 0)
           points.setXYZ(i, points.getX(i) * 0.88, points.getY(i), points.getZ(i) * 0.62);
       }
+      // The roof panel and the lamps are painted onto the cabin top and
+      // the body's end faces in the shader. As separate planes 0.01 off
+      // those faces they z-fought at a distance (the drive camera's near
+      // plane is 0.15), and whole rows of cars flickered.
       add(cabin.translate(0, 1.14, -0.24), 1);
-      add(new PlaneGeometry(1.53, 1.74).rotateX(-Math.PI / 2).translate(0, 1.41, -0.24), 0);
-      for (const side of [-1, 1]) {
-        add(new PlaneGeometry(0.5, 0.27).translate(side * 0.61, 0.71, 2.21), 2);
-        add(new PlaneGeometry(0.62, 0.27).rotateY(Math.PI).translate(side * 0.61, 0.71, -2.21), 3);
-      }
     }
   }
   const geometry = parts.merge();

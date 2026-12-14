@@ -115,7 +115,8 @@ All three are part of the rain setting; dry Cinematic has none of them. Try a [s
 
 - Rain read as too intense, with streaks flying horizontally at the viewer in drive mode. Streaks now take only 12% of the camera's motion (`relVelocity = velocity − 0.12 · cameraVelocity`), and gain is 1.45 (was 2.4).
 - Windscreen drops ran up the glass under airflow; the owner expects them to run down. Flow is now down and slightly outward, drops are smaller (radius 0.12–0.27) and arrive more slowly (fill 9 s to 4 s). Keep weather effort modest from here: the owner prefers subtle rain.
-- Traffic flicker: traffic cells spawn their cars about 760 units out, in view, so whole lanes popped in on every traffic-cell crossing (124 pop-ins in view in 20 s of driving). The `cars` material now fades cars by horizontal distance (560–720) in an `onBeforeCompile` patch. Dry reference frames changed by ≤0.011% (distant car pixels only).
+- Street-traffic flicker (the one the owner meant): the instanced road cars had a roof plane and four lamp planes 0.01 off the cabin top and the body's end faces. With the drive camera's near plane at 0.15, depth resolves only about 0.4 units at 1,000, so rows of cars z-fought beyond about 150 units, worst on wide multi-lane roads. The planes are gone; `roads.ts` paints the roof and lamps onto the cabin and body faces (new `vHeight` varying). Avoid coplanar decal planes on anything seen from a distance.
+- Flying-traffic pop-in: traffic cells spawn their cars about 760 units out, in view, so whole lanes popped in on every traffic-cell crossing (124 pop-ins in view in 20 s of driving). The `cars` material now fades cars by horizontal distance (560–720) in an `onBeforeCompile` patch. Dry reference frames changed by ≤0.011% (distant car pixels only).
 
 ### Next steps
 
