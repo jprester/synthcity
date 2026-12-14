@@ -9,6 +9,7 @@
 
 import { hashFloat, hashRandom, type Seed } from '../hash.ts';
 import { landmarkAt } from './architecture.ts';
+import { roadsAt } from './roads.ts';
 import type { DistrictKind } from './districts.ts';
 import { NEIGHBOURHOOD_SIZE } from './districts.ts';
 import { CELL_SIZE, ROAD_WIDTH } from './world.ts';
@@ -158,4 +159,106 @@ export function sheltersNear(
   const shelters = expressways(seed, x, z, radius);
   if (districtAt) shelters.push(...skybridges(seed, x, z, radius, districtAt));
   return shelters;
+}
+
+// Rain fronts: a low-frequency field drifting with the wind, from light
+// rain (0.5) to downpour (1). The same place at the same world time always has
+// the same rain.
+export const RAIN_FRONT_SIZE = 1500; // lattice spacing (units)
+const FRONT_DRIFT = 4; // wind multiple: fronts move faster than the drops drift
+
+function smooth(t: number): number {
+  return t * t * (3 - 2 * t);
+}
+
+function valueNoise(seed: Seed, x: number, z: number, salt: string): number {
+  const ix = Math.floor(x),
+    iz = Math.floor(z);
+  const fx = smooth(x - ix),
+    fz = smooth(z - iz);
+  const v = (i: number, j: number) => hashFloat(seed, ix + i, iz + j, salt);
+  const a = v(0, 0) + (v(1, 0) - v(0, 0)) * fx;
+  const b = v(0, 1) + (v(1, 1) - v(0, 1)) * fx;
+  return a + (b - a) * fz;
+}
+
+export function rainFront(seed: Seed, x: number, z: number, time: number): number {
+  const [wx, wz] = rainWind(seed);
+  const px = (x - wx * FRONT_DRIFT * time) / RAIN_FRONT_SIZE;
+  const pz = (z - wz * FRONT_DRIFT * time) / RAIN_FRONT_SIZE;
+  const n =
+    0.7 * valueNoise(seed, px, pz, 'rain-front') + 0.3 * valueNoise(seed, px * 2.7, pz * 2.7, 'rain-squall');
+  return 0.5 + 0.5 * smooth(Math.min(1, Math.max(0, (n - 0.25) / 0.5)));
+}
+
+// A tileable value-noise texture (R and G at two scales) for drifting mist.
+export function mistNoise(seed: Seed, size = 64): Uint8Array {
+  const data = new Uint8Array(size * size * 4);
+  for (const [channel, cells, salt] of [
+    [0, 8, 'mist-coarse'],
+    [1, 21, 'mist-fine'],
+  ] as const) {
+    const lattice = (i: number, j: number) => hashFloat(seed, i % cells, j % cells, salt);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const u = (x / size) * cells,
+          v = (y / size) * cells;
+        const i = Math.floor(u),
+          j = Math.floor(v);
+        const fx = smooth(u - i),
+          fz = smooth(v - j);
+        const a = lattice(i, j) + (lattice(i + 1, j) - lattice(i, j)) * fx;
+        const b = lattice(i, j + 1) + (lattice(i + 1, j + 1) - lattice(i, j + 1)) * fx;
+        data[(y * size + x) * 4 + channel] = Math.round((a + (b - a) * fz) * 255);
+      }
+    }
+  }
+  for (let i = 3; i < data.length; i += 4) data[i] = 255;
+  return data;
+}
+
+// Steam from manholes and street grates. Per city cell, each of its two
+// streets may get one vent, away from the intersection. Industrial
+// districts vent most and hardest.
+export interface SteamVent {
+  x: number;
+  z: number;
+  strength: number; // 0..1: plume size and opacity
+  phase: number; // 0..1: animation offset
+}
+
+const STEAM_CHANCE: Record<DistrictKind, number> = {
+  industrial: 0.75,
+  neon: 0.35,
+  downtown: 0.3,
+  mixed: 0.22,
+  residential: 0.15,
+};
+
+// (x, z): the cell corner. Its streets meet at (x - 12, z - 12).
+export function steamVents(seed: Seed, x: number, z: number, district: DistrictKind): SteamVent[] {
+  const vents: SteamVent[] = [];
+  const decks = roadsAt(seed, x, z).filter((r) => r.height);
+  for (const east of [false, true]) {
+    // A plume would rise into an expressway deck.
+    if (decks.some((r) => r.east === east)) continue;
+    const axis = east ? 'east' : 'south';
+    const h = (salt: string) => hashFloat(seed, x, z, axis, salt);
+    if (h('steam-vent') >= STEAM_CHANCE[district]) continue;
+    // Either side of the crossing, clear of the junction and its crosswalks.
+    const along = (h('steam-side') < 0.5 ? -1 : 1) * (24 + 36 * h('steam-along'));
+    // a manhole in one of the four lanes, or a grate at the kerb
+    const lanes = [-8.4, -5.4, -1.9, 1.9, 5.4, 8.4];
+    const across = lanes[Math.floor(h('steam-lane') * lanes.length)];
+    const road = (east ? z : x) - ROAD_WIDTH / 2;
+    const crossing = (east ? x : z) - ROAD_WIDTH / 2;
+    const strength = (district === 'industrial' ? 0.65 : 0.35) + 0.35 * h('steam-strength');
+    vents.push({
+      x: east ? crossing + along : road + across,
+      z: east ? road + across : crossing + along,
+      strength,
+      phase: h('steam-phase'),
+    });
+  }
+  return vents;
 }

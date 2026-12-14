@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  RAIN_FRONT_SIZE,
   RAIN_LAYERS,
+  mistNoise,
+  rainFront,
+  steamVents,
   rainDropPosition,
   rainDrops,
   rainWind,
@@ -8,7 +12,7 @@ import {
 } from '../src/generation/weather.ts';
 import { roadsAt } from '../src/generation/roads.ts';
 import { landmarkAt } from '../src/generation/architecture.ts';
-import { districtKindAt } from '../src/generation/districts.ts';
+import { districtKindAt, type DistrictKind } from '../src/generation/districts.ts';
 import { CELL_SIZE, ROAD_WIDTH, createDistrictNoise } from '../src/generation/world.ts';
 
 describe('rain', () => {
@@ -121,5 +125,82 @@ describe('rain shelters', () => {
       }
     }
     expect(bridges).toBeGreaterThan(5);
+  });
+});
+
+describe('weather variation', () => {
+  it('varies rain fronts smoothly between light rain and downpour', () => {
+    let low = 1,
+      high = 0;
+    for (let i = -40; i <= 40; i++) {
+      for (let j = -40; j <= 40; j++) {
+        const x = i * 397.1,
+          z = j * 411.7;
+        const f = rainFront(9746, x, z, 120);
+        low = Math.min(low, f);
+        high = Math.max(high, f);
+        expect(f).toBe(rainFront('9746', x, z, 120));
+        // a short flight or a second of drift changes it only a little
+        expect(Math.abs(rainFront(9746, x + 3, z - 2, 120) - f)).toBeLessThan(0.01);
+        expect(Math.abs(rainFront(9746, x, z, 121) - f)).toBeLessThan(0.02);
+      }
+    }
+    expect(low).toBeGreaterThanOrEqual(0.5);
+    expect(high).toBeLessThanOrEqual(1);
+    // both ends occur across a city of this size
+    expect(low).toBeLessThan(0.6);
+    expect(high).toBeGreaterThan(0.9);
+    expect(RAIN_FRONT_SIZE).toBeGreaterThan(500);
+  });
+
+  it('makes a tileable mist texture', () => {
+    const size = 64;
+    const data = mistNoise(4217, size);
+    expect(data).toEqual(mistNoise(4217, size));
+    // Opposite edges continue each other: the step across the seam is no
+    // larger than steps inside the texture.
+    for (const channel of [0, 1]) {
+      let inside = 0,
+        seam = 0;
+      for (let y = 0; y < size; y++) {
+        const at = (x: number) => data[(y * size + x) * 4 + channel];
+        for (let x = 1; x < size; x++) inside = Math.max(inside, Math.abs(at(x) - at(x - 1)));
+        seam = Math.max(seam, Math.abs(at(0) - at(size - 1)));
+      }
+      expect(seam).toBeLessThanOrEqual(inside + 1);
+    }
+  });
+
+  it('puts steam vents on streets, clear of junctions and expressways', () => {
+    const kinds: DistrictKind[] = ['industrial', 'neon', 'downtown', 'mixed', 'residential'];
+    const counts = new Map<DistrictKind, number>();
+    for (const district of kinds) {
+      let n = 0;
+      for (let cx = -10; cx <= 10; cx++) {
+        for (let cz = -10; cz <= 10; cz++) {
+          const x = cx * CELL_SIZE,
+            z = cz * CELL_SIZE;
+          const vents = steamVents(6362, x, z, district);
+          expect(vents).toEqual(steamVents(6362, x, z, district));
+          const decks = roadsAt(6362, x, z).filter((r) => r.height);
+          for (const v of vents) {
+            n++;
+            // on one street of this cell, within its 20-unit width
+            const dx = Math.abs(v.x - (x - ROAD_WIDTH / 2)),
+              dz = Math.abs(v.z - (z - ROAD_WIDTH / 2));
+            const east = dz <= 10;
+            expect(east || dx <= 10).toBe(true);
+            // away from the crossing and its crosswalks
+            expect(east ? dx : dz).toBeGreaterThanOrEqual(24);
+            expect(decks.some((r) => r.east === east)).toBe(false);
+            expect(v.strength).toBeGreaterThan(0);
+            expect(v.strength).toBeLessThanOrEqual(1);
+          }
+        }
+      }
+      counts.set(district, n);
+    }
+    expect(counts.get('industrial')!).toBeGreaterThan(counts.get('neon')!);
+    expect(counts.get('neon')!).toBeGreaterThan(counts.get('residential')!);
   });
 });

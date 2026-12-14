@@ -89,7 +89,8 @@ export function createDevPanel(game: Game): GUI {
   if (game.rain) {
     const rain = game.rain;
     const weather = gui.addFolder('Weather');
-    weather.add(rain, 'intensity', 0, 1, 0.01).name('rain');
+    weather.add(rain, 'amount', 0, 1, 0.01).name('rain');
+    weather.add(rain, 'front', 0, 1).name('local front').listen().disable();
     const uniform = (name: string, max: number, step: number, label: string) => {
       const proxy = { value: rain.getUniform(name) };
       weather
@@ -169,6 +170,7 @@ export function createDevPanel(game: Game): GUI {
   if (game.heightFog) {
     skyFolder.add(game.heightFog, 'enabled').name('layered haze');
     skyFolder.add(game.heightFog, 'density', 0, 3, 0.05).name('haze density');
+    if (game.heightFog.mist) skyFolder.add(game.heightFog, 'mistDensity', 0, 4, 0.05).name('ground mist');
   }
 
   /*----- lights -----*/

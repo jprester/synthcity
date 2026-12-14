@@ -8,10 +8,12 @@ import {
   UnsignedByteType,
   WebGLRenderTarget,
   HalfFloatType,
+  RepeatWrapping,
 } from 'three';
 import type { PerspectiveCamera, WebGLRenderer } from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { skylineWeather, hazeWeather, HAZE_CELL_SIZE } from '../generation/atmosphere.ts';
+import { mistNoise, rainWind } from '../generation/weather.ts';
 import { districtKindAt } from '../generation/districts.ts';
 import type { Perlin } from '../lib/perlin.js';
 import type { Seed } from '../hash.ts';
@@ -32,17 +34,30 @@ export class HeightFogPass extends Pass {
   readonly quad: FullScreenQuad;
   originX = Infinity;
   originZ = Infinity;
+  readonly mist: DataTexture | null = null;
+  // rain thickens the air and adds drifting ground mist (Cinematic only)
+  mistDensity = 1;
 
   constructor(
     readonly camera: PerspectiveCamera,
     readonly seed: Seed,
     readonly noise: Perlin,
     readonly cinematic = false,
+    readonly rain: { readonly amount: number; readonly front: number } | null = null,
+    time: { readonly value: number } = { value: 0 },
   ) {
     super();
     this.weather.minFilter = this.weather.magFilter = LinearFilter;
+    const defines: Record<string, number> = cinematic ? { CINEMATIC: 1 } : {};
+    if (cinematic && rain) {
+      defines.MIST = 1;
+      this.mist = new DataTexture(mistNoise(seed), 64, 64, RGBAFormat, UnsignedByteType);
+      this.mist.wrapS = this.mist.wrapT = RepeatWrapping;
+      this.mist.minFilter = this.mist.magFilter = LinearFilter;
+      this.mist.needsUpdate = true;
+    }
     this.material = new ShaderMaterial({
-      defines: cinematic ? { CINEMATIC: 1 } : {},
+      defines,
       depthTest: false,
       depthWrite: false,
       uniforms: {
@@ -53,6 +68,11 @@ export class HeightFogPass extends Pass {
         weatherOrigin: { value: new Vector2() },
         weatherSize: { value: GRID_SIZE * HAZE_CELL_SIZE },
         density: { value: this.density },
+        tMist: { value: this.mist },
+        worldTime: time,
+        wind: { value: new Vector2(...rainWind(seed)) },
+        rain: { value: 0 },
+        mistDensity: { value: 1 },
       },
       vertexShader: `varying vec2 vUv;
         void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
@@ -62,6 +82,18 @@ export class HeightFogPass extends Pass {
         uniform mat4 inverseProjection, cameraWorld;
         uniform vec2 weatherOrigin;
         uniform float weatherSize, density;
+        #ifdef MIST
+          uniform sampler2D tMist;
+          uniform float worldTime, rain, mistDensity;
+          uniform vec2 wind;
+          // Drifting mist density at a world position, 0.25 to 1.6.
+          float drift(vec2 p, float scale) {
+            vec2 d = wind * worldTime;
+            float n = texture2D(tMist, (p - d * .9) / (scale * 2.9)).r * .65
+              + texture2D(tMist, (p - d * 1.7) / scale).g * .35;
+            return .25 + 1.35 * smoothstep(.2, .85, n);
+          }
+        #endif
         float erfApprox(float x) {
           float t = 1.0 / (1.0 + 0.3275911 * abs(x));
           float p = (((((1.061405429 * t - 1.453152027) * t)
@@ -104,7 +136,15 @@ export class HeightFogPass extends Pass {
           vec3 ray = end - start;
           // Analytic height integration avoids thin layers being skipped by
           // large ray-march steps in aerial views. No temporal history/noise.
-          float opticalDepth = band(start, ray, 45.0, 38.0, false)
+          float low = band(start, ray, 45.0, 38.0, false);
+          #ifdef MIST
+            // The low band drifts with the wind. Sample where the ray
+            // crosses it, or near the camera for level rays.
+            float lowAt = abs(ray.y) < .01 ? min(.5, 120. / max(length(ray), 1.))
+              : clamp((45. - start.y) / ray.y, 0., 1.);
+            low *= mix(1., drift(start.xz + ray.xz * lowAt, 300.), rain);
+          #endif
+          float opticalDepth = low
             + band(start, ray, 185.0, 65.0, true);
           #ifdef CINEMATIC
             // Sample the city below the sightline, clamped to the first
@@ -116,6 +156,19 @@ export class HeightFogPass extends Pass {
             float upper = band(start,ray,470.,175.,false) + band(start,ray,820.,260.,true);
             opticalDepth += upper * sky.y + length(ray) * .000045;
             float glow = sky.x * exp(-max(0.,start.y + ray.y*t - 260.) / 360.);
+          #endif
+          #ifdef MIST
+            // Ground mist: a thin layer on the streets, drifting in banks.
+            // Integrated like the bands; its density is sampled along the
+            // first stretch of the ray, where it is seen through.
+            float thickness = 9.;
+            float a = start.y / thickness, b = (start.y + ray.y) / thickness;
+            float seen = abs(ray.y) < .01 ? length(ray) * exp(-a * a)
+              : max(0., thickness * .886226925 * length(ray) / ray.y * (erfApprox(b) - erfApprox(a)));
+            float near = min(1., 60. / max(length(ray), 1.));
+            vec2 m = start.xz + ray.xz * near;
+            float ground = seen * .008 * drift(m, 70.);
+            opticalDepth = opticalDepth * (1. + .45 * rain) + ground * rain * mistDensity;
           #endif
           float alpha = 1.0 - exp(-opticalDepth * density);
           gl_FragColor = vec4(alpha, length(ray) / 2800.0, 0.0, 1.0);
@@ -211,6 +264,10 @@ export class HeightFogPass extends Pass {
     this.updateWeather();
     this.material.uniforms.tDepth.value = readBuffer.depthTexture;
     this.material.uniforms.density.value = this.density;
+    if (this.rain) {
+      this.material.uniforms.rain.value = this.rain.amount * this.rain.front;
+      this.material.uniforms.mistDensity.value = this.mistDensity;
+    }
     this.quad.material = this.material;
     renderer.setRenderTarget(this.target);
     this.quad.render(renderer);
@@ -223,6 +280,7 @@ export class HeightFogPass extends Pass {
 
   override dispose(): void {
     this.weather.dispose();
+    this.mist?.dispose();
     this.material.dispose();
     this.composite.dispose();
     this.target.dispose();

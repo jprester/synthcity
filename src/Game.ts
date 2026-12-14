@@ -355,6 +355,8 @@ export class Game {
         this.settings.worldSeed,
         this.districtNoise,
         cinematic,
+        this.rain,
+        this.assets.time,
       );
       this.composer.addPass(this.heightFog);
       if (cinematic) {

@@ -81,6 +81,16 @@ Best seen at street level: the [underpass](http://localhost:5173/?look=cinematic
 - Cost: rain and reflections together come to about 0.4–0.8 ms per frame in paired 1080p drive runs on the Apple M5 (≈190–200 fps dry, ≈170–182 fps wet). Street-level views have more reflective pixels than the high drive route.
 - New shot `rain-underpass` (two times).
 
+### R3 · Rain fronts, drifting mist and street steam
+
+All three are part of the rain setting; dry Cinematic has none of them. Try a [steam vent](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=4217&at=-12,-176&alt=15&yaw=180&pitch=-4&fov=62&skip=1&music=0&sfx=0&gui=1) and the [industrial streets](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=6362&at=292,140&alt=15&yaw=180&pitch=-4&fov=62&skip=1&music=0&sfx=0&gui=1). Note: in URLs, `yaw=180` looks along −z.
+
+- **Fronts.** `rainFront(seed, x, z, time)` in `weather.ts` is two octaves of seeded value noise on a 1,500-unit lattice, drifting at four times the wind. It ranges from light rain (0.5) to downpour (1). `RainPass` evaluates it at the camera each frame: streak intensity is the setting × front. The haze thickens with it (optical depth × 1 + 0.45 · rain). Wet surfaces follow the setting, not the front, because streets stay wet between showers. The dev panel shows the live **local front**; **rain** sets the base amount.
+- **Mist.** With rain, `HeightFogPass` compiles a `MIST` variant: the 45-unit band's density drifts with the wind (sampled where the ray crosses it, or near the camera for level rays), and a thin ground layer (Gaussian, 9 units) is integrated like the other bands and modulated by drifting banks. The noise is a seeded, tileable 64² texture (`mistNoise`). Dry shaders are untouched (all dry frames 0.000%). Panel: **Sky and fog → ground mist**.
+- **Steam.** `steamVents(seed, cell, district)` gives up to one vent per street per cell: a manhole in a lane or a kerb grate, 24–60 units from the crossing, never on a street under a deck. Chance by district: industrial 75% and strongest, neon 35%, downtown 30%, mixed 22%, residential 15%. `src/rendering/steam.ts` gathers the vents of the 6×6 cells around the camera when it changes cell (at most 80 instances, one draw), and draws camera-facing plumes with domain-warped, rising value noise that widens and bends downwind. Plumes are premultiplied (they scatter light and hide a little of the scene) and lit like the rain from the blurred city behind them, plus the street just below. They are drawn in `RainPass` before the streaks, depth-tested without soft-particle fades (sampling depth there would be a feedback loop), so the base fades out over its first 5%.
+- Tests: fronts (range, both extremes occur, continuity in space and time), tileable mist, vents (on streets, clear of junctions and decks, determinism, district ordering).
+- Cost: paired 1080p drive runs on the Apple M5: ≈195–203 fps dry vs ≈165–184 fps with all weather (about 0.5–1.0 ms).
+
 ### Next steps
 
-R3 rain fronts, drifting mist and steam, R4 windshield droplets and clearing, R5 performance pass. See the sections below as they land.
+R4 windshield droplets and clearing, R5 performance pass. See the sections below as they land.

@@ -21,11 +21,13 @@ import {
   RAIN_FALL_SPEED,
   RAIN_LAYERS,
   rainDrops,
+  rainFront,
   rainWind,
   sheltersNear,
   type Shelter,
 } from '../generation/weather.ts';
 import type { DistrictKind } from '../generation/districts.ts';
+import { SteamPlumes } from './steam.ts';
 
 export const MAX_SHELTERS = 8;
 const SHELTER_STEP = 38; // recompute shelters when the camera crosses this grid
@@ -139,7 +141,9 @@ function streakGeometry(seed: Seed, layer: number, count: number) {
 // then draws streaks depth-tested against the city's depth attachment.
 // It writes no depth and needs no swap, so later passes see the same depth.
 export class RainPass extends Pass {
-  intensity: number;
+  amount: number; // the setting: 0 (dry) to 1
+  front = 1; // the local rain front, 0.5 (light rain) to 1 (downpour)
+  readonly steam: SteamPlumes | null = null;
   readonly scene = new Scene();
   readonly materials: ShaderMaterial[] = [];
   readonly cameraVelocity = new Vector3();
@@ -155,18 +159,29 @@ export class RainPass extends Pass {
   constructor(
     readonly camera: PerspectiveCamera,
     readonly seed: Seed,
-    time: { readonly value: number },
-    intensity: number,
+    readonly time: { readonly value: number },
+    amount: number,
     readonly nearClip: number,
     readonly districtAt?: (x: number, z: number) => DistrictKind,
   ) {
     super();
     this.needsSwap = false;
-    this.intensity = intensity;
+    this.amount = amount;
     for (const target of [this.lightA, this.lightB]) {
       target.texture.minFilter = target.texture.magFilter = LinearFilter;
     }
     const wind = new Vector2(...rainWind(seed));
+    if (districtAt) {
+      this.steam = new SteamPlumes(
+        seed,
+        time,
+        rainWind(seed),
+        this.lightB.texture,
+        this.resolution,
+        districtAt,
+      );
+      this.scene.add(this.steam.mesh);
+    }
     for (const [i, layer] of RAIN_LAYERS.entries()) {
       const material = new ShaderMaterial({
         uniforms: {
@@ -182,7 +197,7 @@ export class RainPass extends Pass {
           maxLength: { value: 2.6 },
           pixelAngle: { value: 0.001 },
           dropWidth: { value: 0.024 },
-          intensity: { value: intensity },
+          intensity: { value: amount },
           shelterRect: { value: this.shelterRect },
           shelterTop: { value: this.shelterTop },
           tLight: { value: this.lightB.texture },
@@ -200,6 +215,7 @@ export class RainPass extends Pass {
       });
       const mesh = new Mesh(streakGeometry(seed, i, layer.count), material);
       mesh.frustumCulled = false;
+      mesh.renderOrder = 1; // over the steam
       this.scene.add(mesh);
       this.materials.push(material);
     }
@@ -258,19 +274,21 @@ export class RainPass extends Pass {
     _writeBuffer: WebGLRenderTarget,
     readBuffer: WebGLRenderTarget,
   ): void {
-    if (this.intensity <= 0) return;
+    if (this.amount <= 0) return;
     this.updateShelters();
+    const camera = this.camera;
+    this.front = rainFront(this.seed, camera.position.x, camera.position.z, this.time.value);
+    this.steam?.update(camera.position);
     // Light: full → 1/4 (an exact 4×4 box) → 1/8 with a wider kernel.
     this.pass(renderer, readBuffer, this.lightA, 1);
     this.pass(renderer, this.lightA, this.lightB, 1.5);
 
-    const camera = this.camera;
     this.resolution.set(readBuffer.width, readBuffer.height);
     const pixelAngle = (2 * Math.tan((camera.fov * Math.PI) / 360)) / readBuffer.height;
     for (const m of this.materials) {
       m.uniforms.cameraPos.value.copy(camera.position);
       m.uniforms.pixelAngle.value = pixelAngle;
-      m.uniforms.intensity.value = this.intensity;
+      m.uniforms.intensity.value = this.amount * this.front;
     }
     const autoClear = renderer.autoClear;
     renderer.autoClear = false;
@@ -282,6 +300,7 @@ export class RainPass extends Pass {
   override dispose(): void {
     for (const mesh of this.scene.children as Mesh[]) mesh.geometry.dispose();
     for (const m of this.materials) m.dispose();
+    this.steam?.dispose();
     this.blur.dispose();
     this.quad.dispose();
     this.lightA.dispose();

@@ -164,3 +164,8 @@ Rain also wets level surfaces. Streets and decks get puddles that mirror
 the city, with ripples from falling drops. Elsewhere, reflections smear
 vertically like light on wet asphalt. Reflections are screen space: they
 show only what is in frame and fade at its edges.
+
+The rain comes in fronts that drift with the wind, from light rain to
+downpour, and the haze thickens with them. Low mist drifts over the
+streets, and steam rises from manholes and kerb grates, most of all in
+industrial districts. The steam is lit by the lights around it.
