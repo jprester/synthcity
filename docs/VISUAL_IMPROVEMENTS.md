@@ -141,3 +141,20 @@ The merged geometry retains local coordinates for light fixtures. Horizontal
 and vertical strips use the same segmented diffuser, central light, secondary
 line and metal bracket shader. The bridge has projecting lips and mounting
 clips. Beacons use a separate lens profile and the existing world clock.
+
+## Rain
+
+Rain is opt-in and part of Cinematic Night: add `rain=1` (or a fraction such
+as `rain=0.4`) to a Cinematic link, or pick **Weather → Rain** in the terminal.
+Dry views are unchanged.
+
+| View                                                                                                                                                    | What to look for                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| [Street](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=4217&at=-12,-62&alt=16&yaw=0&pitch=-14&fov=62&skip=1&music=0&sfx=0&gui=0)      | Streaks lit by tail lights and facades, invisible against shadow |
+| [Expressway](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=9746&at=-12,-406&alt=36&yaw=0&pitch=-21&fov=58&skip=1&music=0&sfx=0&gui=0) | Rain lit by the neon sign; the decks shelter the street below    |
+| [Downtown](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=9746&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&skip=1&music=0&sfx=0&gui=0)   | Depth from three layers of drops in front of the skyline         |
+| [Drive](http://localhost:5173/?look=cinematic&rain=1&mode=drive&seed=9746&skip=1&music=0&sfx=0&gui=0)                                                   | Streaks lean with the car's speed; none inside the cabin         |
+
+Each drop is anchored in world space and wrapped into a box around the camera,
+so streaming and teleports never change the rain. The streaks are lit by a
+blurred copy of the city behind them. They are not lit by off-screen lights.

@@ -2,7 +2,7 @@
 // SwiftShader). Builds, serves the build, flies drive mode on autopilot and
 // samples the ?stats=1 overlay once a second.
 //
-//   npm run perf [-- --seed 9746 --mode drive --seconds 20 --width 1920 --height 1080 --device 2 --dpr 1.25 --headed 1]
+//   npm run perf [-- --seed 9746 --mode drive --seconds 20 --width 1920 --height 1080 --device 2 --dpr 1.25 --headed 1 --look cinematic --rain 1]
 //
 // --device: the browser's device pixel ratio (2 is a Retina screen); --dpr: the
 // game's pixel ratio cap (?dpr=, default the game's own). The frame rate cap is
@@ -52,8 +52,9 @@ try {
   });
   await page.route('https://fonts.*/**', (r) => r.abort());
   const dpr = args.dpr ? `&dpr=${args.dpr}` : '';
+  const rain = args.rain ? `&rain=${args.rain}` : '';
   await page.goto(
-    `http://localhost:${PORT}/?seed=${seed}&mode=${mode}&music=0&sfx=0&stats=1&fps=0&look=${args.look || 'classic'}${dpr}`,
+    `http://localhost:${PORT}/?seed=${seed}&mode=${mode}&music=0&sfx=0&stats=1&fps=0&look=${args.look || 'classic'}${dpr}${rain}`,
   );
   const renderer = await page.evaluate(() => {
     const c = document.createElement('canvas').getContext('webgl2');

@@ -19,6 +19,7 @@ import {
   AudioListener,
   DepthTexture,
   UnsignedIntType,
+  Vector3,
 } from 'three';
 import type { MeshPhongMaterial } from 'three';
 
@@ -50,7 +51,8 @@ import { RooftopKit } from './classes/RooftopKit.ts';
 import { installWindowLighting } from './rendering/windowLighting.ts';
 import { cinematicGrade } from './rendering/cinematicGrade.ts';
 import { HeightFogPass } from './rendering/HeightFogPass.ts';
-import { frameScale, paceFrame } from './classes/frameRate.ts';
+import { RainPass } from './rendering/rain.ts';
+import { ease, frameScale, paceFrame } from './classes/frameRate.ts';
 
 import { CITY_BLOCK_SIZE, ROAD_WIDTH, CELL_SIZE, createDistrictNoise } from './generation/world.ts';
 import { districtKindAt } from './generation/districts.ts';
@@ -84,6 +86,7 @@ export interface GameSettings {
   windshieldShader: WindshieldShader;
   renderScaling: number;
   cinematic: boolean;
+  rain: number; // 0 (dry) to 1; Cinematic Night only
   stats: boolean;
 }
 
@@ -140,6 +143,11 @@ export class Game {
   bloomPass!: UnrealBloomPass;
   grade: ShaderPass | null = null;
   heightFog: HeightFogPass | null = null;
+  rain: RainPass | null = null;
+  // camera velocity (units per second), for rain streaks and windshield drops
+  readonly cameraVelocity = new Vector3();
+  readonly lastCameraPosition = new Vector3();
+  cameraTracked = false;
   sunLight!: DirectionalLight;
   ambientLight!: AmbientLight;
   cityLights: CityLight[] = [];
@@ -227,10 +235,12 @@ export class Game {
       windshieldShader: userSettings.windshieldShader ?? 'simple',
       renderScaling: userSettings.renderScaling ?? 1.0,
       cinematic: this.environment.name === 'night' && !!userSettings.cinematic,
+      rain: 0,
       stats: userSettings.stats ?? false,
     };
 
     const { cinematic, mode } = this.settings;
+    if (cinematic) this.settings.rain = userSettings.rain ?? 0;
     if (cinematic) {
       this.environment.fog.color = 0x10232d;
       this.environment.sun.color = 0x89b6cf;
@@ -318,6 +328,18 @@ export class Game {
       // It still tests against the cockpit and keeps its existing shading.
       this.assets.getMaterial('spinner_windows_simple').depthWrite = false;
       this.assets.getMaterial('spinner_windows_advanced').depthWrite = false;
+      if (this.settings.rain > 0) {
+        // The cockpit holds the drive camera; keep rain outside its glass.
+        this.rain = new RainPass(
+          this.player.camera,
+          this.settings.worldSeed,
+          this.assets.time,
+          this.settings.rain,
+          mode === 'drive' ? 2.6 : 0.6,
+          (x, z) => districtKindAt(this.districtNoise, x, z),
+        );
+        this.composer.addPass(this.rain);
+      }
       this.heightFog = new HeightFogPass(
         this.player.camera,
         this.settings.worldSeed,
@@ -676,6 +698,7 @@ export class Game {
     this.playerController.update();
 
     this.assets.time.value += worldK / 60;
+    this.trackCameraVelocity(worldK);
     this.generatorCityBlock.update(worldK);
     if (this.generatorCityLights !== null) this.generatorCityLights.update(worldK);
     this.generatorTraffic.update(worldK);
@@ -691,6 +714,28 @@ export class Game {
 
     // start collision checking
     if (!this.collider.enabled) this.collider.enabled = true;
+  }
+
+  // Smoothed camera velocity in world units per second. Jumps (respawns,
+  // teleports) and paused frames do not count as motion.
+  trackCameraVelocity(worldK: number): void {
+    const position = this.player.camera.position;
+    const velocity = this.cameraVelocity;
+    if (worldK > 0 && this.cameraTracked) {
+      const dt = worldK / 60;
+      const vx = (position.x - this.lastCameraPosition.x) / dt;
+      const vy = (position.y - this.lastCameraPosition.y) / dt;
+      const vz = (position.z - this.lastCameraPosition.z) / dt;
+      const a = ease(0.35, worldK);
+      if (vx * vx + vy * vy + vz * vz < 400 * 400) {
+        velocity.x += (vx - velocity.x) * a;
+        velocity.y += (vy - velocity.y) * a;
+        velocity.z += (vz - velocity.z) * a;
+      }
+    }
+    this.lastCameraPosition.copy(position);
+    this.cameraTracked = true;
+    if (this.rain) this.rain.cameraVelocity.copy(velocity);
   }
 
   getEnvironment(id: EnvironmentName): Environment {

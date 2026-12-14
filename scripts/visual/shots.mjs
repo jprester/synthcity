@@ -100,3 +100,25 @@ for (const [name, seed, at, alt, yaw, pitch, fov] of [
     frames: [1],
   });
 }
+// Rain (opt-in). The dry shots above must not change.
+for (const [name, seed, at, alt, yaw, pitch, fov, frames] of [
+  ['street', 4217, '-12,-62', 16, 0, -14, 62, [1, 180]],
+  ['express', 9746, '-12,-406', 36, 0, -21, 58, [1]],
+  ['downtown', 9746, '-12,456', 780, 0, -20, 45, [1]],
+  ['windows', 9746, '278,33', 183, -51, 14, 53, [1]],
+]) {
+  SHOTS.push({
+    name: 'rain-' + name,
+    seed,
+    mode: 'freeroam',
+    view: { look: 'cinematic', rain: '1', at, alt, yaw, pitch, fov },
+    frames,
+  });
+}
+SHOTS.push({
+  name: 'rain-drive',
+  mode: 'drive',
+  seed: 9746,
+  view: { look: 'cinematic', rain: '1' },
+  frames: [120, 300],
+});

@@ -12,6 +12,7 @@
 //   skip=1                  skip the boot terminal and launch as soon as assets load
 //   gui=0|1                 dev tweak panel (default: on under `npm run dev`)
 //   look=classic|cinematic   night treatment
+//   rain=0|1|<0..1>         rain intensity (Cinematic Night only; default 0, dry)
 //   fov=<degrees>           vertical field of view (30–70 drive, 30–90 freeroam)
 //   env=night|day           environment (day is the original's unused alternative)
 //   at=<x>,<z>              start position (world units); freeroam also takes
@@ -45,6 +46,7 @@ export interface UserSettings {
   stats?: boolean;
   skip?: boolean;
   cinematic?: boolean;
+  rain?: number;
   fov?: number;
   environment?: EnvironmentName;
   view?: StartView;
@@ -77,6 +79,8 @@ export function applyQueryParams(search = window.location.search): UserSettings 
   if (q.has('skip')) userSettings.skip = q.get('skip') == '1';
   const look = oneOf(q.get('look'), ['classic', 'cinematic'] as const);
   if (look) userSettings.cinematic = look === 'cinematic';
+  const rain = Number(q.get('rain'));
+  if (q.has('rain') && Number.isFinite(rain)) userSettings.rain = Math.max(0, Math.min(1, rain));
   const fov = Number(q.get('fov'));
   if (Number.isFinite(fov) && fov > 0) userSettings.fov = fov;
   const environment = oneOf(q.get('env'), ['night', 'day'] as const);

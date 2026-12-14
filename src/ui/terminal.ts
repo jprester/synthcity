@@ -228,8 +228,15 @@ function syncForm() {
     const el = document.querySelector<HTMLInputElement>(`input[name=${name}][value="${value}"]`);
     if (el) el.checked = true;
   };
-  if (userSettings.cinematic) check('settingsLook', 'cinematic');
-  if (userSettings.environment === 'day') hide('settingsLookContainer');
+  if (userSettings.cinematic) {
+    check('settingsLook', 'cinematic');
+    show('settingsWeatherContainer');
+  }
+  if (userSettings.rain) check('settingsWeather', 'rain');
+  if (userSettings.environment === 'day') {
+    hide('settingsLookContainer');
+    hide('settingsWeatherContainer');
+  }
   if (userSettings.mode) check('settingsMode', userSettings.mode);
   if (userSettings.mode == 'freeroam') hide('settingsWindshieldShaderContainer');
   if (userSettings.renderScaling) check('settingsRenderScaling', userSettings.renderScaling);
@@ -249,6 +256,12 @@ function bindForm() {
 
   onChange('settingsLook', () => {
     userSettings.cinematic = checkedValue('settingsLook') === 'cinematic';
+    // Rain is part of Cinematic Night.
+    if (userSettings.cinematic) show('settingsWeatherContainer');
+    else hide('settingsWeatherContainer');
+  });
+  onChange('settingsWeather', () => {
+    userSettings.rain = checkedValue('settingsWeather') === 'rain' ? 1 : 0;
   });
   onChange('settingsMode', () => {
     const val = checkedValue('settingsMode') as Mode;

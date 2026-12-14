@@ -47,12 +47,14 @@ export function createDevPanel(game: Game): GUI {
     mode: game.settings.mode,
     env: game.environment.name,
     look: game.settings.cinematic ? 'cinematic' : 'classic',
+    rain: game.settings.rain,
     reload() {
       const q = new URLSearchParams(window.location.search);
       q.set('seed', launch.seed);
       q.set('mode', launch.mode);
       q.set('env', launch.env);
       q.set('look', launch.look);
+      q.set('rain', String(launch.rain));
       q.set('skip', '1');
       window.location.search = q.toString();
     },
@@ -62,6 +64,7 @@ export function createDevPanel(game: Game): GUI {
   launchFolder.add(launch, 'mode', ['drive', 'freeroam']);
   launchFolder.add(launch, 'env', ['night', 'day']);
   launchFolder.add(launch, 'look', ['classic', 'cinematic']).name('night look');
+  launchFolder.add(launch, 'rain', 0, 1, 0.05).name('rain (cinematic)');
   launchFolder.add(launch, 'reload').name('reload with these');
   if (params.get('skip') == '1') launchFolder.close();
 
@@ -82,6 +85,23 @@ export function createDevPanel(game: Game): GUI {
     for (const key of ['contrast', 'saturation', 'highlights'])
       grade.add(game.grade.uniforms[key], 'value', 0, 2, 0.01).name(key);
     grade.add(game.grade, 'enabled').name('colour grade');
+  }
+  if (game.rain) {
+    const rain = game.rain;
+    const weather = gui.addFolder('Weather');
+    weather.add(rain, 'intensity', 0, 1, 0.01).name('rain');
+    const uniform = (name: string, max: number, step: number, label: string) => {
+      const proxy = { value: rain.getUniform(name) };
+      weather
+        .add(proxy, 'value', 0, max, step)
+        .name(label)
+        .onChange((v: number) => rain.setUniform(name, v));
+    };
+    uniform('gain', 6, 0.05, 'streak light');
+    uniform('exposure', 0.2, 0.005, 'streak exposure (s)');
+    uniform('maxLength', 8, 0.1, 'max streak length');
+    uniform('dropWidth', 0.08, 0.001, 'drop width');
+    uniform('fallSpeed', 30, 0.5, 'fall speed');
   }
   const debug = { stats: !!game.stats };
   sim
