@@ -1,5 +1,8 @@
+import { ArchitectureKit } from './classes/ArchitectureKit.ts';
+import { RoadKit } from './classes/RoadKit.ts';
 import {
   Scene,
+  Color,
   WebGLRenderer,
   ACESFilmicToneMapping,
   SRGBColorSpace,
@@ -45,6 +48,7 @@ import { Collider } from './classes/Collider.ts';
 import { InstancePool } from './classes/InstancePool.ts';
 import { RooftopKit } from './classes/RooftopKit.ts';
 import { installWindowLighting } from './rendering/windowLighting.ts';
+import { cinematicGrade } from './rendering/cinematicGrade.ts';
 import { HeightFogPass } from './rendering/HeightFogPass.ts';
 import { frameScale, paceFrame } from './classes/frameRate.ts';
 
@@ -79,6 +83,7 @@ export interface GameSettings {
   soundFx: boolean;
   windshieldShader: WindshieldShader;
   renderScaling: number;
+  cinematic: boolean;
   stats: boolean;
 }
 
@@ -133,6 +138,7 @@ export class Game {
   composer!: EffectComposer;
   fxaa!: ShaderPass;
   bloomPass!: UnrealBloomPass;
+  grade: ShaderPass | null = null;
   heightFog: HeightFogPass | null = null;
   sunLight!: DirectionalLight;
   ambientLight!: AmbientLight;
@@ -220,9 +226,16 @@ export class Game {
       soundFx: userSettings.soundFx ?? true,
       windshieldShader: userSettings.windshieldShader ?? 'simple',
       renderScaling: userSettings.renderScaling ?? 1.0,
+      cinematic: this.environment.name === 'night' && !!userSettings.cinematic,
       stats: userSettings.stats ?? false,
     };
 
+    const { cinematic, mode } = this.settings;
+    if (cinematic) {
+      this.environment.fog.color = 0x10232d;
+      this.environment.sun.color = 0x89b6cf;
+      this.environment.ambient.color = 0x18323e;
+    }
     console.log('Game: World seed: ' + this.settings.worldSeed);
 
     /*----- setup -----*/
@@ -278,6 +291,12 @@ export class Game {
         z: userSettings.view?.z ?? 0,
       });
     }
+    const lens = userSettings.fov ?? (cinematic && mode === 'freeroam' ? 45 : this.player.camera.fov);
+    this.player.camera.fov = this.player.camera_fov_to = Math.max(
+      30,
+      Math.min(mode === 'drive' ? 70 : 90, lens),
+    );
+    this.player.camera.updateProjectionMatrix();
     if (userSettings.view) this.applyStartView(userSettings.view);
 
     // radio
@@ -299,8 +318,17 @@ export class Game {
       // It still tests against the cockpit and keeps its existing shading.
       this.assets.getMaterial('spinner_windows_simple').depthWrite = false;
       this.assets.getMaterial('spinner_windows_advanced').depthWrite = false;
-      this.heightFog = new HeightFogPass(this.player.camera, this.settings.worldSeed, this.districtNoise);
+      this.heightFog = new HeightFogPass(
+        this.player.camera,
+        this.settings.worldSeed,
+        this.districtNoise,
+        cinematic,
+      );
       this.composer.addPass(this.heightFog);
+      if (cinematic) {
+        this.grade = cinematicGrade();
+        this.composer.addPass(this.grade);
+      }
     }
 
     // anti aliasing (not needed at high pixel ratios)
@@ -331,7 +359,10 @@ export class Game {
 
     // sky and fog
 
-    this.scene.background = this.assets.getTexture(this.environment.sky);
+    // Match the far silhouettes to the sky. The height pass supplies the gradient.
+    this.scene.background = cinematic
+      ? new Color(this.environment.fog.color)
+      : this.assets.getTexture(this.environment.sky);
 
     // this.scene.environment = this.assets.getTexture(this.environment.environmentMap);
 
@@ -360,10 +391,11 @@ export class Game {
     ));
     this.scene.add(light_ambient);
 
+    if (cinematic) (this.assets.getMaterial('beacon_red') as MeshPhongMaterial).emissiveIntensity = 2.4;
     this.assets.setBuildingHues(this.settings.worldSeed);
     for (const [key, material] of Object.entries(this.assets.materials)) {
       if (/^(building_\d+|mega_building_01)$/.test(key)) {
-        installWindowLighting(material as MeshPhongMaterial);
+        installWindowLighting(material as MeshPhongMaterial, cinematic ? this.settings.worldSeed : undefined);
       }
     }
 
@@ -384,7 +416,19 @@ export class Game {
       player: this.player,
       cityLights: this.cityLights,
       instances: this.instances,
-      rooftops: new RooftopKit(this.settings.worldSeed, this.environment.name === 'night'),
+      architecture: cinematic
+        ? new ArchitectureKit(
+            this.assets.time,
+            this.assets.getTexture('building_11'),
+            this.assets.getTexture('env_night'),
+          )
+        : undefined,
+      roads: cinematic ? new RoadKit(this.settings.worldSeed, this.instances, this.assets.time) : undefined,
+      rooftops: new RooftopKit(
+        this.settings.worldSeed,
+        this.environment.name === 'night',
+        cinematic ? this.assets.time : undefined,
+      ),
       time: this.assets.time,
     };
 

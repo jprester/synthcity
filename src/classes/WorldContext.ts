@@ -1,3 +1,5 @@
+import type { ArchitectureKit } from './ArchitectureKit.ts';
+import type { RoadKit } from './RoadKit.ts';
 // What generator items (city blocks, lights, traffic) get from the game.
 // Game.init builds one and passes it through each Generator. The members are
 // narrow structural types so tests can pass lightweight fakes.
@@ -72,6 +74,8 @@ export interface WorldContext {
   player: Viewer;
   cityLights: CityLight[];
   instances: InstancesLike;
+  architecture?: ArchitectureKit;
+  roads?: RoadKit;
   rooftops?: RooftopSource;
   time: { readonly value: number }; // world time in seconds, the shaders' animation clock
 }

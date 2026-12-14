@@ -46,11 +46,13 @@ export function createDevPanel(game: Game): GUI {
     seed: String(game.settings.worldSeed),
     mode: game.settings.mode,
     env: game.environment.name,
+    look: game.settings.cinematic ? 'cinematic' : 'classic',
     reload() {
       const q = new URLSearchParams(window.location.search);
       q.set('seed', launch.seed);
       q.set('mode', launch.mode);
       q.set('env', launch.env);
+      q.set('look', launch.look);
       q.set('skip', '1');
       window.location.search = q.toString();
     },
@@ -59,6 +61,7 @@ export function createDevPanel(game: Game): GUI {
   launchFolder.add(launch, 'seed');
   launchFolder.add(launch, 'mode', ['drive', 'freeroam']);
   launchFolder.add(launch, 'env', ['night', 'day']);
+  launchFolder.add(launch, 'look', ['classic', 'cinematic']).name('night look');
   launchFolder.add(launch, 'reload').name('reload with these');
   if (params.get('skip') == '1') launchFolder.close();
 
@@ -66,6 +69,20 @@ export function createDevPanel(game: Game): GUI {
 
   const sim = gui.addFolder('Simulation');
   sim.add(game, 'timeScale', 0, 4, 0.05).name('time scale (0 pauses)');
+  sim
+    .add(game.player, 'camera_fov_to', 30, game.settings.mode === 'drive' ? 70 : 90, 1)
+    .name('vertical FOV')
+    .listen()
+    .onChange((fov: number) => {
+      game.player.camera.fov = fov;
+      game.player.camera.updateProjectionMatrix();
+    });
+  if (game.grade) {
+    const grade = gui.addFolder('Cinematic Night');
+    for (const key of ['contrast', 'saturation', 'highlights'])
+      grade.add(game.grade.uniforms[key], 'value', 0, 2, 0.01).name(key);
+    grade.add(game.grade, 'enabled').name('colour grade');
+  }
   const debug = { stats: !!game.stats };
   sim
     .add(debug, 'stats')

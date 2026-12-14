@@ -228,6 +228,8 @@ function syncForm() {
     const el = document.querySelector<HTMLInputElement>(`input[name=${name}][value="${value}"]`);
     if (el) el.checked = true;
   };
+  if (userSettings.cinematic) check('settingsLook', 'cinematic');
+  if (userSettings.environment === 'day') hide('settingsLookContainer');
   if (userSettings.mode) check('settingsMode', userSettings.mode);
   if (userSettings.mode == 'freeroam') hide('settingsWindshieldShaderContainer');
   if (userSettings.renderScaling) check('settingsRenderScaling', userSettings.renderScaling);
@@ -245,6 +247,9 @@ function bindForm() {
     show('settingsLockMessage');
   });
 
+  onChange('settingsLook', () => {
+    userSettings.cinematic = checkedValue('settingsLook') === 'cinematic';
+  });
   onChange('settingsMode', () => {
     const val = checkedValue('settingsMode') as Mode;
     userSettings.mode = val;

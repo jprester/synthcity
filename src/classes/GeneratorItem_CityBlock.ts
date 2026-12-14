@@ -33,7 +33,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
   meshesCollid: SingleMesh[] = []; // buildings and storefronts; collision proxies
   updateables: Updateable[] = [];
   instances: InstanceHandle[] = [];
-  detailMeshes: SingleMesh[] = []; // procedural rooftop collision proxies
+  detailMeshes: SingleMesh[] = []; // rooftop and architectural collision proxies
 
   constructor(x: number, z: number, context: WorldContext) {
     this.x = x;
@@ -48,6 +48,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
       noise: context.noise,
       x,
       z,
+      architecture: !!context.architecture,
       spotLights: context.spotLights,
     });
     const occupiedRoofs = new Set(
@@ -60,6 +61,12 @@ class GeneratorItem_CityBlock implements GeneratorItem {
     // the decorations)
     for (const o of objects) {
       switch (o.kind) {
+        case 'structure': {
+          const mesh = context.architecture!.build(o);
+          this.detailMeshes.push(mesh);
+          brightness.set(mesh, o.variation);
+          break;
+        }
         case 'building': {
           const mesh = new Mesh(assets.getModel(o.model), assets.getMaterial(o.material));
           mesh.position.set(o.x, 0, o.z);
@@ -139,6 +146,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
         context.instances.add(mesh.geometry, mesh.material, mesh.matrixWorld, brightness.get(mesh)),
       );
     }
+    context.roads?.add(x, z, this.instances, this.detailMeshes);
     // buildings collide
     for (const mesh of [...this.meshesCollid, ...this.detailMeshes]) {
       collider.add(mesh);

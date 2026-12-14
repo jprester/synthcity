@@ -51,6 +51,12 @@ describe('procedural visual details', () => {
     const a = rooftopDetails(9746, building, 'downtown', roof);
     const b = rooftopDetails(9746, { ...building, scaleY: 2 }, 'downtown', roof);
     expect(a.length).toBe(3);
+    const tall = rooftopDetails(9746, { ...building, scaleY: 2 }, 'downtown', roof, true);
+    expect(tall[0]).toEqual(b[0]);
+    expect(tall[1].height).toBeGreaterThan(b[1].height);
+    expect(tall[2].width).toBeGreaterThan(b[2].width);
+    expect(tall[2].y).toBeCloseTo(tall[1].y + tall[1].height / 2);
+    expect(rooftopDetails(9746, building, 'mixed', roof, true)).toEqual([]);
     for (let i = 0; i < a.length; i++) {
       expect(b[i].y - a[i].y).toBe(roof.y);
       expect(b[i].height).toBe(a[i].height);
@@ -93,11 +99,13 @@ describe('procedural visual details', () => {
     expect(instanceCount).toBe(0);
   });
 
-  it('keeps weather anchored to world coordinates across cell crossings and teleports', () => {
+  it.each([false, true])('anchors weather across crossings and teleports (cinematic=%s)', (cinematic) => {
     const camera = new PerspectiveCamera(80, 1, 1, 2800);
-    const pass = new HeightFogPass(camera, 9746, createDistrictNoise(9746));
+    const pass = new HeightFogPass(camera, 9746, createDistrictNoise(9746), cinematic);
     pass.updateWeather();
     const before = pass.data.slice();
+    expect(before[2] > 0).toBe(cinematic);
+    expect(before[3] < 255).toBe(cinematic);
     camera.position.x = HAZE_CELL_SIZE;
     pass.updateWeather();
     for (let z = 0; z < 16; z++) {

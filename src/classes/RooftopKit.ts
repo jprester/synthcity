@@ -71,8 +71,38 @@ export class RooftopKit {
   constructor(
     readonly seed: Seed,
     night = true,
+    readonly cinematicTime?: { value: number },
   ) {
     this.beaconMaterial = night ? new MeshBasicMaterial({ color: 0x9d1234 }) : this.mastMaterial;
+    if (cinematicTime && night) {
+      this.beaconMaterial = new MeshBasicMaterial({ color: 0xff0105 });
+      this.beaconMaterial.onBeforeCompile = (shader) => {
+        shader.uniforms.worldTime = cinematicTime;
+        shader.vertexShader =
+          'varying float vPhase;\n' +
+          shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            `
+          #include <begin_vertex>
+          // Keep the luminous core visible at a distance without enlarging
+          // its collider. Scale by angular size, independent of the lens.
+          float depth = -(modelViewMatrix * instanceMatrix[3]).z;
+          float diameter = length(instanceMatrix[0].xyz);
+          transformed *= max(1., .008 * depth / (projectionMatrix[1][1] * diameter));
+          vPhase = dot(instanceMatrix[3].xz,vec2(.031,.079));
+        `,
+          );
+        shader.fragmentShader =
+          'uniform float worldTime; varying float vPhase;\n' +
+          shader.fragmentShader.replace(
+            '#include <opaque_fragment>',
+            `
+          outgoingLight *= 1.1 + 3.0 * smoothstep(.75,1.,cos(worldTime * 3.2 + vPhase));
+          #include <opaque_fragment>
+        `,
+          );
+      };
+    }
     for (const geometry of [this.box, this.mast, this.beacon]) geometry.boundsTree = new MeshBVH(geometry);
   }
 
@@ -85,7 +115,7 @@ export class RooftopKit {
     if (!this.surfaces.has(geometry)) this.surfaces.set(geometry, findRoofSurface(geometry));
     const surface = this.surfaces.get(geometry);
     if (!surface) return [];
-    return rooftopDetails(this.seed, building, district, surface).map((part) => {
+    return rooftopDetails(this.seed, building, district, surface, !!this.cinematicTime).map((part) => {
       const geometry = part.kind === 'equipment' ? this.box : part.kind === 'mast' ? this.mast : this.beacon;
       const material =
         part.kind === 'equipment'

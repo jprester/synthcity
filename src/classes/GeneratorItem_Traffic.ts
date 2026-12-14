@@ -3,21 +3,28 @@ import { Vector2, Mesh } from 'three';
 import { generateTrafficCell } from '../generation/traffic.ts';
 import type { CarSpawn } from '../generation/traffic.ts';
 import type { GeneratorItem } from './Generator.ts';
-import type { WorldContext } from './WorldContext.ts';
+import type { InstanceHandle, WorldContext } from './WorldContext.ts';
 
 // Spawns and moves the cars of one traffic cell.
 class GeneratorItem_Traffic implements GeneratorItem {
   x: number;
   z: number;
   cars: Car[];
+  ground: InstanceHandle[] = [];
 
-  constructor(x: number, z: number, context: WorldContext) {
+  constructor(
+    x: number,
+    z: number,
+    readonly context: WorldContext,
+  ) {
     this.x = x;
     this.z = z;
 
+    context.roads?.add(x, z, this.ground);
     this.cars = generateTrafficCell({ seed: context.seed, x, z }).map((c) => new Car(c, context));
   }
   remove(): void {
+    for (const handle of this.ground) this.context.instances.remove(handle);
     for (var i = 0; i < this.cars.length; i++) {
       this.cars[i].remove();
     }

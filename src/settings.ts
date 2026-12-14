@@ -11,6 +11,8 @@
 //   stats=1                 performance overlay
 //   skip=1                  skip the boot terminal and launch as soon as assets load
 //   gui=0|1                 dev tweak panel (default: on under `npm run dev`)
+//   look=classic|cinematic   night treatment
+//   fov=<degrees>           vertical field of view (30–70 drive, 30–90 freeroam)
 //   env=night|day           environment (day is the original's unused alternative)
 //   at=<x>,<z>              start position (world units); freeroam also takes
 //   alt=<y> yaw=<deg> pitch=<deg>   height and view direction (yaw 0 looks along -z)
@@ -42,6 +44,8 @@ export interface UserSettings {
   windshieldShader?: WindshieldShader;
   stats?: boolean;
   skip?: boolean;
+  cinematic?: boolean;
+  fov?: number;
   environment?: EnvironmentName;
   view?: StartView;
   stillVideos?: boolean;
@@ -71,6 +75,10 @@ export function applyQueryParams(search = window.location.search): UserSettings 
   if (windshield) userSettings.windshieldShader = windshield;
   if (q.has('stats')) userSettings.stats = q.get('stats') == '1';
   if (q.has('skip')) userSettings.skip = q.get('skip') == '1';
+  const look = oneOf(q.get('look'), ['classic', 'cinematic'] as const);
+  if (look) userSettings.cinematic = look === 'cinematic';
+  const fov = Number(q.get('fov'));
+  if (Number.isFinite(fov) && fov > 0) userSettings.fov = fov;
   const environment = oneOf(q.get('env'), ['night', 'day'] as const);
   if (environment) userSettings.environment = environment;
   if (q.has('videos')) userSettings.stillVideos = q.get('videos') == '0';

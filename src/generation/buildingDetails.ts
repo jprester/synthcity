@@ -37,11 +37,13 @@ export function rooftopDetails(
   building: BuildingObject,
   district: DistrictKind,
   surface: RoofSurface,
+  cinematic = false,
 ): RoofPart[] {
   const { x, z, scaleY, rotation } = building;
   const h = (salt: string) => hashFloat(seed, x, z, salt);
   const chance = district === 'industrial' ? 0.65 : district === 'downtown' ? 0.5 : 0.3;
-  if (district === 'mixed' || surface.radius < 3 || h('roof-kit-presence') >= chance) return [];
+  const coverage = cinematic && surface.y * scaleY > 180 ? 0.75 : chance;
+  if (district === 'mixed' || surface.radius < 3 || h('roof-kit-presence') >= coverage) return [];
 
   const angle = (rotation * Math.PI) / 180;
   const radius = Math.min(surface.radius, 10);
@@ -64,15 +66,18 @@ export function rooftopDetails(
     },
   ];
   if (district === 'residential' && h('roof-mast-presence') < 0.7) return parts;
-  const mastHeight = 10 + h('roof-mast-height') * (district === 'downtown' ? 32 : 18);
+  const tall = cinematic && roofY > 180;
+  const mastHeight = (tall ? 22 : 10) + h('roof-mast-height') * (district === 'downtown' ? 32 : 18);
+  const width = tall ? 0.85 : 0.35;
+  const lightSize = cinematic ? (tall ? 2 : 1.2) : 0.55;
   parts.push({
     kind: 'mast',
     x: cx,
     y: roofY + height + mastHeight / 2,
     z: cz,
-    width: 0.35,
+    width,
     height: mastHeight,
-    depth: 0.35,
+    depth: width,
     rotation: angle,
   });
   parts.push({
@@ -80,9 +85,9 @@ export function rooftopDetails(
     x: cx,
     y: roofY + height + mastHeight,
     z: cz,
-    width: 0.55,
-    height: 0.55,
-    depth: 0.55,
+    width: lightSize,
+    height: lightSize,
+    depth: lightSize,
     rotation: angle,
   });
   return parts;

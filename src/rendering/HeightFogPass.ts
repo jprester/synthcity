@@ -11,7 +11,7 @@ import {
 } from 'three';
 import type { PerspectiveCamera, WebGLRenderer } from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { hazeWeather, HAZE_CELL_SIZE } from '../generation/atmosphere.ts';
+import { skylineWeather, hazeWeather, HAZE_CELL_SIZE } from '../generation/atmosphere.ts';
 import { districtKindAt } from '../generation/districts.ts';
 import type { Perlin } from '../lib/perlin.js';
 import type { Seed } from '../hash.ts';
@@ -19,7 +19,7 @@ import type { Seed } from '../hash.ts';
 const GRID_SIZE = 16;
 
 // Integrate two height bands along the view ray, stopping at scene depth.
-// A small, world-aligned weather texture supplies seeded cloud banks. This
+// A small, world-aligned weather texture supplies seeded cloud banks.
 // Calculate haze at half resolution, then upsample against full scene depth
 // to preserve sharp silhouettes. No alpha-sorted meshes or new point lights.
 export class HeightFogPass extends Pass {
@@ -37,10 +37,12 @@ export class HeightFogPass extends Pass {
     readonly camera: PerspectiveCamera,
     readonly seed: Seed,
     readonly noise: Perlin,
+    readonly cinematic = false,
   ) {
     super();
     this.weather.minFilter = this.weather.magFilter = LinearFilter;
     this.material = new ShaderMaterial({
+      defines: cinematic ? { CINEMATIC: 1 } : {},
       depthTest: false,
       depthWrite: false,
       uniforms: {
@@ -82,6 +84,11 @@ export class HeightFogPass extends Pass {
             center = clamp((height - start.y) / ray.y, 0.0, 1.0);
             spread = min(0.5, thickness / abs(ray.y));
           }
+          #ifdef CINEMATIC
+            // A level ray has no unique band crossing. Gradually return to
+            // its midpoint instead of switching weather cells at the horizon.
+            center = mix(.5,center,smoothstep(0.,thickness,abs(ray.y)));
+          #endif
           vec2 uv = (start.xz + ray.xz * center - weatherOrigin) / weatherSize;
           vec2 uvA = (start.xz + ray.xz * max(0.0, center - spread) - weatherOrigin) / weatherSize;
           vec2 uvB = (start.xz + ray.xz * min(1.0, center + spread) - weatherOrigin) / weatherSize;
@@ -99,11 +106,26 @@ export class HeightFogPass extends Pass {
           // large ray-march steps in aerial views. No temporal history/noise.
           float opticalDepth = band(start, ray, 45.0, 38.0, false)
             + band(start, ray, 185.0, 65.0, true);
+          #ifdef CINEMATIC
+            // Sample the city below the sightline, clamped to the first
+            // visible surface so light cannot bleed through nearer roofs.
+            float t = clamp((250.0-start.y) / (abs(ray.y)<.01 ? .01 : ray.y),0.,1.);
+            t = mix(.5,t,smoothstep(0.,250.,abs(ray.y)));
+            vec2 uv = (start.xz + ray.xz*t - weatherOrigin)/weatherSize;
+            vec2 sky = texture2D(tWeather,uv).ba;
+            float upper = band(start,ray,470.,175.,false) + band(start,ray,820.,260.,true);
+            opticalDepth += upper * sky.y + length(ray) * .000045;
+            float glow = sky.x * exp(-max(0.,start.y + ray.y*t - 260.) / 360.);
+          #endif
           float alpha = 1.0 - exp(-opticalDepth * density);
           gl_FragColor = vec4(alpha, length(ray) / 2800.0, 0.0, 1.0);
+          #ifdef CINEMATIC
+            gl_FragColor.b = glow;
+          #endif
         }`,
     });
     this.composite = new ShaderMaterial({
+      defines: cinematic ? { CINEMATIC: 1 } : {},
       depthTest: false,
       depthWrite: false,
       uniforms: {
@@ -130,15 +152,21 @@ export class HeightFogPass extends Pass {
           vec2 f = fract(pixel);
           vec2 uv = (floor(pixel) + 0.5) / fogSize;
           vec2 stepUv = 1.0 / fogSize;
-          vec2 a = texture2D(tFog, uv).rg;
-          vec2 b = texture2D(tFog, uv + vec2(stepUv.x, 0.0)).rg;
-          vec2 c = texture2D(tFog, uv + vec2(0.0, stepUv.y)).rg;
-          vec2 d = texture2D(tFog, uv + stepUv).rg;
+          vec3 a = texture2D(tFog, uv).rgb;
+          vec3 b = texture2D(tFog, uv + vec2(stepUv.x, 0.0)).rgb;
+          vec3 c = texture2D(tFog, uv + vec2(0.0, stepUv.y)).rgb;
+          vec3 d = texture2D(tFog, uv + stepUv).rgb;
           vec4 weights = vec4((1.0-f.x)*(1.0-f.y), f.x*(1.0-f.y), (1.0-f.x)*f.y, f.x*f.y);
           // Reject haze from a different surface at depth discontinuities.
           weights /= 1.0 + abs(vec4(a.y, b.y, c.y, d.y) - distanceToSurface) * 1200.0;
           float alpha = dot(vec4(a.x, b.x, c.x, d.x), weights) / dot(weights, vec4(1.0));
-          gl_FragColor = vec4(mix(scene.rgb, hazeColor, alpha), scene.a);
+          #ifdef CINEMATIC
+            float glow = dot(vec4(a.b,b.b,c.b,d.b), weights) / dot(weights,vec4(1.));
+            vec3 air = vec3(.002,.005,.009) + glow * vec3(.018,.056,.11);
+            gl_FragColor = vec4(mix(scene.rgb, air, alpha),scene.a);
+          #else
+            gl_FragColor = vec4(mix(scene.rgb, hazeColor, alpha), scene.a);
+          #endif
         }`,
     });
     this.quad = new FullScreenQuad(this.material);
@@ -159,11 +187,16 @@ export class HeightFogPass extends Pass {
       for (let x = 0; x < GRID_SIZE; x++) {
         const wx = (cx + x) * HAZE_CELL_SIZE,
           wz = (cz + z) * HAZE_CELL_SIZE;
-        const [low, high] = hazeWeather(this.seed, wx, wz, districtKindAt(this.noise, wx, wz));
+        const district = districtKindAt(this.noise, wx, wz);
+        const [low, high] = hazeWeather(this.seed, wx, wz, district);
         const i = (z * GRID_SIZE + x) * 4;
         this.data[i] = Math.round(low * 255);
         this.data[i + 1] = Math.round(high * 255);
-        this.data[i + 3] = 255;
+        if (this.cinematic) {
+          const [glow, cloud] = skylineWeather(this.seed, wx, wz, district);
+          this.data[i + 2] = Math.round(glow * 255);
+          this.data[i + 3] = Math.round(cloud * 255);
+        } else this.data[i + 3] = 255;
       }
     }
     this.material.uniforms.weatherOrigin.value.set(cx * HAZE_CELL_SIZE, cz * HAZE_CELL_SIZE);

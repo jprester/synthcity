@@ -52,7 +52,9 @@ try {
   });
   await page.route('https://fonts.*/**', (r) => r.abort());
   const dpr = args.dpr ? `&dpr=${args.dpr}` : '';
-  await page.goto(`http://localhost:${PORT}/?seed=${seed}&mode=${mode}&music=0&sfx=0&stats=1&fps=0${dpr}`);
+  await page.goto(
+    `http://localhost:${PORT}/?seed=${seed}&mode=${mode}&music=0&sfx=0&stats=1&fps=0&look=${args.look || 'classic'}${dpr}`,
+  );
   const renderer = await page.evaluate(() => {
     const c = document.createElement('canvas').getContext('webgl2');
     const ext = c.getExtension('WEBGL_debug_renderer_info');

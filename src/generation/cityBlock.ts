@@ -9,6 +9,7 @@
 // Objects are listed in the order the builder must create them, because mesh
 // creation order breaks ties in three.js render sorting.
 
+import { landmarkAt, serviceShaft, type StructurePlacement } from './architecture.ts';
 import { hashFloat, hashRandom } from '../hash.ts';
 import type { Random, Seed } from '../hash.ts';
 import type { Perlin } from '../lib/perlin.js';
@@ -83,6 +84,7 @@ export interface SpotlightObject extends Placed {
 }
 
 export type BlockObject =
+  | StructurePlacement
   | BuildingObject
   | StorefrontObject
   | GroundObject
@@ -98,6 +100,7 @@ export interface BlockOptions {
   noise: Perlin; // district noise for the seed (createDistrictNoise)
   x: number; // block corner, a multiple of CELL_SIZE
   z: number;
+  architecture?: boolean;
   spotLights?: boolean; // whether the environment has rooftop spotlights
   style?: DistrictStyle; // override the district kind (tests)
 }
@@ -151,15 +154,29 @@ const TOPPER_MODELS = [
 const SMOKE_MATERIALS = ['smoke_01', 'smoke_02', 'smoke_03'];
 const SPOTLIGHT_MATERIALS = ['spotlight_01', 'spotlight_02', 'spotlight_03', 'spotlight_04'];
 
-export function generateBlock({ seed, noise, x, z, spotLights = true, style }: BlockOptions): BlockObject[] {
+export function generateBlock({
+  seed,
+  noise,
+  x,
+  z,
+  spotLights = true,
+  style,
+  architecture = false,
+}: BlockOptions): BlockObject[] {
   const objects: BlockObject[] = [];
   const h = (lx: number, lz: number, purpose: string) => hashFloat(seed, lx, lz, purpose);
 
   const typeNoise = districtAt(noise, x, z);
   const district = style ?? districtStyleAt(noise, x, z);
 
+  const campus = architecture ? landmarkAt(seed, x, z, district.kind) : [];
   // rare mega building
-  if (typeNoise < district.megaBelow && x % (CELL_SIZE * 6) == 0 && z % (CELL_SIZE * 6) == 0) {
+  if (
+    !campus.length &&
+    typeNoise < district.megaBelow &&
+    x % (CELL_SIZE * 6) == 0 &&
+    z % (CELL_SIZE * 6) == 0
+  ) {
     const lotX = x + CITY_BLOCK_SIZE / 2;
     const lotZ = z + CITY_BLOCK_SIZE / 2;
     // don't place too close to path of player car
@@ -176,7 +193,17 @@ export function generateBlock({ seed, noise, x, z, spotLights = true, style }: B
     }
   }
 
-  if (typeNoise < district.emptyBelow) {
+  if (campus.length) {
+    objects.push(...campus);
+    const anchor = campus[0];
+    if (anchor.model === 'refinery') {
+      for (const side of [-1, 1]) {
+        const px = anchor.x + side * 42 * Math.cos(anchor.yaw) - 32 * Math.sin(anchor.yaw);
+        const pz = anchor.z - side * 42 * Math.sin(anchor.yaw) - 32 * Math.cos(anchor.yaw);
+        objects.push(smoke(px, 347 * anchor.scaleY, pz, hashRandom(seed, x, z, side, 'refinery-vapour')));
+      }
+    }
+  } else if (typeNoise < district.emptyBelow) {
     // nothing
   } else if (typeNoise < district.smallBelow) {
     for (let i = 0; i < 2; i++) {
@@ -216,6 +243,13 @@ export function generateBlock({ seed, noise, x, z, spotLights = true, style }: B
     });
   }
 
+  if (architecture && !campus.length && district.kind !== 'mixed') {
+    const signs = objects.filter((o) => o.kind === 'sign');
+    for (const b of objects.filter((o) => o.kind === 'building')) {
+      const shaft = serviceShaft(seed, b, signs);
+      if (shaft) objects.push(shaft);
+    }
+  }
   return dropOverlappingSigns(objects);
 }
 
