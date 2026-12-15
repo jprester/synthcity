@@ -1,4 +1,4 @@
-import { MeshBasicMaterial, type Texture } from 'three';
+import type { MeshPhongMaterial, Texture } from 'three';
 
 const varyings = `
   flat varying float vFinish;
@@ -13,7 +13,7 @@ const varyings = `
 
 const surfaces = `
   uniform float worldTime;
-  uniform sampler2D cladding, city;
+  uniform sampler2D city;
 
   float cellLight(vec2 id){
     vec3 p=fract((id.xyx+vStyle*127.)*vec3(.1031,.103,.0973));
@@ -59,11 +59,11 @@ const surfaces = `
   // Intersect a ray inside each recessed opening with the back, sides,
   // floor and ceiling. All dimensions are local, so the room stays put
   // as the camera moves, the building rotates or instance slots change.
-  vec3 interior(vec2 p,vec2 slope,vec2 id,float seed,vec3 tint,bool bridge,float pixel){
-    vec2 extent=bridge?vec2(1.5,1.65):vec2(1.6,1.38);
+  vec3 interior(vec2 p,vec2 slope,float seed,vec3 tint,float pixel){
+    vec2 extent=vec2(1.5,1.65);
     vec2 start=clamp(p,-1.,1.)*extent;
     vec2 travel=(extent-sign(slope)*start)/max(abs(slope),vec2(.0001));
-    float depth=bridge?4.6:2.6+seed*1.7;
+    float depth=4.6;
     float hit=min(depth,min(travel.x,travel.y));
     vec2 wall=(start+slope*hit)/extent;
     vec2 surface=wall;
@@ -86,65 +86,45 @@ const surfaces = `
     light*=.6+.4*smoothstep(.005,.04,joint);
     light*=.66+.34*wall.y;
     light*=.52+.48*smoothstep(0.,.35,hit);
-    // Partitions, a counter and a monitor silhouette at intermediate depth.
+    // Partitions and a handrail at intermediate depth.
     vec2 mid=(start+slope*1.05)/extent;
     if(hit>1.05){
       float partitionMask=1.-smoothstep(.012,.06+pixel,abs(mid.x-(seed-.5)*1.32));
       light*=1.-partitionMask*.85*(1.-smoothstep(.016,.09,pixel));
-      if(!bridge){
-        float desk=step(mid.y,-.35+seed*.26)*step(abs(mid.x),.86);
-        float screen=step(abs(mid.x+seed-.5),.245)*step(abs(mid.y+.11),.19);
-        light*=1.-max(desk,screen)*.89;
-      }else{
-        light*=1.-.9*step(abs(mid.y+.33),.034);
-      }
-    }
-    // Only some rooms have partly lowered slats.
-    float blind=cellLight(id+vec2(23.,8.));
-    if(!bridge && blind>.48 && p.y>1.-(blind-.48)*3.5){
-      float slat=.5+.5*cos((p.y+.04*slope.y)*62.)*(1.-smoothstep(.008,.025,pixel));
-      light=mix(light,.12+.24*seed,.48+.42*slat);
+      light*=1.-.9*step(abs(mid.y+.33),.034);
     }
     return tint*(light+.045);
   }
 
-  vec3 glazing(vec2 uv,vec3 metal,float grazing,vec3 detail,bool bridge){
-    vec2 tile=uv/(bridge?vec2(3.,4.):vec2(3.2,4.2));
-    vec2 room=floor(tile);
-    vec2 p=fract(tile)-.5;
-    if(bridge){p.y=uv.y/4.;room.y=0.;}
-    vec2 halfSize=bridge?vec2(.48,.415):vec2(.423,.227);
+  // The short enclosed skybridge retains its recessed corridor.
+  vec3 corridor(vec2 uv,vec3 metal,float grazing,vec3 detail){
+    vec2 tile=uv/vec2(3.,4.);
+    vec2 room=vec2(floor(tile.x),0.);
+    vec2 p=vec2(fract(tile.x)-.5,tile.y);
+    vec2 halfSize=vec2(.48,.415);
     vec2 q=p/halfSize;
     float edge=max(abs(q.x),abs(q.y));
     vec2 footprint=fwidth(tile);
     float pixel=max(footprint.x,footprint.y);
     float aa=clamp(.5*max(footprint.x/halfSize.x,footprint.y/halfSize.y),.008,.23);
-    float group=cellLight(floor(room/vec2(4.,2.)));
     float panel=cellLight(room);
-    // Shared lighting across office suites, with dark stretches between floors.
-    float suite=cellLight(floor(room/vec2(4.,1.))+vec2(7.,13.));
-    float lit=bridge?1.:step(.58,.42*group+.58*suite)*step(.43,panel);
-    // Mostly warm offices (amber, warm white), some cool white, at the
-    // brightness the cyan rooms had; skybridge corridors stay cool.
-    float kind=cellLight(room+vec2(5.,11.));
-    vec3 tint=bridge?vec3(.065,.19,.27):kind<.4?vec3(.32,.147,.044):kind<.78?vec3(.21,.165,.115):vec3(.12,.17,.24);
-    tint*=(.55+.74*panel)*(bridge?1.:.76);
+    vec3 tint=vec3(.065,.19,.27)*(.55+.74*panel);
     float aperture=1.-smoothstep(1.-aa,1.+aa,edge);
-    float emission=mix((bridge?.31:.37*lit)*aperture,bridge?.25:.023,smoothstep(.27,.85,pixel));
+    float emission=mix(.31*aperture,.25,smoothstep(.27,.85,pixel));
     vec3 farColor=metal*.86+tint*emission;
     if(pixel>.46 || edge>1.19)return farColor;
 
     vec3 eye=normalize(vLocalEye);
     vec3 tangent=normalize(vec3(vFace.z,0.,-vFace.x));
     vec2 slope=-vec2(dot(tangent,eye),dot(cross(vFace,tangent),eye))/max(.12,dot(vFace,eye));
-    vec2 inset=q+slope*(bridge?.035:.078);
+    vec2 inset=q+slope*.035;
     float reveal=max(abs(inset.x),abs(inset.y));
     float glass=1.-smoothstep(.96-aa,.96+aa,max(edge,reveal));
     float mullion=abs(q.x-(panel>.72?.28:0.));
     float divider=1.-smoothstep(.012-aa*.35,.029+aa*.35,mullion);
     float transom=1.-smoothstep(.017-aa*.45,.042+aa*.45,abs(q.y-.61));
     float bars=max(divider,transom)*(1.-smoothstep(.02,.09,pixel));
-    vec3 inside=interior(inset,slope,room,panel,tint,bridge,pixel)*lit;
+    vec3 inside=interior(inset,slope,panel,tint,pixel);
     // The existing night panorama supplies view-dependent glass highlights.
     vec3 reflected=reflect(-normalize(vEye),normalize(vFacing));
     vec2 envUV=equirectUv(reflected);
@@ -153,7 +133,7 @@ const surfaces = `
     vec3 pane=inside*(.8+.55*detail.b)+reflection+vec3(.0006,.0015,.003);
     vec3 frame=metal*.46+vec3(.002,.005,.009);
     frame+=vec3(.005,.010,.014)*(1.-smoothstep(.01,.055,abs(edge-1.055)));
-    frame+=tint*lit*.09*smoothstep(.58,1.,-q.y);
+    frame+=tint*.09*smoothstep(.58,1.,-q.y);
     vec3 face=mix(metal,frame,1.-smoothstep(1.07,1.16,edge));
     face=mix(face,pane,glass*(1.-.94*bars));
     return mix(face,farColor,smoothstep(.078,.38,pixel));
@@ -165,7 +145,7 @@ const surfaces = `
     float grazing=pow(max(0.,1.-abs(dot(n,normalize(vEye)))),3.);
     vec3 accent=vStyle<.33?vec3(.52,.006,.003):vStyle<.73?vec3(.014,.22,.35):vec3(.66,.09,.014);
     vec2 uv=abs(n.y)>.96?vSurface.xz:vec2(dot(vSurface.xz,vec2(vFace.z,-vFace.x)),vSurface.y);
-    vec3 detail=texture2D(cladding,uv/vec2(98.,49.)).rgb;
+    vec3 detail=texture2D(roofPanels,uv/32.).rgb;
     vec2 tile=uv/vec2(3.2,4.2);
     vec2 local=abs(fract(tile)-.5);
     float joint=smoothstep(.45,.5,max(local.x,local.y));
@@ -182,26 +162,43 @@ const surfaces = `
       float slat=smoothstep(.48,.6,fract(vSurface.y*1.4));
       return metal*(.24+.9*slat)+vec3(.002,.004,.006)*grazing;
     }
-    if(vFinish==0. || abs(n.y)>.96)return metal;
-    return glazing(uv,metal,grazing,detail,vFinish==7.);
+    if(vFinish==7. && vRoof<.5)return corridor(uv,metal,grazing,detail);
+    return metal;
   }
 `;
 
-export function architectureMaterial(time: { readonly value: number }, panels: Texture, city: Texture) {
-  const material = new MeshBasicMaterial();
-  material.customProgramCacheKey = () => 'architecture-v3';
-  material.onBeforeCompile = (shader) => {
+export function architectureMaterial(
+  time: { readonly value: number },
+  source: MeshPhongMaterial,
+  city: Texture,
+) {
+  // Clone shares the city material's textures. Three does not copy shader hooks.
+  const material = source.clone();
+  // Keep the live Windows control in sync even for already streamed towers.
+  material.onBeforeRender = () => {
+    material.emissiveIntensity = source.emissiveIntensity;
+  };
+  material.customProgramCacheKey = () => 'architecture-v4';
+  material.onBeforeCompile = (shader, renderer) => {
+    source.onBeforeCompile(shader, renderer);
     shader.uniforms.worldTime = time;
-    shader.uniforms.cladding = { value: panels };
     shader.uniforms.city = { value: city };
     shader.vertexShader =
       varyings +
       `attribute float finish;
        attribute vec2 rail;
       ` +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        `
+      shader.vertexShader
+        .replace(
+          '#include <project_vertex>',
+          `
+      // The landmark instance channel is a style seed.
+      vWindowBrightness = .36 + .3 * vStyle;
+      #include <project_vertex>`,
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `
       #include <begin_vertex>
       vStyle=instanceColor.r;
       vFinish=finish;
@@ -214,12 +211,15 @@ export function architectureMaterial(time: { readonly value: number }, panels: T
       vLocalEye=(vEye*basis)/vec3(1.,dot(basis[1],basis[1]),1.);
       vFacing=basis*(normal/vec3(1.,dot(basis[1],basis[1]),1.));
     `,
-      );
+        );
     shader.fragmentShader =
       varyings +
-      shader.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + surfaces)
-        .replace('#include <color_fragment>', 'diffuseColor.rgb=finishColor();');
+      shader.fragmentShader.replace('#include <common>', '#include <common>\n' + surfaces).replace(
+        '#include <opaque_fragment>',
+        `
+          if (vFinish != 1.) outgoingLight = finishColor();
+          #include <opaque_fragment>`,
+      );
   };
   return material;
 }

@@ -1,5 +1,6 @@
+import { markRoofFaces } from '../rendering/windowLighting.ts';
 import { BoxGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Mesh, Shape } from 'three';
-import type { BufferGeometry, Material, Texture } from 'three';
+import type { BufferGeometry, MeshPhongMaterial, Texture } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshBVH } from 'three-mesh-bvh';
 import { structureParts, type Finish, type Part } from '../generation/structureParts.ts';
@@ -43,6 +44,25 @@ function component(part: Part): BufferGeometry {
     ).toNonIndexed();
   }
   const points = geometry.getAttribute('position');
+  // Project before tapering so jambs follow the lean. These atlases have
+  // eight floors and repeat four times in V. End on a complete floor at
+  // the louver, which covers the top five metres of each chamfered shaft.
+  const uv = geometry.getAttribute('uv');
+  const face = geometry.getAttribute('normal');
+  const visibleHeight = part.shape === 'chamfer' && part.finish === 'glass' ? h - 5 : h;
+  const floors = Math.max(1, Math.round(visibleHeight / 4.2));
+  for (let i = 0; i < points.count; i++) {
+    const glass = part.finish === 'glass' && Math.abs(face.getY(i)) < 0.55;
+    const nx = face.getX(i),
+      nz = face.getZ(i);
+    const along = points.getX(i) * nz - points.getZ(i) * nx;
+    const width = Math.max(58, Math.abs(nz) * w + Math.abs(nx) * d);
+    uv.setXY(
+      i,
+      (glass ? 0.25 : 0.75) + (0.47 * along) / width,
+      ((points.getY(i) + h / 2) * floors) / (32 * visibleHeight),
+    );
+  }
   if (part.taper !== 1 || part.lean !== 0) {
     for (let i = 0; i < points.count; i++) {
       const t = points.getY(i) / h + 0.5;
@@ -80,7 +100,6 @@ function component(part: Part): BufferGeometry {
     }
   }
   geometry.setAttribute('rail', new Float32BufferAttribute(rail, 2));
-  geometry.deleteAttribute('uv');
   geometry.setAttribute(
     'finish',
     new Float32BufferAttribute(new Float32Array(points.count).fill(finishes[part.finish]), 1),
@@ -88,22 +107,41 @@ function component(part: Part): BufferGeometry {
   return geometry.rotateX(part.pitch).translate(x, y + h / 2, z);
 }
 
+const profiles: Record<Structure, string> = {
+  needle: '08',
+  gateway: '01',
+  terraces: '10',
+  refinery: '09',
+  plant: '09',
+  span: '10',
+  service: '09',
+};
+
 // One instanced draw per visible archetype, including its illuminated trim.
 // The merged shell is also the collision proxy, preserving the open spans.
 export class ArchitectureKit {
   readonly shapes = new Map<Structure, BufferGeometry>();
-  readonly material: Material;
-  constructor(time: { readonly value: number }, panels: Texture, city: Texture) {
-    this.material = architectureMaterial(time, panels, city);
-  }
-  build(o: StructurePlacement): Mesh<BufferGeometry, Material> {
+  private readonly materials = new Map<string, MeshPhongMaterial>();
+  constructor(
+    private readonly time: { readonly value: number },
+    private readonly facade: (id: string) => MeshPhongMaterial,
+    private readonly city: Texture,
+  ) {}
+  build(o: StructurePlacement): Mesh<BufferGeometry, MeshPhongMaterial> {
+    const id = profiles[o.model];
+    let material = this.materials.get(id);
+    if (!material) {
+      material = architectureMaterial(this.time, this.facade(id), this.city);
+      this.materials.set(id, material);
+    }
     let geometry = this.shapes.get(o.model);
     if (!geometry) {
       geometry = mergeGeometries(structureParts(o.model).map(component));
+      markRoofFaces(geometry);
       geometry.boundsTree = new MeshBVH(geometry);
       this.shapes.set(o.model, geometry);
     }
-    const mesh = new Mesh(geometry, this.material);
+    const mesh = new Mesh(geometry, material);
     mesh.position.set(o.x, o.y, o.z);
     mesh.scale.y = o.scaleY;
     mesh.rotation.y = o.yaw;

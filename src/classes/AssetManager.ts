@@ -1,3 +1,4 @@
+import { markRoofFaces } from '../rendering/windowLighting.ts';
 import {
   LoadingManager,
   TextureLoader,
@@ -171,7 +172,10 @@ class AssetManager {
     this.objLoader.load(this.path + file, (obj) => {
       const geometry = (this.models[key] = firstGeometry(obj));
       if (rotateY) geometry.rotateY(rotateY);
-      if (collides) geometry.computeBoundsTree();
+      if (collides) {
+        markRoofFaces(geometry);
+        geometry.computeBoundsTree();
+      }
     });
   }
 

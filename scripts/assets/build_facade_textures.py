@@ -2,7 +2,6 @@
 """Build a measured facade's colour, emissive and linear normal/specular maps."""
 
 import argparse
-from io import BytesIO
 from pathlib import Path
 
 import numpy as np
@@ -25,19 +24,24 @@ def build(key, profile, wall):
     colour, glow, spec, normal = relief_maps(profile, source, panels)
     if panels is not None:
         glow = np.concatenate([glow, np.zeros_like(glow)], axis=1)
-    for suffix, rgb in [('', colour), ('_em', glow)]:
-        image = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8))
-        image.save(TEXTURES / f'{key}{suffix}.jpg', quality=90)
+    colour = Image.fromarray(np.clip(colour, 0, 255).astype(np.uint8))
+    colour.save(TEXTURES / f'{key}.jpg', quality=90)
+    if key == 'building_01':
+        # A separate tile keeps even the coarsest roof mips free of windows.
+        roof = colour.crop((SIZE, 0, SIZE * 2, SIZE))
+        roof.resize((512, 512), Image.LANCZOS).save(TEXTURES / 'roof_panels.jpg', quality=90)
+    emission = Image.fromarray(np.clip(glow, 0, 255).astype(np.uint8))
+    emission.save(TEXTURES / f'{key}_em.webp', lossless=True, method=6)
 
     surface = Image.fromarray(np.rint(normal).astype(np.uint8))
     alpha = Image.fromarray(np.clip(spec, 0, 255).astype(np.uint8))
-    if profile in ('smoked', 'lab'):
-        # Match the first two approved JPEG masks including their filtered edges.
-        mask = BytesIO()
-        alpha.save(mask, 'JPEG', quality=90)
-        alpha = Image.open(mask)
     surface.putalpha(alpha)
     surface.save(TEXTURES / f'{key}_surface.webp', lossless=True, exact=True, method=6)
+    # Validate decoded files, including the codec and the opaque atlas half.
+    emitted = np.asarray(Image.open(TEXTURES / f'{key}_em.webp')).any(axis=2)
+    glass = np.asarray(Image.open(TEXTURES / f'{key}_surface.webp'))[:, :, 3] == 172
+    if not emitted.any() or (emitted & ~glass).any():
+        raise ValueError(f'{key}: missing or misaligned window emission')
     print(f'{key}: {profile}, mean emission {np.clip(glow, 0, 255).mean():.2f}')
 
 

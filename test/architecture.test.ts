@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { Texture, Vector3 } from 'three';
+import { MeshPhongMaterial, Texture, Vector3 } from 'three';
 import { landmarkAt, serviceShaft } from '../src/generation/architecture.ts';
 import { generateBlock } from '../src/generation/cityBlock.ts';
 import { createDistrictNoise, CELL_SIZE } from '../src/generation/world.ts';
@@ -74,7 +74,11 @@ describe('architectural landmarks', () => {
 
   it('keeps trusses collidable, the space between links open, and removes all streamed instances', () => {
     const world = makeWorld();
-    const kit = (world.architecture = new ArchitectureKit(world.time, new Texture(), new Texture()));
+    const kit = (world.architecture = new ArchitectureKit(
+      world.time,
+      () => new MeshPhongMaterial(),
+      new Texture(),
+    ));
     const pool = (world.instances = new InstancePool(world.scene));
     const collider = (world.collider = new Collider());
     collider.enabled = true;
@@ -98,8 +102,47 @@ describe('architectural landmarks', () => {
       for (const batch of batches.values()) expect(batch.handles).toHaveLength(0);
   });
 
+  it('shares all three facade maps and keeps cap UVs off the glass half', () => {
+    const facade = new MeshPhongMaterial({
+      map: new Texture(),
+      emissiveMap: new Texture(),
+      normalMap: new Texture(),
+    });
+    const kit = new ArchitectureKit({ value: 0 }, () => facade, new Texture());
+    for (const model of ['gateway', 'refinery', 'needle', 'plant', 'terraces'] as const) {
+      const placement = {
+        kind: 'structure' as const,
+        model,
+        x: 0,
+        y: 0,
+        z: 0,
+        yaw: 0,
+        scaleY: 1,
+        variation: 0.5,
+      };
+      const { geometry, material } = kit.build(placement);
+      expect(material).toBe(kit.build(placement).material);
+      expect(material.map).toBe(facade.map);
+      expect(material.emissiveMap).toBe(facade.emissiveMap);
+      expect(material.normalMap).toBe(facade.normalMap);
+      const { uv, finish, roofFace } = geometry.attributes;
+      let caps = 0,
+        sides = 0;
+      for (let i = 0; i < uv.count; i++) {
+        if (finish.getX(i) !== 1) continue;
+        const cap = roofFace.getX(i) === 1;
+        if (cap) caps++;
+        else sides++;
+        expect(Math.abs(uv.getX(i) - (cap ? 0.75 : 0.25))).toBeLessThan(0.25);
+        expect(Number.isFinite(uv.getY(i))).toBe(true);
+      }
+      expect(caps).toBeGreaterThan(0);
+      expect(sides).toBeGreaterThan(0);
+    }
+  });
+
   it('preserves local light profiles when merging vertical and horizontal fixtures', () => {
-    const kit = new ArchitectureKit({ value: 0 }, new Texture(), new Texture());
+    const kit = new ArchitectureKit({ value: 0 }, () => new MeshPhongMaterial(), new Texture());
     for (const model of ['gateway', 'span', 'refinery', 'needle', 'plant', 'terraces', 'service'] as const) {
       const mesh = kit.build({
         kind: 'structure',

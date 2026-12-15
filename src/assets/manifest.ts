@@ -29,7 +29,7 @@ const ids = (count: number) => Array.from({ length: count }, (_, i) => pad(i + 1
 function facadeTextures(key: string): TextureEntry[] {
   return [
     { key, file: `textures/${key}.jpg`, tiled: true },
-    { key: key + '_em', file: `textures/${key}_em.jpg`, tiled: true },
+    { key: key + '_em', file: `textures/${key}_em.webp`, tiled: true },
     { key: key + '_surface', file: `textures/${key}_surface.webp`, tiled: true },
   ];
 }
@@ -57,6 +57,7 @@ export const TEXTURES: TextureEntry[] = [
   { key: 'cars', file: 'textures/cars.jpg' },
   { key: 'cars_em', file: 'textures/cars_em.jpg' },
 
+  { key: 'roof_panels', file: 'textures/roof_panels.jpg', tiled: true },
   { key: 'storefronts', file: 'textures/storefronts_02.jpg', tiled: true },
   { key: 'storefronts_em', file: 'textures/storefronts_02_em.jpg', tiled: true },
   ...facadeTextures('mega_building_01'),

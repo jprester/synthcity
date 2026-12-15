@@ -1,6 +1,6 @@
 # Building textures
 
-All 13 tower materials and the shared mega-building material use the same three maps. Colour and emission are JPEGs. The lossless WebP surface stores the tangent-space normal in RGB and specular intensity in alpha. Keep this map linear, with no alpha premultiplication. The schema in `src/assets/manifest.ts` registers all three files together.
+All 13 tower materials and the shared mega-building material use the same three maps. Colour uses JPEG. Window emission uses lossless WebP so the black pixels outside the glass stay black. The lossless WebP surface stores the tangent-space normal in RGB and specular intensity in alpha. Keep this map linear, with no alpha premultiplication. The schema in `src/assets/manifest.ts` registers all three files together.
 
 ## Review views
 
@@ -26,14 +26,15 @@ The optional `generate` command overwrites local model sources. It is unnecessar
 
 The build table in `scripts/assets/facades.sh` selects window and wall styles. When replacing an image update its crop height, column count, glass openings, frame width and lighting threshold in `scripts/assets/facade_relief.py`. These measurements are in source pixels except for frame widths in output pixels. Rebuild the generated assets instead of editing them directly.
 
-The builder aligns floor rows, cuts emission to the glass apertures, limits overly bright floors, and suppresses baked light in the base colour. Wrapped height differences generate raised frames and smooth panes. The solid walls use filtered relief. The two original showcase profiles preserve the specular mask values of the original JPEGs.
+The builder aligns floor rows, cuts emission to the glass apertures, limits overly bright floors, and suppresses baked light in the base colour. Wrapped height differences generate raised frames and smooth panes. The solid walls use filtered relief. The builder uses the same rounded row boundaries for resampling and glass masks. It decodes the saved maps and rejects any lit pixel outside the flat glass (surface alpha 172).
 
 ## Rendering
 
 - The numbered tower atlases are 2048 × 1024. The left half contains windows and the right contains cladding. `AssetManager` scales only V to give approximately 32 floors per UV unit across different source grids. Apply the same repeat to all three maps.
 - The six mega models share a square 1024 × 1024 industrial tile. The OBJ islands have different rotations. `installFacadeLighting` projects upright rows in model space at five model units per floor and fades emission on sloped surfaces and roofs.
-- The same shader samples the normal and specular response together, retaining Three.js tangent-space handling. Verify the shader chunk when upgrading Three.js. Seeded occupancy patches break up repeating windows. The procedural landmark towers retain their separate parallax glazing in `src/rendering/architecture.ts`. Storefront art has its own UV layout.
-- These 42 textures total approximately 19.1 MB on disk and 432 MiB in GPU memory assuming RGBA8 and full mipmaps. The previous mixed pipeline used 14.6 MB and about 427 MiB. The extra GPU allocation is one square mega surface map. All 13 regular towers replace their specular-only slot. KTX2 is a future option if GPU memory becomes limiting.
+- The same shader samples the normal and specular response together, retaining Three.js tangent-space handling. Verify the shader chunk when upgrading Three.js. Seeded occupancy patches break up repeating windows. The landmark towers reuse the same material maps and shader. `ArchitectureKit` computes UVs on each shaft before tapering, with whole floors between the base and upper louver. The connecting skybridge retains its recessed corridor. Storefront art has its own UV layout.
+- `markRoofFaces` classifies each triangle by its geometric normal before BVH indexing. Roofs, soffits and ledges sample a dedicated opaque cassette tile from atlas 01, with neutral normals and zero window emission. Keep this tile separate to avoid window bleed at distant mip levels.
+- The 42 facade textures and the shared 512 × 512 roof tile total approximately 19.25 MB on disk and 433 MiB in GPU memory assuming RGBA8 and full mipmaps. KTX2 is a future option if GPU memory becomes limiting.
 
 ## Verification
 

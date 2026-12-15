@@ -451,11 +451,12 @@ export class Game {
     if (cinematic) (this.assets.getMaterial('beacon_red') as MeshPhongMaterial).emissiveIntensity = 2.4;
     this.assets.setBuildingHues(this.settings.worldSeed);
     for (const [key, material] of Object.entries(this.assets.materials)) {
-      if (/^(mega_)?building_\d+$/.test(key)) {
+      if (key === 'storefronts' || /^(mega_)?building_\d+$/.test(key)) {
         installFacadeLighting(
           material as MeshPhongMaterial,
           this.settings.worldSeed,
-          key === 'mega_building_01',
+          this.assets.getTexture('roof_panels'),
+          key === 'storefronts' ? 'storefront' : key === 'mega_building_01' ? 'mega' : 'tower',
         );
       }
     }
@@ -480,7 +481,7 @@ export class Game {
       architecture: cinematic
         ? new ArchitectureKit(
             this.assets.time,
-            this.assets.getTexture('building_11'),
+            (id) => this.assets.getMaterial('building_' + id) as MeshPhongMaterial,
             this.assets.getTexture('env_night'),
           )
         : undefined,
