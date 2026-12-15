@@ -28,7 +28,7 @@ Changes in the panel remain temporary.
 
 An aerial view for manual review:
 
-`/?seed=9746&mode=freeroam&music=0&sfx=0&skip=1&at=0,0&alt=1400&yaw=20&pitch=-48&gui=1`
+`/?seed=9746&mode=freeroam&music=0&sfx=0&at=0,0&alt=1400&yaw=20&pitch=-48&gui=1`
 
 Validation covers deterministic generation, weather after teleports, emission
 after instance swaps/culling, rooftop collisions/removal and high-altitude
@@ -44,16 +44,16 @@ are short local measurements, not a cross-device performance guarantee.
 
 ## Cinematic Night
 
-Choose **Cinematic** under **Night** in the terminal, or launch with
-`?look=cinematic`. Classic remains the default. Day ignores the night look.
+Cinematic is the default; `look=classic` brings back the original night (or
+pick it in the tweak panel). Day ignores the night look.
 Freeroam starts at 45° vertical FOV in Cinematic and 80° in Classic. Drive
 starts at 50° in both. Override with `fov=60`, use the mouse wheel, or
 adjust **Simulation → vertical FOV** in the dev panel. The range is 30–90°
 in freeroam and 30–70° in drive.
 
 To reproduce the downtown comparison, run `npm run dev` and open
-[Classic](http://localhost:5173/?seed=9746&mode=freeroam&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&look=classic&skip=1&music=0&sfx=0&gui=0)
-or [Cinematic](http://localhost:5173/?seed=9746&mode=freeroam&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&look=cinematic&skip=1&music=0&sfx=0&gui=0).
+[Classic](http://localhost:5173/?seed=9746&mode=freeroam&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&look=classic&music=0&sfx=0&gui=0)
+or [Cinematic](http://localhost:5173/?seed=9746&mode=freeroam&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&music=0&sfx=0&gui=0).
 Use `gui=1` for live contrast, saturation, highlights and haze controls.
 The launch folder switches looks on reload.
 
@@ -75,8 +75,8 @@ and downtown views as well as a moving cockpit frame.
 
 ## Cinematic streets and expressways
 
-[Ground traffic](http://localhost:5173/?look=cinematic&mode=freeroam&seed=4217&at=-12,-62&alt=16&yaw=0&pitch=-14&fov=62&skip=1&music=0&sfx=0&gui=0)
-and [stacked highways](http://localhost:5173/?look=cinematic&mode=freeroam&seed=9746&at=-12,-406&alt=36&yaw=0&pitch=-21&fov=58&skip=1&music=0&sfx=0&gui=0)
+[Ground traffic](http://localhost:5173/?mode=freeroam&seed=4217&at=-12,-62&alt=16&yaw=0&pitch=-14&fov=62&music=0&sfx=0&gui=0)
+and [stacked highways](http://localhost:5173/?mode=freeroam&seed=9746&at=-12,-406&alt=36&yaw=0&pitch=-21&fov=58&music=0&sfx=0&gui=0)
 show the street system with the dev server running.
 
 - `src/generation/roads.ts` selects a through route in each group of six
@@ -101,12 +101,12 @@ The camera links below use generated locations from the regression shots.
 Run `npm run dev` to explore them. Use `gui=1` to pause the simulation or
 adjust the field of view.
 
-| View                                                                                                                                              | What to look for                                                     |
-| ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| [Spire](http://localhost:5173/?look=cinematic&mode=freeroam&seed=9746&at=292,-245&alt=818&yaw=-15&pitch=2&fov=86&skip=1&music=0&sfx=0&gui=0)      | Sloping upper floors, offset crown and antenna                       |
-| [Twin towers](http://localhost:5173/?look=cinematic&mode=freeroam&seed=9746&at=-12,550&alt=676&yaw=-28&pitch=4&fov=73&skip=1&music=0&sfx=0&gui=0) | Two lift cores, recessed connecting floors and vertical light strips |
-| [Skybridge](http://localhost:5173/?look=cinematic&mode=freeroam&seed=9746&at=292,-22&alt=173&yaw=0&pitch=-6&fov=66&skip=1&music=0&sfx=0&gui=0)    | Glazed truss above the street, with a second link higher up          |
-| [Refinery](http://localhost:5173/?look=cinematic&mode=freeroam&seed=6362&at=276,249&alt=370&yaw=56&pitch=-29&fov=68&skip=1&music=0&sfx=0&gui=0)   | Exhaust stacks, maintenance galleries and the adjoining plant        |
+| View                                                                                                                        | What to look for                                                     |
+| --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| [Spire](http://localhost:5173/?mode=freeroam&seed=9746&at=292,-245&alt=818&yaw=-15&pitch=2&fov=86&music=0&sfx=0&gui=0)      | Sloping upper floors, offset crown and antenna                       |
+| [Twin towers](http://localhost:5173/?mode=freeroam&seed=9746&at=-12,550&alt=676&yaw=-28&pitch=4&fov=73&music=0&sfx=0&gui=0) | Two lift cores, recessed connecting floors and vertical light strips |
+| [Skybridge](http://localhost:5173/?mode=freeroam&seed=9746&at=292,-22&alt=173&yaw=0&pitch=-6&fov=66&music=0&sfx=0&gui=0)    | Glazed truss above the street, with a second link higher up          |
+| [Refinery](http://localhost:5173/?mode=freeroam&seed=6362&at=276,249&alt=370&yaw=56&pitch=-29&fov=68&music=0&sfx=0&gui=0)   | Exhaust stacks, maintenance galleries and the adjoining plant        |
 
 In Cinematic Night, each 4×4 neighbourhood can reserve one pair of adjacent
 blocks. The selected lots replace their regular buildings and decorations
@@ -128,8 +128,8 @@ measured walls that have room clear of signs.
 
 ### Close-range glass and fixtures
 
-Use the [window view](http://localhost:5173/?look=cinematic&mode=freeroam&seed=9746&at=278,33&alt=183&yaw=-51&pitch=14&fov=53&skip=1&music=0&sfx=0&gui=0)
-and [bridge trim view](http://localhost:5173/?look=cinematic&mode=freeroam&seed=9746&at=292,36&alt=149&yaw=0&pitch=3&fov=54&skip=1&music=0&sfx=0&gui=0)
+Use the [window view](http://localhost:5173/?mode=freeroam&seed=9746&at=278,33&alt=183&yaw=-51&pitch=14&fov=53&music=0&sfx=0&gui=0)
+and [bridge trim view](http://localhost:5173/?mode=freeroam&seed=9746&at=292,36&alt=149&yaw=0&pitch=3&fov=54&music=0&sfx=0&gui=0)
 to inspect the materials. Move sideways to see the interior parallax.
 
 The landmark shader intersects viewing rays with a virtual room behind each
@@ -145,16 +145,16 @@ clips. Beacons use a separate lens profile and the existing world clock.
 ## Rain
 
 Rain is opt-in and part of Cinematic Night: add `rain=1` (or a fraction such
-as `rain=0.4`) to a Cinematic link, or pick **Weather → Rain** in the terminal.
+as `rain=0.4`) to a link, or set it in the tweak panel.
 Dry views are unchanged.
 
-| View                                                                                                                                                    | What to look for                                                 |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| [Street](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=4217&at=-12,-62&alt=16&yaw=0&pitch=-14&fov=62&skip=1&music=0&sfx=0&gui=0)      | Streaks lit by tail lights and facades, invisible against shadow |
-| [Expressway](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=9746&at=-12,-406&alt=36&yaw=0&pitch=-21&fov=58&skip=1&music=0&sfx=0&gui=0) | Rain lit by the neon sign; the decks shelter the street below    |
-| [Downtown](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=9746&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&skip=1&music=0&sfx=0&gui=0)   | Depth from three layers of drops in front of the skyline         |
-| [Underpass](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=9746&at=-12,-420&alt=5&yaw=180&pitch=3&fov=70&skip=1&music=0&sfx=0&gui=0)   | Tail lights smeared on wet asphalt; puddles mirror the towers    |
-| [Drive](http://localhost:5173/?look=cinematic&rain=1&mode=drive&seed=9746&skip=1&music=0&sfx=0&gui=0)                                                   | Streaks lean with the car's speed; none inside the cabin         |
+| View                                                                                                                              | What to look for                                                 |
+| --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| [Street](http://localhost:5173/?rain=1&mode=freeroam&seed=4217&at=-12,-62&alt=16&yaw=0&pitch=-14&fov=62&music=0&sfx=0&gui=0)      | Streaks lit by tail lights and facades, invisible against shadow |
+| [Expressway](http://localhost:5173/?rain=1&mode=freeroam&seed=9746&at=-12,-406&alt=36&yaw=0&pitch=-21&fov=58&music=0&sfx=0&gui=0) | Rain lit by the neon sign; the decks shelter the street below    |
+| [Downtown](http://localhost:5173/?rain=1&mode=freeroam&seed=9746&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&music=0&sfx=0&gui=0)   | Depth from three layers of drops in front of the skyline         |
+| [Underpass](http://localhost:5173/?rain=1&mode=freeroam&seed=9746&at=-12,-420&alt=5&yaw=180&pitch=3&fov=70&music=0&sfx=0&gui=0)   | Tail lights smeared on wet asphalt; puddles mirror the towers    |
+| [Drive](http://localhost:5173/?rain=1&mode=drive&seed=9746&music=0&sfx=0&gui=0)                                                   | Streaks lean with the car's speed; none inside the cabin         |
 
 Each drop is anchored in world space and wrapped into a box around the camera,
 so streaming and teleports never change the rain. The streaks are lit by a

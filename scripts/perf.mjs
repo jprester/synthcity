@@ -59,7 +59,7 @@ try {
   const rain = args.rain ? `&rain=${args.rain}` : '';
   const extra = args.query ? `&${args.query}` : '';
   await page.goto(
-    `http://localhost:${PORT}/?seed=${seed}&mode=${mode}&music=0&sfx=0&stats=1&fps=0&look=${args.look || 'classic'}${dpr}${rain}${extra}`,
+    `http://localhost:${PORT}/?seed=${seed}&mode=${mode}&music=0&sfx=0&stats=1&fps=0&hold=1&look=${args.look || 'cinematic'}${dpr}${rain}${extra}`,
   );
   const renderer = await page.evaluate(() => {
     const c = document.createElement('canvas').getContext('webgl2');
@@ -70,8 +70,8 @@ try {
     `GPU: ${renderer}  viewport ${viewport.width}x${viewport.height}  seed ${seed} ${mode} ${args.query || ''}`,
   );
 
-  await page.waitForSelector('#enterBtn', { state: 'visible', timeout: 180_000 });
-  await page.click('#enterBtn');
+  await page.waitForFunction(() => window.__synthcityReady === true, null, { timeout: 180_000 });
+  await page.evaluate(() => window.__synthcityLaunch());
   await page.addStyleTag({ content: '#blocker { display: none !important; }' });
 
   for (let s = 1; s <= seconds; s++) {

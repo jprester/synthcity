@@ -9,68 +9,71 @@ npm run dev          # http://localhost:5173 (with the tweak panel)
 
 To try the production build instead: `npm run build && npm run preview` (http://localhost:4173, no panel unless you add `gui=1`).
 
-Click the canvas to grab the mouse and start the audio. Press Esc to release the mouse.
+The city launches as soon as it has loaded; there is no boot screen. Click the canvas to grab the mouse and start the audio. Press Esc to release the mouse (and pause).
+
+The default is SynthCity 2.0: planned buildings (corporate, industrial and residential families, by district) in the Cinematic look. `architecture=legacy` brings back the original tower models and `look=classic` the original night treatment.
 
 ## Ready-made links (dev server)
 
-Every link skips the boot terminal and mutes the audio. Drop `&music=0&sfx=0` to hear the radio.
+Every link mutes the audio. Drop `&music=0&sfx=0` to hear the radio.
 
 ### Drive mode
 
-- [Rainy drive](http://localhost:5173/?look=cinematic&rain=1&mode=drive&seed=9746&skip=1&music=0&sfx=0) (all the newest work: rain, wet streets, mist, steam, windscreen drops and wiper)
-- [Dry Cinematic drive](http://localhost:5173/?look=cinematic&mode=drive&seed=9746&skip=1&music=0&sfx=0)
-- [Classic drive](http://localhost:5173/?look=classic&mode=drive&seed=9746&skip=1&music=0&sfx=0) (the original look)
+- [Rainy drive](http://localhost:5173/?rain=1&mode=drive&seed=9746&music=0&sfx=0) (all the newest work: rain, wet streets, mist, steam, windscreen drops and wiper)
+- [Dry Cinematic drive](http://localhost:5173/?mode=drive&seed=9746&music=0&sfx=0)
+- [Classic drive](http://localhost:5173/?look=classic&mode=drive&seed=9746&music=0&sfx=0) (the original look)
 
 ### Freeroam viewpoints (rain)
 
-- [Rainy street](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=4217&at=-12,-62&alt=16&yaw=0&pitch=-14&fov=62&skip=1&music=0&sfx=0)
-- [Underpass: wet reflections](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=9746&at=-12,-420&alt=5&yaw=180&pitch=3&fov=70&skip=1&music=0&sfx=0)
-- [Steam vent](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=4217&at=-12,-176&alt=15&yaw=180&pitch=-4&fov=62&skip=1&music=0&sfx=0)
-- [Downtown skyline in rain](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=9746&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&skip=1&music=0&sfx=0)
-- [Expressway](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=9746&at=-12,-406&alt=36&yaw=0&pitch=-21&fov=58&skip=1&music=0&sfx=0)
+- [Rainy street](http://localhost:5173/?rain=1&mode=freeroam&seed=4217&at=-12,-62&alt=16&yaw=0&pitch=-14&fov=62&music=0&sfx=0)
+- [Underpass: wet reflections](http://localhost:5173/?rain=1&mode=freeroam&seed=9746&at=-12,-420&alt=5&yaw=180&pitch=3&fov=70&music=0&sfx=0)
+- [Steam vent](http://localhost:5173/?rain=1&mode=freeroam&seed=4217&at=-12,-176&alt=15&yaw=180&pitch=-4&fov=62&music=0&sfx=0)
+- [Downtown skyline in rain](http://localhost:5173/?rain=1&mode=freeroam&seed=9746&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&music=0&sfx=0)
+- [Expressway](http://localhost:5173/?rain=1&mode=freeroam&seed=9746&at=-12,-406&alt=36&yaw=0&pitch=-21&fov=58&music=0&sfx=0)
 
 ### Freeroam viewpoints (dry)
 
-- [Downtown skyline](http://localhost:5173/?look=cinematic&mode=freeroam&seed=9746&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&skip=1&music=0&sfx=0) (change `look=cinematic` to `look=classic` to compare the two)
-- [Office windows](http://localhost:5173/?look=cinematic&mode=freeroam&seed=9746&at=278,33&alt=183&yaw=-51&pitch=14&fov=53&skip=1&music=0&sfx=0)
-- [Day environment](http://localhost:5173/?env=day&mode=freeroam&seed=9746&skip=1&music=0&sfx=0)
+- [Downtown skyline](http://localhost:5173/?mode=freeroam&seed=9746&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&music=0&sfx=0) (add `&architecture=legacy` or `&look=classic` to compare with the original city)
+- [Office windows](http://localhost:5173/?mode=freeroam&seed=9746&at=278,33&alt=183&yaw=-51&pitch=14&fov=53&music=0&sfx=0)
+- [Day environment](http://localhost:5173/?env=day&mode=freeroam&seed=9746&music=0&sfx=0)
 
 ### Architecture lab (SynthCity 2.0)
 
 One procedurally generated tower on a test lot, framed at four poses ([brief](ARCHITECTURE_LAB.md)). The tweak panel's **Architecture lab** folder switches poses, rebuilds the tower (floors, bay pitch, recess, silhouette), tunes the glass and occupancy, shows debug views and copies a URL of the current view.
 
-- [Street](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=street) · [Detail](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=detail) · [Skyline](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=skyline) · [Roof](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=roof)
-- [Detail in rain](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=detail&rain=1) · [Street by day](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&env=day&skip=1&gui=1&music=0&sfx=0&videos=0&labView=street)
-- Another seed: [4217](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=4217&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=skyline) · [6362](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=6362&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=skyline)
-- Debug: [raw emission at the roof](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=roof&debug=emission) · [surface roles](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=street&debug=role) · [room ids](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=detail&debug=room)
-- A/B: [an existing city tower fitted to the same bounds](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=skyline&reference=legacy)
+- [Street](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&gui=1&music=0&sfx=0&videos=0&labView=street) · [Detail](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&gui=1&music=0&sfx=0&videos=0&labView=detail) · [Skyline](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&gui=1&music=0&sfx=0&videos=0&labView=skyline) · [Roof](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&gui=1&music=0&sfx=0&videos=0&labView=roof)
+- [Detail in rain](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&gui=1&music=0&sfx=0&videos=0&labView=detail&rain=1) · [Street by day](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&env=day&gui=1&music=0&sfx=0&videos=0&labView=street)
+- Another seed: [4217](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=4217&gui=1&music=0&sfx=0&videos=0&labView=skyline) · [6362](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=6362&gui=1&music=0&sfx=0&videos=0&labView=skyline)
+- Debug: [raw emission at the roof](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&gui=1&music=0&sfx=0&videos=0&labView=roof&debug=emission) · [surface roles](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&gui=1&music=0&sfx=0&videos=0&labView=street&debug=role) · [room ids](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&gui=1&music=0&sfx=0&videos=0&labView=detail&debug=room)
+- A/B: [an existing city tower fitted to the same bounds](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&gui=1&music=0&sfx=0&videos=0&labView=skyline&reference=legacy)
 
 Lab parameters: `scene=architecture-lab`, `family=corporate|industrial|residential`, `labView=detail|street|skyline|roof`, plan overrides `floors`, `bay`, `recess`, `shape=narrow|broad`, `context=0` (no surrounding towers), `traffic=0`, `debug=role|aperture|emission|room|occupancy`, `detail=0|1|2` (force window detail), shading `occupancy`, `interior` (room depth, m), `gain` (window light), `reference=legacy`. Explicit `at`, `alt`, `yaw`, `pitch` and `fov` override the pose; the console prints each pose's effective link.
 
 ## Query parameters
 
-| Parameter    | Values                    | What it does                                                          |
-| ------------ | ------------------------- | --------------------------------------------------------------------- |
-| `look`       | `cinematic`, `classic`    | Night treatment. Cinematic is the new look; Classic is the original.  |
-| `rain`       | `0`–`1` (e.g. `1`, `0.4`) | Rain and all weather effects. Cinematic only.                         |
-| `mode`       | `drive`, `freeroam`       | Fly the car, or roam freely.                                          |
-| `seed`       | any number                | World seed: same seed, same city.                                     |
-| `env`        | `night`, `day`            | Environment.                                                          |
-| `skip`       | `1`                       | Skip the boot terminal and launch as soon as assets load.             |
-| `music`      | `0`, `1`                  | Radio.                                                                |
-| `sfx`        | `0`, `1`                  | Sound effects.                                                        |
-| `at`         | `x,z`                     | Start position (world units).                                         |
-| `alt`        | number                    | Start height (freeroam).                                              |
-| `yaw`        | degrees                   | Start heading (freeroam). `yaw=0` looks along +z, `yaw=180` along −z. |
-| `pitch`      | degrees                   | Start pitch (freeroam); negative looks down.                          |
-| `fov`        | degrees                   | Field of view.                                                        |
-| `gui`        | `0`, `1`                  | Tweak panel (on by default under `npm run dev`).                      |
-| `stats`      | `1`                       | Overlay: fps, draw calls, camera position and district.               |
-| `dpr`        | number (default 1.25)     | Highest device pixel ratio rendered.                                  |
-| `fps`        | number (default 60)       | Frame-rate cap; `0` for none.                                         |
-| `scale`      | number                    | Render scaling.                                                       |
-| `windshield` | `simple`, `advanced`      | Car glass material.                                                   |
-| `videos`     | `0`                       | Hold video ads on their first frame (for repeatable screenshots).     |
+| Parameter      | Values                    | What it does                                                                |
+| -------------- | ------------------------- | --------------------------------------------------------------------------- |
+| `look`         | `cinematic`, `classic`    | Night treatment. Cinematic (default) or the original Classic.               |
+| `architecture` | `next`, `legacy`          | Buildings: planned SynthCity 2.0 families (default) or the original models. |
+| `rain`         | `0`–`1` (e.g. `1`, `0.4`) | Rain and all weather effects. Cinematic only.                               |
+| `mode`         | `drive`, `freeroam`       | Fly the car, or roam freely.                                                |
+| `seed`         | any number                | World seed: same seed, same city.                                           |
+| `env`          | `night`, `day`            | Environment.                                                                |
+| `hold`         | `1`                       | Wait for `window.__synthcityLaunch()` after loading (capture scripts).      |
+| `music`        | `0`, `1`                  | Radio.                                                                      |
+| `sfx`          | `0`, `1`                  | Sound effects.                                                              |
+| `at`           | `x,z`                     | Start position (world units).                                               |
+| `alt`          | number                    | Start height (freeroam).                                                    |
+| `yaw`          | degrees                   | Start heading (freeroam). `yaw=0` looks along +z, `yaw=180` along −z.       |
+| `pitch`        | degrees                   | Start pitch (freeroam); negative looks down.                                |
+| `fov`          | degrees                   | Field of view.                                                              |
+| `gui`          | `0`, `1`                  | Tweak panel (on by default under `npm run dev`).                            |
+| `stats`        | `1`                       | Overlay: fps, draw calls, camera position and district.                     |
+| `dpr`          | number (default 1.25)     | Highest device pixel ratio rendered.                                        |
+| `fps`          | number (default 60)       | Frame-rate cap; `0` for none.                                               |
+| `scale`        | number                    | Render scaling.                                                             |
+| `windshield`   | `simple`, `advanced`      | Car glass material.                                                         |
+| `videos`       | `0`                       | Hold video ads on their first frame (for repeatable screenshots).           |
 
 To find a spot of your own, turn on `stats=1`, fly there, and copy the position the overlay shows into `at=`.
 

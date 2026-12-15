@@ -1,5 +1,6 @@
 // Shot list for visual regression. Frames are counted in fixed 1/60 s steps
-// after pressing Launch. Keep the list small: software rendering is slow.
+// after launch. Shots show the default city (planned buildings, Cinematic)
+// unless they set architecture=legacy. Keep the list small: software rendering is slow.
 export const VIEWPORT = { width: 960, height: 540 };
 
 export const SHOTS = [
@@ -38,19 +39,21 @@ export const SHOTS = [
 ];
 
 // Matched lenses and poses isolate the treatment from changes in framing.
+// Classic is the original city: the original look and buildings.
 for (const look of ['classic', 'cinematic']) {
+  const architecture = look === 'classic' ? { architecture: 'legacy' } : {};
   SHOTS.push({
     name: look + '-downtown',
     mode: 'freeroam',
     seed: 9746,
-    view: { look, at: '-12,456', alt: '780', yaw: '0', pitch: '-20', fov: '45' },
+    view: { look, ...architecture, at: '-12,456', alt: '780', yaw: '0', pitch: '-20', fov: '45' },
     frames: [1],
   });
   SHOTS.push({
     name: look + '-avenue',
     mode: 'freeroam',
     seed: 4217,
-    view: { look, at: '-12,0', alt: '470', yaw: '0', pitch: '-15', fov: '45' },
+    view: { look, ...architecture, at: '-12,0', alt: '470', yaw: '0', pitch: '-15', fov: '45' },
     frames: [1],
   });
 }
@@ -84,19 +87,22 @@ SHOTS.push({
   view: { look: 'cinematic', at: '-12,-384', alt: '99', yaw: '0', pitch: '-50', fov: '55' },
   frames: [1],
 });
-for (const [name, seed, at, alt, yaw, pitch, fov] of [
-  ['spire', 9746, '292,-245', 818, -15, 2, 86],
-  ['gateway', 9746, '-12,550', 676, -28, 4, 73],
-  ['refinery', 6362, '276,249', 370, 56, -29, 68],
-  ['windows', 9746, '278,33', 183, -51, 14, 53],
-  ['trim', 9746, '292,36', 149, 0, 3, 54],
-  ['skybridge', 9746, '292,-22', 173, 0, -6, 66],
+// The original landmarks (spire, gateway, refinery, trim, skybridge) and the
+// original models' materials below keep guarding the legacy buildings
+// (architecture=legacy); the window view shows the planned city.
+for (const [name, seed, at, alt, yaw, pitch, fov, legacy] of [
+  ['spire', 9746, '292,-245', 818, -15, 2, 86, true],
+  ['gateway', 9746, '-12,550', 676, -28, 4, 73, true],
+  ['refinery', 6362, '276,249', 370, 56, -29, 68, true],
+  ['windows', 9746, '278,33', 183, -51, 14, 53, false],
+  ['trim', 9746, '292,36', 149, 0, 3, 54, true],
+  ['skybridge', 9746, '292,-22', 173, 0, -6, 66, true],
 ]) {
   SHOTS.push({
     name: 'cinematic-' + name,
     seed,
     mode: 'freeroam',
-    view: { look: 'cinematic', at, alt, yaw, pitch, fov },
+    view: { look: 'cinematic', ...(legacy ? { architecture: 'legacy' } : {}), at, alt, yaw, pitch, fov },
     frames: [1],
   });
 }
@@ -134,7 +140,7 @@ for (const [name, at, alt, yaw] of [
     name: 'material-' + name,
     mode: 'freeroam',
     seed: 9746,
-    view: { look: 'cinematic', at, alt, yaw, pitch: '9', fov: '51' },
+    view: { look: 'cinematic', architecture: 'legacy', at, alt, yaw, pitch: '9', fov: '51' },
     frames: [1],
   });
 }
@@ -148,13 +154,27 @@ for (const [name, at, alt, yaw, pitch] of [
     name: 'material-' + name,
     mode: 'freeroam',
     seed: 9746,
-    view: { look: 'cinematic', at, alt, yaw, pitch, fov: '54' },
+    view: { look: 'cinematic', architecture: 'legacy', at, alt, yaw, pitch, fov: '54' },
+    frames: [1],
+  });
+}
+
+// The planned city at street height: a downtown avenue and an industrial edge.
+for (const [name, yaw] of [
+  ['avenue', '90'],
+  ['industrial', '180'],
+]) {
+  SHOTS.push({
+    name: 'city-' + name,
+    mode: 'freeroam',
+    seed: 9746,
+    view: { at: '-12,-600', alt: '30', yaw, pitch: '-5', fov: '60' },
     frames: [1],
   });
 }
 
 // Architecture lab (SynthCity 2.0): the generated corporate tower at its four
-// framed poses. No skip=1 here: the capture waits for the launch button.
+// framed poses.
 for (const labView of ['detail', 'street', 'skyline', 'roof']) {
   SHOTS.push({
     name: 'lab-corporate-' + labView,

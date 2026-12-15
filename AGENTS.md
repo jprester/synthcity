@@ -27,7 +27,7 @@ npm run visual:compare  # render reference frames and diff them against the base
 npm run perf            # fly drive mode on the real GPU and print the ?stats=1 readout
 ```
 
-Ready-made links for every look, viewpoint and the rain are in [docs/RUNNING.md](docs/RUNNING.md). Query params preset the launch settings, e.g. `/?seed=9746&mode=freeroam&music=0&sfx=0`. See `src/settings.ts`. For manual testing, `skip=1` skips the boot terminal and launches as soon as assets load; click the canvas to grab the mouse and start audio.
+Ready-made links for every look, viewpoint and the rain are in [docs/RUNNING.md](docs/RUNNING.md). Query params preset the launch settings, e.g. `/?seed=9746&mode=freeroam&music=0&sfx=0`. See `src/settings.ts`. The game launches as soon as assets load (no boot screen; `hold=1` waits for `window.__synthcityLaunch()`, which the capture scripts use); click the canvas to grab the mouse and start audio. The city is SynthCity 2.0 by default: planned buildings (`src/generation/cityPlan.ts`) in the Cinematic look; `architecture=legacy` and `look=classic` bring back the original models and look.
 
 The dev tweak panel (`src/ui/devPanel.ts`, lil-gui) is on under `npm run dev` (`gui=0` hides it, `gui=1` enables it in a build). It covers bloom, FXAA, sky and fog, lights, glow, time scale and the stats overlay, and can relaunch with another seed, mode or environment. "copy values" puts the tweaked values on the clipboard. Panel changes are temporary; move values you want to keep into the code deliberately (the look is intentional). `at=x,z` (plus `alt`, `yaw`, `pitch` in freeroam) starts somewhere else; `env=day` selects the day environment; `stats=1` shows a performance overlay (fps, CPU update/render time, draw calls, triangles, objects, and the camera position and district kind). `dpr=<ratio>` sets the highest device pixel ratio rendered (default 1.25; Retina screens are 2) and `fps=<n>` the frame rate cap (default 60, `0` for none); both are in the panel's Performance folder. `videos=0` holds the video ads on their first frame (the visual harness uses it, since video playback runs on the wall clock).
 
@@ -52,17 +52,19 @@ Test layout:
 ## Architecture
 
 ```
-index.html              terminal UI markup + canvas
-src/main.ts             entry: styles, query params, creates the Game, starts terminal
+index.html              loading/pause overlay markup + canvas
+src/main.ts             entry: styles, query params, creates the Game, loads it
 src/Game.ts             renderer, post-processing (FXAA + UnrealBloom), environment, generators, frame loop, audio
-src/settings.ts         launch settings (terminal form + query params)
+src/settings.ts         launch settings (query params)
 src/hash.ts             deterministic hash of (seed, position, purpose) for world content
-src/ui/terminal.ts      boot terminal, settings form, loading readout
+src/ui/boot.ts          loading bar and pause overlay
 src/lib/                vendored Alea PRNG, Perlin noise and the r159 bloom/FXAA passes (plain JS with .d.ts types; not linted or formatted)
 src/types/              type augmentations (three-mesh-bvh on BufferGeometry)
 src/generation/         pure world generation: plain data from (seed, position), no three.js
   world.ts              world constants, district noise
-  cityBlock.ts          generateBlock: buildings, ads, toppers, smoke, spotlights, ground, storefronts
+  cityPlan.ts           the default city: one catalogue building per block (family by district), its signs
+  buildingPlan.ts       building planner: plan data (tiers, facade runs, walls, solids, roofs) per family in families/
+  cityBlock.ts          generateBlock (architecture=legacy): buildings, ads, toppers, smoke, spotlights, ground, storefronts
   districts.ts          district kinds (mixed/downtown/neon/industrial/residential): a data table of how each shapes its blocks
   signs.ts              wall signs: neon low, posters in the middle band, on the exposed walls from facades.json; their animation effect
   holograms.ts          hologram projections over roofs: dark-background picture art in a projector beam
@@ -83,7 +85,9 @@ src/rendering/hologram.ts  hologram figure, beam and topper shading; animated on
 src/classes/
   AssetManager.ts       loads the manifest, creates materials (in a fixed order: material ids affect render sorting)
   Generator.ts          streaming grid: spawns/removes items in a disc of cells around the camera
-  GeneratorItem_CityBlock.ts   builds a block's meshes and decorations from generateBlock
+  GeneratorItem_CityBlock.ts   builds a block's meshes and decorations from generatePlannedBlock (or generateBlock)
+  PlannedKit.ts / BuildingKit.ts   catalogue plans, their merged geometry and collision; the facade material (src/rendering/facade.ts)
+  ArchitectureLab.ts    the ?scene=architecture-lab test scene
   GeneratorItem_CityLight.ts   assigns pooled PointLights to district edges
   GeneratorItem_Traffic.ts     spawns and moves the cars of a traffic cell
   WorldContext.ts       the context type generator items receive (seed, noise, assets, scene, ...)

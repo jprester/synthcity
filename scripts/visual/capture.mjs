@@ -124,8 +124,8 @@ const HIDE_OVERLAYS = `
   #blocker, #crashMessage { display: none !important; }
 `;
 
-// Opens the app for a shot and waits until assets have loaded (Launch button
-// shown). A load occasionally stalls; then it reports the requests still
+// Opens the app for a shot (hold=1) and waits until assets have loaded and
+// the game is ready to launch. A load occasionally stalls; then it reports the requests still
 // pending and tries once more on a fresh page.
 async function openShot(browser, url, shot, jquery, attempts = 2) {
   for (let attempt = 1; ; attempt++) {
@@ -155,11 +155,15 @@ async function openShot(browser, url, shot, jquery, attempts = 2) {
       music: '0',
       sfx: '0',
       videos: '0',
+      hold: '1',
       ...shot.view,
     });
     await page.goto(`${url}?${q}`);
     try {
-      await page.waitForSelector('#enterBtn', { state: 'visible', timeout: 90_000 });
+      await page.waitForFunction(() => window.__synthcityReady === true, null, {
+        timeout: 90_000,
+        polling: 200, // the shim drives requestAnimationFrame, the default polling
+      });
       return { page, errors };
     } catch (e) {
       console.log(`  ${shot.name}: assets did not finish loading (attempt ${attempt})`);
@@ -196,7 +200,7 @@ export async function captureShots({ url, out, only = null, jquery = null }) {
       window.__reseed(shot.seed);
     }, shot);
 
-    await page.click('#enterBtn');
+    await page.evaluate(() => window.__synthcityLaunch());
     await page.addStyleTag({ content: HIDE_OVERLAYS });
     if (shot.resize) {
       await page.setViewportSize(shot.resize);

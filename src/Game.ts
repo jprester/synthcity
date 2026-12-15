@@ -48,6 +48,7 @@ import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-
 import { Collider } from './classes/Collider.ts';
 import { InstancePool } from './classes/InstancePool.ts';
 import { RooftopKit } from './classes/RooftopKit.ts';
+import { PlannedKit, loadArchitectureTextures } from './classes/PlannedKit.ts';
 import { installFacadeLighting } from './rendering/windowLighting.ts';
 import { cinematicGrade } from './rendering/cinematicGrade.ts';
 import { HeightFogPass } from './rendering/HeightFogPass.ts';
@@ -64,7 +65,7 @@ import type { EnvironmentName, Mode, StartView, WindshieldShader } from './setti
 import type { Seed } from './hash.ts';
 import type { CityLight, WorldContext } from './classes/WorldContext.ts';
 import type { ArchitectureLab, LabTextures } from './classes/ArchitectureLab.ts';
-import { setColor, newLine, write, showCredits } from './ui/terminal.ts';
+import { hideOverlay, setBootStatus, setLoadProgress, showPaused } from './ui/boot.ts';
 import { StatsOverlay } from './ui/stats.ts';
 import { setCrashMessage } from './ui/hud.ts';
 
@@ -116,7 +117,6 @@ export class Game {
   frameClock: number | null = null; // paces frames for the cap (ms)
 
   blocker: HTMLElement;
-  enterBtn: HTMLElement;
   canvas: HTMLCanvasElement;
 
   // fade in / volume
@@ -188,12 +188,11 @@ export class Game {
     // elements
 
     this.blocker = document.getElementById('blocker')!;
-    this.enterBtn = document.getElementById('enterBtn')!;
     this.canvas = document.getElementById('canvas') as HTMLCanvasElement;
 
-    // launch button
+    // the first click takes control (pointer lock and audio need a gesture)
 
-    this.enterBtn.addEventListener('click', () => this.onEnterClick(), false);
+    this.blocker.addEventListener('click', () => this.onCanvasClick(), false);
     this.canvas.addEventListener('click', () => this.onCanvasClick(), false);
 
     // collision
@@ -208,14 +207,24 @@ export class Game {
   load(): void {
     // The lab's module and textures load alongside the city assets, so the
     // launch button (and the first captured frame) waits for both.
-    let pending = userSettings.scene === 'architecture-lab' ? 2 : 1;
+    const lab = userSettings.scene === 'architecture-lab';
+    const planned = !lab && userSettings.architecture !== 'legacy';
+    let pending = lab || planned ? 2 : 1;
     const done = () => {
       if (--pending === 0) this.onLoad();
     };
     this.assets = new AssetManager({ environment: this.environment, onLoad: done });
     this.assets.setPath('assets/');
     this.assets.load();
-    if (pending === 2) {
+    if (planned) {
+      loadArchitectureTextures('assets/')
+        .then((textures) => {
+          this.labTextures = textures;
+          done();
+        })
+        .catch((e) => console.error('Architecture textures failed to load', e));
+    }
+    if (lab) {
       import('./classes/ArchitectureLab.ts')
         .then(async (module) => {
           this.labModule = module;
@@ -227,22 +236,17 @@ export class Game {
   }
 
   onLoad(): void {
-    // ?skip=1: launch straight away; the first click on the canvas grabs the
-    // pointer and starts audio (browsers require a user gesture for both)
-    if (userSettings.skip) {
-      this.launch();
+    setLoadProgress(1, 1);
+    // ?hold=1 (capture harness): wait to be launched, so the harness can
+    // reseed Math.random first and every capture starts from the same state
+    if (userSettings.hold) {
+      const w = window as unknown as { __synthcityLaunch?: () => void; __synthcityReady?: boolean };
+      w.__synthcityLaunch = () => this.onEnterClick();
+      w.__synthcityReady = true;
+      setBootStatus('ready');
       return;
     }
-
-    // terminal
-    setColor('c2');
-    newLine();
-    newLine();
-    write('>> boot sequence complete', 0, 0, null);
-    showCredits();
-
-    // show launch button
-    this.enterBtn.style.display = 'block';
+    this.launch();
   }
 
   init(): void {
@@ -501,6 +505,16 @@ export class Game {
       player: this.player,
       cityLights: this.cityLights,
       instances: this.instances,
+      planned:
+        this.labTextures && !this.settings.lab
+          ? new PlannedKit(
+              this.settings.worldSeed,
+              this.labTextures,
+              this.assets.getTexture('env_night'),
+              this.assets.time,
+              this.environment.name === 'night',
+            )
+          : undefined,
       architecture: cinematic
         ? new ArchitectureKit(
             this.assets.time,
@@ -952,20 +966,13 @@ export class Game {
     this.controls.lock();
   }
 
-  // start the world and hide the terminal (no user gesture needed)
+  // start the world (no user gesture needed); the canvas and the volume fade in
   launch(): void {
     this.init();
-    this.blocker.style.backgroundColor = '#25004bb9';
-    this.blocker.classList.add('hide');
-    if (userSettings.skip) {
-      // no fade-in; the master volume normally fades in with the canvas
-      this.canvasOpacity = 1;
-      this.canvas.style.opacity = '1';
-      this.masterVolume = 1;
-    }
+    hideOverlay();
   }
 
-  // click on the canvas while not locked (skip mode, dev panel, no terminal)
+  // a click while not in control: take it
   onCanvasClick(): void {
     if (this.initialized && !this.controls.isLocked) this.onEnterClick();
   }
@@ -974,8 +981,6 @@ export class Game {
   }
   onControlsUnlock(): void {
     this.playerController.enabled = false;
-    if (this.uiOnUnfocus) {
-      this.blocker.classList.remove('hide');
-    }
+    if (this.uiOnUnfocus) showPaused(this.settings.mode);
   }
 }

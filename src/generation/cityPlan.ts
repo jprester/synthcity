@@ -16,9 +16,9 @@ import { CITY_BLOCK_SIZE, districtAt, pick } from './world.ts';
 
 // floors per height class, lowest first
 export const HEIGHT_CLASSES: Record<FamilyName, readonly number[]> = {
-  corporate: [22, 32, 44, 58],
+  corporate: [22, 32, 44, 58, 80, 105],
   industrial: [10, 14, 20],
-  residential: [16, 24, 34],
+  residential: [16, 24, 34, 46],
 };
 export const VARIANTS = 6;
 // the lot every catalogue plan is drawn for: a block less its sidewalks
@@ -59,7 +59,7 @@ const FAMILY_MIX: Record<DistrictKind, [number, number, number]> = {
 };
 // height bias by district kind, in classes
 const HEIGHT_BIAS: Record<DistrictKind, number> = {
-  downtown: 0.35,
+  downtown: 0.2,
   neon: 0.1,
   industrial: 0,
   residential: -0.05,
@@ -92,8 +92,9 @@ export function plannedBuildingAt(
   const family: FamilyName = r < mix[0] ? 'corporate' : r < mix[0] + mix[1] ? 'industrial' : 'residential';
   const classes = HEIGHT_CLASSES[family].length;
   const t = (density - district.emptyBelow) / Math.max(1e-6, 1 - district.emptyBelow);
-  const tall = 0.55 * t + 0.45 * h('height') + HEIGHT_BIAS[district.kind];
-  const heightClass = Math.max(0, Math.min(classes - 1, Math.floor(tall * classes)));
+  // skewed, so the tallest classes stand out as peaks over the district
+  const tall = Math.min(Math.max(0.5 * t + 0.5 * h('height') + HEIGHT_BIAS[district.kind], 0), 0.999);
+  const heightClass = Math.min(classes - 1, Math.floor(tall ** 1.6 * classes));
   return {
     district,
     building: {

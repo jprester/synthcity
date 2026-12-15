@@ -18,7 +18,7 @@ import {
 
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 
-import { writeAsset } from '../ui/terminal.ts';
+import { setLoadProgress } from '../ui/boot.ts';
 import { hashFloat } from '../hash.ts';
 import type { Seed } from '../hash.ts';
 import type { BufferGeometry, Group, Material, Mesh, Texture } from 'three';
@@ -75,8 +75,8 @@ class AssetManager {
     /*----- loaders -----*/
 
     this.loadingManager = new LoadingManager();
-    this.loadingManager.onProgress = (url, itemsLoaded, itemsTotal) => {
-      writeAsset(url, itemsLoaded, itemsTotal);
+    this.loadingManager.onProgress = (_url, itemsLoaded, itemsTotal) => {
+      setLoadProgress(itemsLoaded, itemsTotal);
     };
     this.loadingManager.onLoad = () => {
       console.log('AssetManager: Assets loaded');
