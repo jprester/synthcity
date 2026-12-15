@@ -1,0 +1,661 @@
+// Shared facade material of the procedural architecture system.
+//
+// One MeshStandardMaterial (lit by the scene and the night environment map)
+// whose surface is decided per fragment from the building attributes written
+// by BuildingKit: glazed runs draw their bay grid, a ray-cast window recess
+// (jambs, sill, head), the glass and the room behind it; opaque roles draw
+// panels, louvers, roofs, lamps and beacons. The room is a box per suite in
+// facade space, so it stays fixed behind the mullions while the camera moves.
+// As windows become small on screen, the detail blends into the
+// occupancy-weighted mean of the bay, then of the floor.
+
+import { Color, MeshStandardMaterial, Vector3 } from 'three';
+import type { Texture } from 'three';
+import { PALETTES } from '../generation/buildingFamilies.ts';
+
+// interior atlas cells (scripts/assets/build_architecture.py)
+export const INTERIOR_CELLS = [
+  'office_warm',
+  'office_cool',
+  'corridor',
+  'executive',
+  'server',
+  'apartment_warm',
+  'apartment_kitchen',
+  'workshop',
+] as const;
+
+export const FACADE_DEBUG_VIEWS = {
+  off: 0,
+  'surface role': 1,
+  aperture: 2,
+  'raw emission': 3,
+  'room id': 4,
+  occupancy: 5,
+} as const;
+
+export interface FacadeTextures {
+  interiors: Texture;
+  metal: Texture;
+  concrete: Texture;
+  roof: Texture;
+  environment: Texture;
+}
+
+export interface FacadeMaterial extends MeshStandardMaterial {
+  facade: {
+    time: { value: number };
+    recessScale: { value: number };
+    interiorDepth: { value: number };
+    occupancy: { value: number };
+    glassRoughness: { value: number };
+    windowGain: { value: number };
+    night: { value: number };
+    debug: { value: number };
+    detail: { value: number };
+  };
+}
+
+const common = /* glsl */ `
+  uniform float uTime, uRecessScale, uInteriorDepth, uOccupancy, uGlassRoughness;
+  uniform float uWindowGain, uNight, uDebug, uDetail;
+  uniform sampler2D tInteriors, tMetal, tConcrete, tRoof;
+  uniform vec3 uPalette[${PALETTES.length * 4}];
+  flat varying float vRole;
+  varying vec2 vFacade;
+  flat varying vec4 vGrid, vZone, vWin, vStyle;
+  varying vec3 vEyeLocal;
+  flat varying vec3 vT, vB, vN;
+`;
+
+const vertexHooks = /* glsl */ `
+  vRole = aRole;
+  vFacade = aUv;
+  vGrid = aGrid;
+  vZone = aZone;
+  vWin = aWin;
+  vStyle = aStyle;
+  mat4 toWorld = modelMatrix;
+  #ifdef USE_INSTANCING
+    toWorld = modelMatrix * instanceMatrix;
+  #endif
+  vec3 nW = normalize(mat3(toWorld) * normal);
+  bool level = abs(normal.y) > .5;
+  vec3 tW = level ? normalize(mat3(toWorld) * vec3(1., 0., 0.))
+                  : normalize(cross(normalize(mat3(toWorld) * vec3(0., 1., 0.)), nW));
+  vec3 bW = cross(nW, tW);
+  vec3 toEye = cameraPosition - (toWorld * vec4(position, 1.)).xyz;
+  vEyeLocal = vec3(dot(toEye, tW), dot(toEye, bW), dot(toEye, nW));
+  vT = normalize((viewMatrix * vec4(tW, 0.)).xyz);
+  vB = normalize((viewMatrix * vec4(bW, 0.)).xyz);
+  vN = normalize((viewMatrix * vec4(nW, 0.)).xyz);
+`;
+
+const surfaces = /* glsl */ `
+  float hash3(vec3 p) {
+    p = fract(p * vec3(.1031, .1030, .0973));
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
+  }
+  float luma(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
+  // coverage of [a, b] at x, antialiased over w
+  float band(float x, float a, float b, float w) {
+    return smoothstep(a - w, a + w, x) * (1. - smoothstep(b - w, b + w, x));
+  }
+
+  // Share of [x - w/2, x + w/2] inside the periodic opening [a, b] of
+  // period p: an exact box filter while the footprint is under a period,
+  // the open fraction beyond it.
+  float boxCover(float x, float a, float b, float w, float p) {
+    float lo = x - w * .5, hi = x + w * .5;
+    float c = clamp((min(hi, b) - max(lo, a)) / w, 0., 1.)
+      + clamp((min(hi, b - p) - max(lo, a - p)) / w, 0., 1.)
+      + clamp((min(hi, b + p) - max(lo, a + p)) / w, 0., 1.);
+    return mix(clamp(c, 0., 1.), (b - a) / p, smoothstep(.5 * p, p, w));
+  }
+
+  struct Surface {
+    vec3 albedo;
+    float rough;
+    float metal;
+    vec3 n;      // facade-local normal (along, up, out)
+    vec3 emit;
+    float aperture;
+    float room;  // room id for debugging
+    float lit;   // occupancy for debugging
+  };
+
+  vec3 paletteColor(int slot) {
+    int i = int(vStyle.x + .5) * 4 + slot;
+    return uPalette[i];
+  }
+
+  vec3 lightColor(float warmth) {
+    vec3 cool = vec3(.74, .88, 1.08);
+    vec3 neutral = vec3(1., .9, .76);
+    vec3 warm = vec3(1.08, .7, .4);
+    return warmth < .5 ? mix(cool, neutral, warmth * 2.) : mix(neutral, warm, warmth * 2. - 1.);
+  }
+
+  // Suites: per floor, bays group into suites of 2-5 (offices) sharing one
+  // room, its occupancy and light.
+  struct Suite { float id; float start; float end; float lit; float warmth; float level; float cell; };
+
+  Suite suiteAt(float floorId, float bay, int kind) {
+    Suite s;
+    float seed = vZone.w + vStyle.w * 17.;
+    float bays = vGrid.w;
+    float size = kind == 1 ? bays : kind == 3 ? 2. + floor(hash3(vec3(floorId, seed, 11.)) * 2.)
+      : 2. + floor(hash3(vec3(floorId, seed, 11.)) * 4.);
+    float offset = floor(hash3(vec3(floorId, seed, 12.)) * size);
+    float index = floor((bay + offset) / size);
+    s.id = index;
+    s.start = max(0., index * size - offset);
+    s.end = min(bays, index * size - offset + size);
+    float busy = clamp(vZone.y * uOccupancy, 0., 1.);
+    float floorBusy = .55 + .9 * hash3(vec3(floorId, seed, 3.));
+    float chance = clamp(busy * floorBusy, 0., 1.);
+    s.lit = kind == 1 ? 1. : step(hash3(vec3(floorId, index, seed + 7.)), chance);
+    s.warmth = clamp(vZone.z + (hash3(vec3(floorId, index, 9.)) - .5) * .35, 0., 1.);
+    s.level = .55 + .6 * hash3(vec3(floorId, index, 13.));
+    float r = hash3(vec3(floorId, index, seed + 5.));
+    if (kind == 1) s.cell = 3.;
+    else if (kind == 3) s.cell = r < .62 ? 5. : 6.;
+    else if (kind == 4) s.cell = r < .7 ? 7. : 4.;
+    else s.cell = r < .4 ? 0. : r < .7 ? 1. : r < .82 ? 2. : r < .9 ? 4. : 3.;
+    return s;
+  }
+
+  // a cell of the interior atlas: 8 cells stacked, 1/32 gutters
+  vec3 atlas(float cell, vec2 uv, float lod) {
+    float g = 1. / 32.;
+    vec2 a = vec2(fract(uv.x), (cell + g + clamp(uv.y, 0., 1.) * (1. - 2. * g)) / 8.);
+    a.y = 1. - a.y;
+    return textureLod(tInteriors, a, lod).rgb;
+  }
+
+  // Office furniture seen on a plane parallel to the glass: desks, monitors,
+  // chairs. x in suite metres, y above the floor. Returns coverage; glow is
+  // a screen's light.
+  float furniture(vec2 p, float seed, float pix, int kind, out float glow) {
+    glow = 0.;
+    float w = max(pix, .01);
+    if (kind == 1) {
+      // lobby: a long reception counter and a few planters
+      float counter = band(p.y, -1., 1.08, w) * band(fract(p.x / 11. + seed) * 11., 2., 8.5, w);
+      float plant = 0.;
+      float cell = floor(p.x / 6.);
+      if (hash3(vec3(cell, seed, 31.)) > .55) {
+        vec2 q = vec2(fract(p.x / 6.) * 6. - 3., p.y - 1.3);
+        plant = 1. - smoothstep(.55 - w, .55 + w, length(q * vec2(1., .8)));
+        plant = max(plant, band(p.y, 0., .6, w) * band(q.x, -.35, .35, w));
+      }
+      return max(counter, plant);
+    }
+    float period = kind == 3 ? 2.6 : 1.7;
+    float cell = floor(p.x / period);
+    float x = fract(p.x / period) * period;
+    float h = hash3(vec3(cell, seed, 17.));
+    if (h < .18) return 0.;
+    float desk = band(x, .1, period - .2, w) * band(p.y, .7, .77, w);
+    float leg = band(x, .14, .2, w) * band(p.y, 0., .72, w) + band(x, period - .26, period - .2, w) * band(p.y, 0., .72, w);
+    float c = max(desk, min(leg, 1.) * .9);
+    if (kind == 3) {
+      // apartments: a sofa back or a shelf instead of desks
+      float sofa = band(x, .2, period - .4, w) * band(p.y, 0., .85, w);
+      float shelf = band(x, .3, .9, w) * band(p.y, 0., 1.9, w);
+      return h < .6 ? sofa : shelf;
+    }
+    if (h > .35) {
+      float mx = .45 + .5 * fract(h * 7.);
+      float screen = band(x, mx, mx + .55, w) * band(p.y, .82, 1.16, w);
+      c = max(c, screen);
+      glow = screen * step(.6, fract(h * 13.));
+    }
+    if (h > .5) {
+      // chair back
+      vec2 q = vec2(x - (.6 + .3 * fract(h * 3.)), p.y - .82);
+      float chair = 1. - smoothstep(.24 - w, .24 + w, length(q * vec2(1., .75)));
+      c = max(c, chair);
+    }
+    return c;
+  }
+
+  // The room behind a pane. g: point on the glass (bay-local metres), d: ray
+  // into the room (along, up, out; d.z < 0).
+  vec3 interior(vec2 g, vec3 d, float bay, Suite s, int kind, float pix, float floorId, out float roomCover) {
+    float pitch = vGrid.x;
+    float fh = vGrid.y;
+    float ceiling = min(fh - vWin.y + .02, fh - .3);
+    if (kind == 1) ceiling = fh - .2;
+    float depth = uInteriorDepth * (.75 + .5 * hash3(vec3(floorId, s.id, 19.))) * (kind == 1 ? 1.8 : 1.);
+    float xA = (s.start - bay) * pitch + .05;
+    float xB = (s.end - bay) * pitch - .05;
+    vec3 L = lightColor(s.warmth) * s.level;
+    vec3 dark = vec3(.006, .009, .015) * (.6 + .8 * hash3(vec3(floorId, s.id, 23.)));
+    vec3 light = s.lit > .5 ? L : dark;
+
+    float tX = abs(d.x) < 1e-4 ? 1e4 : (d.x > 0. ? xB - g.x : xA - g.x) / d.x;
+    float tY = abs(d.y) < 1e-4 ? 1e4 : (d.y > 0. ? ceiling - g.y : -g.y) / d.y;
+    float tZ = depth / -d.z;
+    float t = min(tZ, min(tX, tY));
+    vec2 hit = g + d.xy * t;
+    float z = t * -d.z;
+    float suiteX = hit.x + bay * pitch; // run metres, shared by every bay of the suite
+    float lod = log2(max(pix * 512. / ceiling * (1. + z * .15), 1.));
+    vec3 col;
+    if (t == tZ) {
+      // back wall: the atlas image, its height the room's
+      vec2 uv = vec2((suiteX + 31. * hash3(vec3(floorId, s.id, 29.))) / (ceiling * 2.), hit.y / ceiling);
+      vec3 img = atlas(s.cell, uv, lod);
+      col = s.lit > .5 ? img * L * .62 : img * dark * 5.;
+      // a little falloff toward the corners
+      col *= .75 + .25 * smoothstep(0., .6, min(hit.x - xA, xB - hit.x));
+    } else if (t == tX) {
+      // side wall (partition): plaster, darker with depth
+      // partitions catch less ceiling light than the back wall, falling off with depth and toward the floor
+      col = vec3(.2, .19, .18) * light * (.3 + .5 * exp(-z * .35)) * (.55 + .45 * smoothstep(0., ceiling, hit.y));
+      float door = band(fract((z + floorId) / 7.) * 7., 2., 3., .02) * band(hit.y, 0., 2.2, .02);
+      col *= 1. - .5 * door;
+    } else if (d.y < 0.) {
+      // floor: carpet with light pools under the luminaires
+      float pool = .6 + .4 * smoothstep(.9, 0., abs(fract(z / 2.4) - .5) * 2.4);
+      col = vec3(.075, .075, .08) * light * pool;
+    } else {
+      // ceiling: tiles and recessed luminaires every 2.4 m
+      vec2 c = vec2(suiteX, z);
+      vec2 tile = abs(fract(c / .6) - .5);
+      float grid = smoothstep(.47, .5, max(tile.x, tile.y));
+      col = vec3(.5, .5, .5) * light * .45 * (1. - .4 * grid);
+      vec2 cell = abs(fract(c / vec2(2.4, 2.4) + .25) - .5) * 2.4;
+      float lamp = band(cell.x, -1., .3, .02) * band(cell.y, -1., .6, .02);
+      if (kind == 1) lamp = 1. - smoothstep(.12, .2, length(fract(c / 1.8) - .5));
+      col += lamp * (s.lit > .5 ? L * 4.5 : vec3(.004, .005, .007));
+    }
+    // fade toward the back so the box never reads as a flat card
+    col *= .55 + .45 * exp(-z * .12);
+
+    // two furniture layers, back to front
+    float glow;
+    for (int i = 1; i >= 0; i--) {
+      float zf = (kind == 1 ? 3.5 : 1.2) + float(i) * (kind == 1 ? 4. : 2.3) + .4 * hash3(vec3(floorId, s.id, 40. + float(i)));
+      if (zf >= z) continue;
+      vec2 fp = g + d.xy * (zf / -d.z);
+      float fx = fp.x + bay * pitch;
+      float cover = furniture(vec2(fx, fp.y), hash3(vec3(floorId, s.id, float(i))) * 37., pix * (1. + zf * .2), kind, glow);
+      vec3 shade = s.lit > .5 ? L * vec3(.035, .034, .036) * (1. + .6 * fp.y) : dark * .4;
+      col = mix(col, shade, cover);
+      // screens: on in lit rooms, rarely in dark ones
+      float on = s.lit > .5 ? 1. : step(.93, hash3(vec3(floorId, s.id, 43. + float(i))));
+      col += glow * on * vec3(.16, .3, .55) * (s.lit > .5 ? .7 : .45);
+    }
+    roomCover = 1.;
+    return col;
+  }
+
+  // window coverings: venetian blinds or a roller blind, close to the glass
+  vec3 blinds(vec3 room, vec2 g, vec3 d, float bay, Suite s, float floorId, float pix, int kind) {
+    float hb = hash3(vec3(floorId, bay, vZone.w + 21.));
+    float drop = hb < .42 ? 0. : (hb - .42) / .58;
+    if (kind == 1) drop = 0.;
+    float top = vGrid.y - vWin.y;
+    float bottom = vWin.x;
+    vec2 pb = g + d.xy * (.07 / -d.z);
+    float edge = top - drop * (top - bottom);
+    float cover = smoothstep(edge - pix, edge + pix, pb.y);
+    if (cover <= 0.) return room;
+    vec3 L = lightColor(s.warmth) * s.level;
+    bool roller = hash3(vec3(floorId, bay, 47.)) < (kind == 3 ? .6 : .3);
+    vec3 fabric = kind == 3 ? mix(vec3(.9, .55, .3), vec3(.6, .65, .7), hash3(vec3(floorId, bay, 49.))) : vec3(.75, .72, .66);
+    vec3 glowing = s.lit > .5 ? L * fabric * .32 : vec3(.008, .009, .012);
+    if (roller) return mix(room, glowing, cover * .94);
+    float slat = fract(pb.y / .055);
+    float open = .25 + .3 * hash3(vec3(floorId, bay, 51.));
+    float gap = smoothstep(.5 - open * .5 - pix * 12., .5 - open * .5 + pix * 12., abs(slat - .5)); // 1 inside a gap
+    float fine = smoothstep(.02, .06, pix);
+    gap = mix(gap, open, fine);
+    vec3 v = mix(glowing * (1. + .4 * (1. - slat)), room, gap);
+    return mix(room, v, cover);
+  }
+
+  Surface glazing(vec3 eye, float pix) {
+    Surface S;
+    S.n = vec3(0., 0., 1.);
+    S.emit = vec3(0.);
+    S.room = 0.;
+    float pitch = vGrid.x, fh = vGrid.y, margin = vGrid.z, bays = vGrid.w;
+    int kind = int(vWin.w + .5);
+    float sill = vWin.x, head = vWin.y;
+    float recess = vWin.z * uRecessScale;
+    vec3 frameC = paletteColor(1);
+    vec3 metalC = paletteColor(0);
+    vec3 tint = paletteColor(2);
+
+    vec2 p = vFacade;
+    float floorLocal = floor(p.y / fh);
+    float floorId = vZone.x + floorLocal;
+    float ly = p.y - floorLocal * fh;
+    float bu = p.x - margin;
+    float bay = clamp(floor(bu / pitch), 0., bays - 1.);
+    float lx = bu - bay * pitch;
+    float inRun = band(bu, 0., bays * pitch, pix * .5);
+
+    float mull = kind == 1 ? .09 : .075;
+    float x0 = mull, x1 = pitch - mull, y0 = sill, y1 = fh - head;
+    float openFrac = (x1 - x0) * (y1 - y0) / (pitch * fh);
+    float aperture = band(lx, x0, x1, pix * .5) * band(ly, y0, y1, pix * .5) * inRun;
+    S.aperture = aperture;
+
+    Suite s = suiteAt(floorId, bay, kind);
+    S.room = s.id + floorId * 7.;
+    S.lit = s.lit;
+    float F = .04 + .96 * pow(1. - clamp(eye.z, 0., 1.), 5.);
+
+    // Means for distant windows. Inside a lit suite each bay still varies:
+    // blinds, a dimmer perimeter, the odd switched-off room.
+    vec3 L = lightColor(s.warmth) * s.level;
+    float busy = clamp(vZone.y * uOccupancy, 0., 1.);
+    float hb = hash3(vec3(floorId, bay, vZone.w + 21.));
+    float blindMean = hb < .42 ? 0. : (hb - .42) / .58;
+    float bayLevel = (.55 + .6 * hash3(vec3(floorId, bay, 91.))) * (1. - .55 * blindMean);
+    bayLevel *= step(.12, hash3(vec3(floorId, bay, 93.)));
+    vec3 darkRoom = vec3(.003, .0045, .008);
+    vec3 bayRadiance = s.lit > .5 ? L * .2 * bayLevel : darkRoom;
+    vec3 floorRadiance = lightColor(vZone.z) * .2 * .62 * busy * (.55 + .9 * hash3(vec3(floorId, vZone.w, 3.))) + darkRoom;
+    vec3 zoneRadiance = lightColor(vZone.z) * .2 * .62 * busy + darkRoom;
+    // aperture box-filtered over the pixel footprint: floor lines and
+    // mullions stay until they are truly below a pixel
+    float apertureF = boxCover(lx, x0, x1, pix, pitch) * boxCover(ly, y0, y1, pix, fh) * inRun;
+    float floorsAway = smoothstep(fh * .5, fh * 1.4, pix);
+    vec3 bayMean = mix(bayRadiance * apertureF, floorRadiance * openFrac, smoothstep(pitch * .45, pitch * 1.2, pix));
+    vec3 floorMean = mix(floorRadiance * apertureF, zoneRadiance * openFrac, floorsAway);
+    vec3 spandrelC = metalC * .85;
+    float apertureA = boxCover(lx, x0, x1, pix, pitch) * boxCover(ly, y0, y1, pix, fh) * inRun;
+    vec3 meanAlbedo = mix(mix(frameC, spandrelC, .6), tint * .02, apertureA);
+
+    float near = 1. - smoothstep(.06, .3, pix);
+    float far = smoothstep(pitch * .45, pitch * 1.2, pix);
+    if (uDetail > -.5) {
+      near = uDetail > 1.5 ? 1. : 0.;
+      far = uDetail < .5 ? 1. : 0.;
+    }
+    vec3 emitMean = mix(bayMean, floorMean, far) * tint * (1. - F) * uWindowGain;
+
+    S.albedo = meanAlbedo;
+    S.rough = mix(.35, uGlassRoughness, apertureA);
+    S.metal = .2;
+    S.emit = emitMean;
+    if (near <= 0.) return S;
+
+    /*--- front plane: mullions and spandrels ---*/
+    vec3 frontAlbedo = frameC;
+    float frontRough = .34;
+    vec3 frontN = vec3(0., 0., 1.);
+    // spandrel panels between floors, mullion caps at the bay lines
+    float spandrel = 1. - band(ly, y0 - .02, y1 + .02, pix * .5);
+    float capDist = min(lx, pitch - lx);
+    if (spandrel > .5 && capDist > mull + .01) {
+      frontAlbedo = spandrelC * (.85 + .3 * hash3(vec3(floorId, bay, 61.)));
+      frontRough = .42;
+      // slab joint just above the floor line
+      float joint = band(ly, .03, .06, pix * .5);
+      frontAlbedo *= 1. - .6 * joint;
+    } else {
+      // rounded mullion cap catches light on its edges
+      float e = clamp(capDist / mull, 0., 1.);
+      frontN = normalize(vec3((lx < pitch * .5 ? -1. : 1.) * (1. - e) * .9, 0., 1.));
+    }
+    frontAlbedo = mix(frameC * .7, frontAlbedo, inRun);
+
+    /*--- recess: ray into the opening ---*/
+    vec3 d = -eye;
+    d.z = min(d.z, -.06);
+    d = normalize(d);
+    float tG = recess / -d.z;
+    vec2 gp = vec2(lx, ly) + d.xy * tG;
+    float tx = abs(d.x) < 1e-4 ? 1e4 : ((d.x < 0. ? x0 : x1) - lx) / d.x;
+    float ty = abs(d.y) < 1e-4 ? 1e4 : ((d.y < 0. ? y0 : y1) - ly) / d.y;
+    float tR = min(tx, ty);
+    float revealDepth = clamp(tR * -d.z / max(recess, 1e-3), 0., 1.);
+    vec3 revealN = tx < ty ? vec3(d.x < 0. ? 1. : -1., 0., 0.) : vec3(0., d.y < 0. ? 1. : -1., 0.);
+    vec3 revealAlbedo = frameC * (1. - .55 * revealDepth);
+    float glassCover = band(gp.x, x0, x1, pix * .7) * band(gp.y, y0, y1, pix * .7);
+
+    /*--- glass: bead, sub-mullions, pane tilt, dirt ---*/
+    vec2 q = gp;
+    float bead = 1. - band(q.x, x0 + .04, x1 - .04, pix * .5) * band(q.y, y0 + .04, y1 - .04, pix * .5);
+    float bars = 0.;
+    if (kind == 0 && pitch > 2.9) bars = band(q.x, pitch * .5 - .03, pitch * .5 + .03, pix * .5);
+    if (kind == 1) {
+      bars = max(band(q.y, 3.05, 3.15, pix * .5), band(fract((q.x - x0) / ((x1 - x0) / 2.)) * ((x1 - x0) / 2.), -1., .05, pix * .5));
+    }
+    if (kind == 2) bars = band(q.x, pitch * .5 - .04, pitch * .5 + .04, pix * .5);
+    if (kind == 3) bars = max(band(q.x, pitch * .62 - .03, pitch * .62 + .03, pix * .5), band(q.y, y1 - .55, y1 - .5, pix * .5));
+    if (kind == 4) bars = max(band(fract(q.x / .7) * .7, -1., .03, pix * .5), band(fract(q.y / .6) * .6, -1., .03, pix * .5));
+    float frameMask = max(bead, bars);
+    float pane = floor(q.x / (pitch * .5)) + floor(q.y / 2.);
+    float ph = hash3(vec3(floorId, bay * 2. + pane, 71.));
+    vec3 paneN = normalize(vec3((ph - .5) * .014, (fract(ph * 9.) - .5) * .014, 1.));
+    float dirt = vStyle.y * (.3 + .7 * hash3(vec3(floorId, bay, 73.))) * smoothstep(y0 + 1.2, y0, q.y);
+
+    float roomCover;
+    vec3 room = interior(q, d, bay, s, kind, pix, floorId, roomCover);
+    room = blinds(room, q, d, bay, s, floorId, pix, kind);
+    vec3 glassEmit = room * tint * (1. - F) * (1. - .35 * dirt) * uWindowGain;
+    vec3 glassAlbedo = tint * .02 + vec3(.03) * dirt;
+    float glassRough = uGlassRoughness + .12 * dirt + .04 * ph;
+
+    // compose: pane or its frame, inside the recess or its reveal, inside the opening or the front
+    vec3 innerAlbedo = mix(frameC * .8, glassAlbedo, 1. - frameMask);
+    float innerRough = mix(.35, glassRough, 1. - frameMask);
+    vec3 innerN = normalize(mix(vec3(0., 0., 1.), paneN, 1. - frameMask));
+    vec3 innerEmit = glassEmit * (1. - frameMask);
+    innerAlbedo = mix(revealAlbedo, innerAlbedo, glassCover);
+    innerRough = mix(.4, innerRough, glassCover);
+    innerN = normalize(mix(revealN, innerN, glassCover));
+    innerEmit *= glassCover;
+    // light spilling out onto the sill and jambs
+    innerEmit += (1. - glassCover) * room * .05 * (1. - revealDepth);
+
+    vec3 albedo = mix(frontAlbedo, innerAlbedo, aperture);
+    float rough = mix(frontRough, innerRough, aperture);
+    vec3 n = normalize(mix(frontN, innerN, aperture));
+    vec3 emit = innerEmit * aperture;
+    float metal = mix(.55, mix(.5, 0., glassCover * (1. - frameMask)), aperture);
+
+    S.albedo = mix(S.albedo, albedo, near);
+    S.rough = mix(S.rough, rough, near);
+    S.n = normalize(mix(S.n, n, near));
+    S.emit = mix(S.emit, emit, near);
+    S.metal = mix(S.metal, metal, near);
+    return S;
+  }
+
+  Surface opaque(int role, vec3 eye, float pix) {
+    Surface S;
+    S.n = vec3(0., 0., 1.);
+    S.emit = vec3(0.);
+    S.aperture = 0.;
+    S.room = 0.;
+    S.lit = 0.;
+    vec2 p = vFacade;
+    vec2 panel = vGrid.xy;
+    vec2 f = p / panel;
+    vec2 cell = floor(f);
+    vec2 local = (f - cell) * panel; // metres inside the panel
+    float jw = .012;
+    float joint = 1. - band(local.x, jw, panel.x - jw, pix * .5) * band(local.y, jw, panel.y - jw, pix * .5);
+    float ph = hash3(vec3(cell, vStyle.z));
+    float lod = log2(max(pix * 256. / 3., 1.));
+    vec3 metalTex = textureLod(tMetal, p / 3., lod).rgb;
+    vec3 metalC = paletteColor(0);
+    vec3 frameC = paletteColor(1);
+    vec3 concreteC = paletteColor(3);
+    // rain residue: faint streaks below panel joints, never a full-facade wash
+    float streak = smoothstep(.5, 1., hash3(vec3(floor(p.x * 2.5), cell.y, 81.))) * smoothstep(panel.y, 0., local.y) * vStyle.y;
+
+    if (role == 1 || role == 9) {
+      vec3 base = role == 1 ? metalC : frameC;
+      float m = luma(metalTex) / .2;
+      S.albedo = base * (.75 + .35 * m) * (.9 + .2 * ph) * (1. - .55 * joint) * (1. - .25 * streak);
+      S.rough = .32 + .25 * clamp(m * .5, 0., 1.) + .15 * streak;
+      S.metal = .7;
+      S.n = normalize(vec3((ph - .5) * .03, (fract(ph * 7.) - .5) * .03, 1.));
+      if (role == 9) { S.albedo = frameC * (.9 + .2 * m); S.rough = .3; S.n = vec3(0., 0., 1.); }
+    } else if (role == 2) {
+      vec3 c = textureLod(tConcrete, p / 4., lod).rgb;
+      S.albedo = concreteC * c * 2.2 * (.9 + .2 * ph) * (1. - .6 * joint) * (1. - .3 * streak);
+      S.rough = .88;
+      S.metal = 0.;
+    } else if (role == 3) {
+      // louvers: blades tilted down, dark plenum between them
+      float t = fract(p.y / .3);
+      float blade = band(t, .12, .88, pix / .3);
+      float fine = smoothstep(.04, .12, pix);
+      S.albedo = mix(vec3(.004), frameC * 1.1, mix(blade, .7, fine));
+      S.n = normalize(mix(vec3(0., -.55, .83), vec3(0., 0., 1.), fine));
+      S.rough = .45;
+      S.metal = .6;
+      float mullion = 1. - band(fract(p.x / 1.8) * 1.8, .06, 1.74, pix * .5);
+      S.albedo = mix(S.albedo, frameC, mullion);
+    } else if (role == 4) {
+      vec3 c = textureLod(tRoof, p / 6., lod).rgb;
+      S.albedo = concreteC * c * 1.8 * (1. - .4 * joint);
+      S.rough = .8;
+      S.metal = 0.;
+    } else if (role == 5) {
+      S.albedo = metalC * .7;
+      S.rough = .5;
+      S.metal = .5;
+      vec2 spot = abs(fract(p / 2.4) - .5) * 2.4;
+      float lamp = 1. - smoothstep(.07, .07 + pix, length(spot));
+      S.emit = lamp * vec3(1., .82, .6) * 3.;
+    } else if (role == 6) {
+      S.albedo = vec3(.8);
+      S.rough = .3;
+      S.metal = 0.;
+      S.emit = vec3(1., .86, .66) * 4.;
+    } else if (role == 7) {
+      float flash = .25 + 2.6 * smoothstep(.82, 1., cos(uTime * 2.4 + vStyle.z * 3.));
+      S.albedo = vec3(.1, .01, .01);
+      S.rough = .3;
+      S.metal = 0.;
+      S.emit = vec3(1., .02, .01) * flash * 4.;
+    } else if (role == 10) {
+      // the core's red line: a steady, slightly ribbed diffuser
+      S.albedo = vec3(.2, .01, .01);
+      S.rough = .3;
+      S.metal = 0.;
+      S.emit = vec3(1., .015, .008) * (2.2 + .4 * smoothstep(.3, .7, fract(p.y / 3.6)));
+    } else {
+      // roller shutter
+      float rib = fract(p.y / .16);
+      S.albedo = vec3(.05, .055, .06) * (.8 + .4 * smoothstep(.2, .8, rib));
+      S.n = normalize(vec3(0., (rib - .5) * .9 * (1. - smoothstep(.02, .08, pix)), 1.));
+      S.rough = .5;
+      S.metal = .5;
+    }
+    return S;
+  }
+
+  Surface facadeSurface() {
+    vec2 w = fwidth(vFacade);
+    float pix = max(max(w.x, w.y), 1e-4);
+    vec3 eye = normalize(vEyeLocal);
+    int role = int(vRole + .5);
+    Surface S;
+    if (role == 0) S = glazing(eye, pix);
+    else S = opaque(role, eye, pix);
+    // daylight: interiors and fixtures recede
+    S.emit *= mix(.22, 1., uNight);
+    return S;
+  }
+
+  vec3 debugColor(Surface S) {
+    int mode = int(uDebug + .5);
+    int role = int(vRole + .5);
+    if (mode == 1) {
+      vec3 colors[11] = vec3[11](vec3(.1,.5,1.), vec3(.5), vec3(.7,.65,.55), vec3(.2,.8,.3), vec3(.9,.8,.1),
+        vec3(.6,.2,.8), vec3(1.), vec3(1.,0.,0.), vec3(.9,.4,.1), vec3(.3,.3,.4), vec3(1.,.2,.5));
+      return colors[role] * (.4 + .6 * clamp(dot(normalize(vEyeLocal), vec3(0., 0., 1.)), 0., 1.));
+    }
+    if (mode == 2) return vec3(S.aperture);
+    if (mode == 3) return S.emit;
+    if (mode == 4) return role == 0 ? vec3(hash3(vec3(S.room, 1., 2.)), hash3(vec3(S.room, 3., 4.)), hash3(vec3(S.room, 5., 6.))) : vec3(0.);
+    return role == 0 ? vec3(S.lit, S.lit * .7, .1) : vec3(0.);
+  }
+`;
+
+export function createFacadeMaterial(
+  textures: FacadeTextures,
+  time: { value: number },
+  night: boolean,
+): FacadeMaterial {
+  const material = new MeshStandardMaterial({
+    color: new Color(1, 1, 1),
+    roughness: 0.5,
+    metalness: 0,
+    envMap: textures.environment,
+    envMapIntensity: night ? 0.45 : 0.8,
+  }) as FacadeMaterial;
+  const palette: Vector3[] = [];
+  for (const p of PALETTES) {
+    for (const c of [p.metal, p.frame, p.glass, p.concrete]) palette.push(new Vector3(...c));
+  }
+  material.facade = {
+    time,
+    recessScale: { value: 1 },
+    interiorDepth: { value: 6.5 },
+    occupancy: { value: 1 },
+    glassRoughness: { value: 0.06 },
+    windowGain: { value: 0.45 },
+    night: { value: night ? 1 : 0 },
+    debug: { value: 0 },
+    detail: { value: -1 },
+  };
+  const u = material.facade;
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, {
+      uTime: u.time,
+      uRecessScale: u.recessScale,
+      uInteriorDepth: u.interiorDepth,
+      uOccupancy: u.occupancy,
+      uGlassRoughness: u.glassRoughness,
+      uWindowGain: u.windowGain,
+      uNight: u.night,
+      uDebug: u.debug,
+      uDetail: u.detail,
+      tInteriors: { value: textures.interiors },
+      tMetal: { value: textures.metal },
+      tConcrete: { value: textures.concrete },
+      tRoof: { value: textures.roof },
+      uPalette: { value: palette },
+    });
+    shader.vertexShader =
+      'attribute float aRole;\nattribute vec2 aUv;\nattribute vec4 aGrid, aZone, aWin, aStyle;\n' +
+      common +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vertexHooks);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + common + surfaces)
+      .replace('#include <map_fragment>', 'Surface surf = facadeSurface();\ndiffuseColor.rgb = surf.albedo;')
+      .replace(
+        '#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\nroughnessFactor = surf.rough;',
+      )
+      .replace(
+        '#include <metalnessmap_fragment>',
+        '#include <metalnessmap_fragment>\nmetalnessFactor = surf.metal;',
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        '#include <normal_fragment_maps>\nnormal = normalize(vT * surf.n.x + vB * surf.n.y + vN * surf.n.z);',
+      )
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = surf.emit;')
+      .replace(
+        '#include <opaque_fragment>',
+        'if (uDebug > .5) outgoingLight = uDebug > 2.5 && uDebug < 3.5 ? debugColor(surf) : debugColor(surf) * .09;\n#include <opaque_fragment>',
+      );
+  };
+  material.customProgramCacheKey = () => 'facade-v1';
+  return material;
+}
