@@ -2,6 +2,8 @@
 
 14 December 2026 · Branch `epic/2026-agent-rework` · Base `9cf0fa6`
 
+> For the procedural architecture epic, start with [Architecture Lab](ARCHITECTURE_LAB.md). This earlier handoff records the Cinematic Night work.
+
 ## Start here
 
 The owner likes the latest version, including the revised close-up glass and neon. Preserve it as the reference for further work. Commit `fd6e65d` contains the three milestones, the close-up material follow-up, tests and 15 new reference images. Review with `git show --stat fd6e65d`. Check `git status --short` before editing and preserve any later work.
