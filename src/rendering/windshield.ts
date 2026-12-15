@@ -1,55 +1,75 @@
-import { HalfFloatType, LinearFilter, Matrix3, ShaderMaterial, Vector2, WebGLRenderTarget } from 'three';
+import {
+  Color,
+  DoubleSide,
+  HalfFloatType,
+  LinearFilter,
+  Matrix3,
+  Mesh,
+  MeshBasicMaterial,
+  Scene,
+  ShaderMaterial,
+  Vector2,
+  WebGLRenderTarget,
+} from 'three';
 import type { Object3D, PerspectiveCamera, WebGLRenderer } from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 const quadVertex = `varying vec2 vUv;
   void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 
-// Where the drive camera looks through glass: anything beyond the cabin.
-// The glass writes no depth, so the city's depth shows through it; the
-// cockpit's own surfaces are within a few units.
-const maskFragment = `
-  varying vec2 vUv;
-  uniform sampler2D tDepth;
-  uniform mat4 inverseProjection;
-  void main() {
-    float d = texture2D(tDepth, vUv).r;
-    vec4 v = inverseProjection * vec4(vUv * 2. - 1., d * 2. - 1., 1.);
-    float far = d >= 1. ? 1e4 : length(v.xyz / v.w);
-    gl_FragColor = vec4(smoothstep(2.4, 3.2, far));
-  }`;
-
-// Records the glass mask while the city's depth is still in the buffer
-// (later passes swap buffers and clear it). Runs after the RenderPass.
+// Where the drive camera looks through glass: the car's window mesh, drawn
+// white over a depth-only cockpit, so the dash, pillars and frame in front
+// of the glass hide it. (A depth threshold cannot tell glass from cockpit:
+// the dash and hood reach farther than parts of the side glass.)
 export class GlassMaskPass extends Pass {
-  readonly target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
-  readonly material: ShaderMaterial;
-  readonly quad: FullScreenQuad;
-  constructor(camera: PerspectiveCamera) {
+  readonly target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
+  readonly scene = new Scene();
+  readonly occluder: Mesh;
+  readonly glass: Mesh;
+  readonly clearColor = new Color();
+  constructor(
+    readonly camera: PerspectiveCamera,
+    readonly car: Mesh,
+    readonly windows: Mesh,
+  ) {
     super();
     this.needsSwap = false;
     this.target.texture.minFilter = this.target.texture.magFilter = LinearFilter;
-    this.material = new ShaderMaterial({
-      uniforms: { tDepth: { value: null }, inverseProjection: { value: camera.projectionMatrixInverse } },
-      vertexShader: quadVertex,
-      fragmentShader: maskFragment,
-      depthTest: false,
-      depthWrite: false,
-    });
-    this.quad = new FullScreenQuad(this.material);
+    this.occluder = new Mesh(car.geometry, new MeshBasicMaterial({ colorWrite: false, side: DoubleSide }));
+    this.glass = new Mesh(
+      windows.geometry,
+      new MeshBasicMaterial({ color: 0xffffff, side: DoubleSide, depthWrite: false }),
+    );
+    for (const mesh of [this.occluder, this.glass]) {
+      mesh.matrixAutoUpdate = false;
+      mesh.frustumCulled = false;
+      this.scene.add(mesh);
+    }
+    this.occluder.renderOrder = 0;
+    this.glass.renderOrder = 1;
   }
   override setSize(width: number, height: number): void {
     this.target.setSize(Math.max(1, Math.ceil(width / 2)), Math.max(1, Math.ceil(height / 2)));
   }
-  override render(renderer: WebGLRenderer, _w: WebGLRenderTarget, readBuffer: WebGLRenderTarget): void {
-    this.material.uniforms.tDepth.value = readBuffer.depthTexture;
+  override render(renderer: WebGLRenderer): void {
+    this.car.updateMatrixWorld();
+    this.windows.updateMatrixWorld();
+    this.occluder.matrix.copy(this.car.matrixWorld);
+    this.glass.matrix.copy(this.windows.matrixWorld);
+    this.occluder.visible = this.car.visible;
+    this.glass.visible = this.windows.visible;
+    renderer.getClearColor(this.clearColor);
+    const clearAlpha = renderer.getClearAlpha();
+    renderer.setClearColor(0x000000, 0);
     renderer.setRenderTarget(this.target);
-    this.quad.render(renderer);
+    renderer.clear();
+    renderer.render(this.scene, this.camera);
+    renderer.setClearColor(this.clearColor, clearAlpha);
   }
   override dispose(): void {
     this.target.dispose();
-    this.material.dispose();
-    this.quad.dispose();
+    (this.occluder.material as MeshBasicMaterial).dispose();
+    (this.glass.material as MeshBasicMaterial).dispose();
   }
 }
 

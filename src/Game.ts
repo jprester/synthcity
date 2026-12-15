@@ -353,7 +353,10 @@ export class Game {
         this.composer.addPass(this.rain);
       }
       const player = this.player;
-      const glass = this.rain && player instanceof PlayerCar ? new GlassMaskPass(player.camera) : null;
+      const glass =
+        this.rain && player instanceof PlayerCar
+          ? new GlassMaskPass(player.camera, player.car, player.car_windows)
+          : null;
       if (glass) this.composer.addPass(glass);
       this.heightFog = new HeightFogPass(
         this.player.camera,
