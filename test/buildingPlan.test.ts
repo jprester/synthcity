@@ -110,11 +110,24 @@ describe('generateBuildingPlan', () => {
         z0: -p.lot.depth / 2,
         z1: p.lot.depth / 2,
       };
-      const podium = p.tiers[0].rect;
-      expect(inside(podium, lotRect)).toBe(true);
+      // every tier stays on the lot; corporate towers rise from their podium
+      const podium = p.family === 'corporate' ? p.tiers[0].rect : lotRect;
       for (const t of p.tiers) {
+        expect(inside(t.rect, lotRect)).toBe(true);
         expect(inside(t.rect, podium)).toBe(true);
         expect(t.y1).toBeGreaterThan(t.y0);
+      }
+      // buttresses, stairs, pipes and tanks stay on the lot too
+      for (const q of p.prisms) {
+        for (const [u] of q.profile) {
+          if (q.axis === 'z') expect(Math.abs(u)).toBeLessThanOrEqual(p.lot.width / 2 + EPS);
+          else expect(Math.abs(u)).toBeLessThanOrEqual(p.lot.depth / 2 + EPS);
+        }
+      }
+      for (const c of p.cylinders) {
+        expect(Math.abs(c.x)).toBeLessThan(p.lot.width / 2);
+        expect(Math.abs(c.z)).toBeLessThan(p.lot.depth / 2);
+        expect(c.length).toBeGreaterThan(0);
       }
       // within a stack each tier starts where the one below ends
       const stacks = new Map<number, typeof p.tiers>();

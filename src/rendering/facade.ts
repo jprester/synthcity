@@ -97,6 +97,7 @@ const surfaces = /* glsl */ `
     p += dot(p, p.yzx + 33.33);
     return fract((p.x + p.y) * p.z);
   }
+  float gCut = 0.; // set by perforated panels: the fragment is a hole
   float luma(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
   // coverage of [a, b] at x, antialiased over w
   float band(float x, float a, float b, float w) {
@@ -145,7 +146,7 @@ const surfaces = /* glsl */ `
     Suite s;
     float seed = vZone.w + vStyle.w * 17.;
     float bays = vGrid.w;
-    float size = kind == 1 ? bays : kind == 3 ? 2. + floor(hash3(vec3(floorId, seed, 11.)) * 2.)
+    float size = kind == 1 ? bays : kind == 5 ? 1. : kind == 3 ? 2. + floor(hash3(vec3(floorId, seed, 11.)) * 2.)
       : 2. + floor(hash3(vec3(floorId, seed, 11.)) * 4.);
     float offset = floor(hash3(vec3(floorId, seed, 12.)) * size);
     float index = floor((bay + offset) / size);
@@ -155,13 +156,14 @@ const surfaces = /* glsl */ `
     float busy = clamp(vZone.y * uOccupancy, 0., 1.);
     float floorBusy = .55 + .9 * hash3(vec3(floorId, seed, 3.));
     float chance = clamp(busy * floorBusy, 0., 1.);
-    s.lit = kind == 1 ? 1. : step(hash3(vec3(floorId, index, seed + 7.)), chance);
+    s.lit = kind == 1 ? 1. : step(hash3(vec3(floorId, index, seed + 7.)), kind == 5 ? .85 : chance);
     s.warmth = clamp(vZone.z + (hash3(vec3(floorId, index, 9.)) - .5) * .35, 0., 1.);
     s.level = .55 + .6 * hash3(vec3(floorId, index, 13.));
     float r = hash3(vec3(floorId, index, seed + 5.));
     if (kind == 1) s.cell = 3.;
     else if (kind == 3) s.cell = r < .62 ? 5. : 6.;
     else if (kind == 4) s.cell = r < .7 ? 7. : 4.;
+    else if (kind == 5) { s.cell = 2.; s.level *= .45; s.warmth = .78; }
     else s.cell = r < .4 ? 0. : r < .7 ? 1. : r < .82 ? 2. : r < .9 ? 4. : 3.;
     return s;
   }
@@ -180,6 +182,12 @@ const surfaces = /* glsl */ `
   float furniture(vec2 p, float seed, float pix, int kind, out float glow) {
     glow = 0.;
     float w = max(pix, .01);
+    if (kind == 5) {
+      // stair landing: a handrail and balusters
+      float rail = band(p.y, .9, .96, w);
+      float post = band(fract(p.x / .15) * .15, -1., .025, w) * band(p.y, 0., .93, w);
+      return max(rail, post);
+    }
     if (kind == 1) {
       // lobby: a long reception counter and a few planters
       float counter = band(p.y, -1., 1.08, w) * band(fract(p.x / 11. + seed) * 11., 2., 8.5, w);
@@ -228,7 +236,7 @@ const surfaces = /* glsl */ `
     float fh = vGrid.y;
     float ceiling = min(fh - vWin.y + .02, fh - .3);
     if (kind == 1) ceiling = fh - .2;
-    float depth = uInteriorDepth * (.75 + .5 * hash3(vec3(floorId, s.id, 19.))) * (kind == 1 ? 1.8 : 1.);
+    float depth = uInteriorDepth * (.75 + .5 * hash3(vec3(floorId, s.id, 19.))) * (kind == 1 ? 1.8 : kind == 5 ? .35 : 1.);
     float xA = (s.start - bay) * pitch + .05;
     float xB = (s.end - bay) * pitch - .05;
     vec3 L = lightColor(s.warmth) * s.level;
@@ -270,6 +278,11 @@ const surfaces = /* glsl */ `
       vec2 cell = abs(fract(c / vec2(2.4, 2.4) + .25) - .5) * 2.4;
       float lamp = band(cell.x, -1., .3, .02) * band(cell.y, -1., .6, .02);
       if (kind == 1) lamp = 1. - smoothstep(.12, .2, length(fract(c / 1.8) - .5));
+      if (kind == 3 || kind == 5) {
+        // homes and stairs: a plain ceiling and one warm pendant per room
+        col = vec3(.4, .38, .35) * light * .3;
+        lamp = 1. - smoothstep(.14, .22, length(c - vec2((s.start + s.end) * .5 * pitch, kind == 5 ? 1. : 2.2)));
+      }
       col += lamp * (s.lit > .5 ? L * 4.5 : vec3(.004, .005, .007));
     }
     // fade toward the back so the box never reads as a flat card
@@ -302,9 +315,22 @@ const surfaces = /* glsl */ `
     float bottom = vWin.x;
     vec2 pb = g + d.xy * (.07 / -d.z);
     float edge = top - drop * (top - bottom);
+    vec3 L = lightColor(s.warmth) * s.level;
+    if (kind == 5) return room;
+    if (kind == 3 && hash3(vec3(floorId, bay, 57.)) < .72) {
+      // apartments: curtains drawn in from the sides, folds catching the light
+      float c1 = hash3(vec3(floorId, bay, 58.)), c2 = hash3(vec3(floorId, bay, 59.));
+      float pitch = vGrid.x;
+      float xa = pitch * .5 * c1 * c1 + .1, xb = pitch - pitch * .5 * c2 * c2 - .1;
+      float cov = 1. - band(pb.x, xa, xb, pix);
+      float fine = smoothstep(.01, .04, pix);
+      float folds = mix(.72 + .28 * sin(pb.x * 23. + floorId * 1.7), .86, fine);
+      vec3 fab = mix(vec3(.95, .78, .58), vec3(.72, .76, .8), hash3(vec3(floorId, bay, 60.)));
+      vec3 lit = s.lit > .5 ? L * fab * .42 * folds : vec3(.008, .009, .012) * folds;
+      return mix(room, lit, cov * .93);
+    }
     float cover = smoothstep(edge - pix, edge + pix, pb.y);
     if (cover <= 0.) return room;
-    vec3 L = lightColor(s.warmth) * s.level;
     bool roller = hash3(vec3(floorId, bay, 47.)) < (kind == 3 ? .6 : .3);
     vec3 fabric = kind == 3 ? mix(vec3(.9, .55, .3), vec3(.6, .65, .7), hash3(vec3(floorId, bay, 49.))) : vec3(.75, .72, .66);
     vec3 glowing = s.lit > .5 ? L * fabric * .32 : vec3(.008, .009, .012);
@@ -354,7 +380,7 @@ const surfaces = /* glsl */ `
     // Means for distant windows. Inside a lit suite each bay still varies:
     // blinds, a dimmer perimeter, the odd switched-off room.
     vec3 L = lightColor(s.warmth) * s.level;
-    float busy = clamp(vZone.y * uOccupancy, 0., 1.);
+    float busy = kind == 5 ? .4 : clamp(vZone.y * uOccupancy, 0., 1.);
     float hb = hash3(vec3(floorId, bay, vZone.w + 21.));
     float blindMean = hb < .42 ? 0. : (hb - .42) / .58;
     float bayLevel = (.55 + .6 * hash3(vec3(floorId, bay, 91.))) * (1. - .55 * blindMean);
@@ -504,7 +530,11 @@ const surfaces = /* glsl */ `
       if (role == 9) { S.albedo = frameC * (.9 + .2 * m); S.rough = .3; S.n = vec3(0., 0., 1.); }
     } else if (role == 2) {
       vec3 c = textureLod(tConcrete, p / 4., lod).rgb;
-      S.albedo = concreteC * c * 2.2 * (.9 + .2 * ph) * (1. - .6 * joint) * (1. - .3 * streak);
+      // cast panels: formwork tie holes, and rain wash darkening each storey from its ledge down
+      vec2 tie = abs(fract(local / vec2(.75, .5) + .5) - .5) * vec2(.75, .5);
+      float holes = (1. - smoothstep(.025, .025 + pix, length(tie))) * (1. - smoothstep(.02, .06, pix));
+      float wash = smoothstep(.3, 1., hash3(vec3(floor(p.x * 1.3), floor(p.y / 6.), 85.))) * smoothstep(0., 6., mod(-p.y, 6.)) * (.3 + .7 * vStyle.y);
+      S.albedo = concreteC * c * 2.2 * (.9 + .2 * ph) * (1. - .35 * joint) * (1. - .3 * streak) * (1. - .7 * holes) * (1. - .45 * wash);
       S.rough = .88;
       S.metal = 0.;
     } else if (role == 3) {
@@ -527,9 +557,12 @@ const surfaces = /* glsl */ `
       S.albedo = metalC * .7;
       S.rough = .5;
       S.metal = .5;
-      vec2 spot = abs(fract(p / 2.4) - .5) * 2.4;
-      float lamp = 1. - smoothstep(.07, .07 + pix, length(spot));
-      S.emit = lamp * vec3(1., .82, .6) * 3.;
+      // sparse recessed downlights, some off
+      vec2 sc = floor(p / 4.8);
+      vec2 spot = abs(fract(p / 4.8) - .5) * 4.8;
+      float on = step(.45, hash3(vec3(sc, vStyle.z + 3.)));
+      float lamp = (1. - smoothstep(.09, .09 + pix, length(spot))) * on;
+      S.emit = lamp * vec3(1., .74, .45) * 2.2;
     } else if (role == 6) {
       S.albedo = vec3(.8);
       S.rough = .3;
@@ -547,6 +580,50 @@ const surfaces = /* glsl */ `
       S.rough = .3;
       S.metal = 0.;
       S.emit = vec3(1., .015, .008) * (2.2 + .4 * smoothstep(.3, .7, fract(p.y / 3.6)));
+    } else if (role == 11) {
+      // painted pipework: rust red or ochre per building, rust blooms
+      vec3 paint = mix(vec3(.15, .028, .016), vec3(.19, .085, .018), step(.6, fract(vStyle.z * 3.7)));
+      float rust = smoothstep(.55, 1., hash3(vec3(floor(p * vec2(1.6, .5)), 7.))) * (.4 + .6 * vStyle.y);
+      S.albedo = mix(paint, vec3(.05, .03, .018), rust * .7) * (1. - .35 * streak);
+      S.rough = .42 + .35 * rust;
+      S.metal = .3;
+    } else if (role == 12) {
+      // perforated panel: 9 cm hole grid, cut out up close, a darker mean beyond
+      vec3 paint = mix(vec3(.045, .07, .055), vec3(.07, .068, .062), step(.5, fract(vStyle.z * 5.3)));
+      vec2 hp = fract(p / .09) - .5;
+      float hole = 1. - smoothstep(.27 - pix / .09, .27 + pix / .09, length(hp));
+      float fine = smoothstep(.012, .03, pix);
+      if (fine < .5 && hole > .5) gCut = 1.;
+      S.albedo = paint * (1. - .55 * mix(hole, .23, fine)) * (1. - .5 * joint) * (1. - .3 * streak);
+      S.rough = .55;
+      S.metal = .3;
+    } else if (role == 13) {
+      // foliage: clumped leaves, dark and slightly varied
+      float n1 = hash3(vec3(floor(p * 3.), 13.));
+      float n2 = hash3(vec3(floor(p * 8.), 14.));
+      float n = mix(n1 * .6 + n2 * .4, .5, smoothstep(.04, .15, pix));
+      S.albedo = mix(vec3(.01, .026, .01), vec3(.04, .075, .022), n);
+      S.rough = .85;
+      S.metal = 0.;
+      S.n = normalize(vec3((n2 - .5) * .7, (fract(n2 * 7.) - .5) * .7, 1.));
+    } else if (role == 14) {
+      // dark glazed mosaic, 10 cm tiles
+      vec2 tq = fract(p / .1);
+      float fineT = smoothstep(.01, .04, pix);
+      float jt = mix(1. - band(tq.x, .07, .93, pix / .1) * band(tq.y, .07, .93, pix / .1), .14, fineT);
+      float tv = mix(hash3(vec3(floor(p / .1), 21.)), .5, fineT);
+      S.albedo = mix(vec3(.016, .018, .022) * (.75 + .5 * tv), vec3(.045), jt * .7) * (1. - .3 * streak);
+      S.rough = .2 + .35 * jt + .15 * streak;
+      S.metal = 0.;
+      S.n = normalize(vec3((tv - .5) * .06, (fract(tv * 5.) - .5) * .06, 1.));
+    } else if (role == 15) {
+      // ochre timber louvres
+      float sl = fract(p.y / .07);
+      float fineS = smoothstep(.01, .04, pix);
+      S.albedo = vec3(.3, .19, .05) * mix(.6 + .4 * smoothstep(.2, .8, sl), .8, fineS) * (.85 + .3 * ph) * (1. - .3 * streak);
+      S.n = normalize(vec3(0., (sl - .5) * .8 * (1. - fineS), 1.));
+      S.rough = .62;
+      S.metal = 0.;
     } else {
       // roller shutter
       float rib = fract(p.y / .16);
@@ -563,6 +640,7 @@ const surfaces = /* glsl */ `
     float pix = max(max(w.x, w.y), 1e-4);
     vec3 eye = normalize(vEyeLocal);
     int role = int(vRole + .5);
+    gCut = 0.;
     Surface S;
     if (role == 0) S = glazing(eye, pix);
     else S = opaque(role, eye, pix);
@@ -575,8 +653,9 @@ const surfaces = /* glsl */ `
     int mode = int(uDebug + .5);
     int role = int(vRole + .5);
     if (mode == 1) {
-      vec3 colors[11] = vec3[11](vec3(.1,.5,1.), vec3(.5), vec3(.7,.65,.55), vec3(.2,.8,.3), vec3(.9,.8,.1),
-        vec3(.6,.2,.8), vec3(1.), vec3(1.,0.,0.), vec3(.9,.4,.1), vec3(.3,.3,.4), vec3(1.,.2,.5));
+      vec3 colors[16] = vec3[16](vec3(.1,.5,1.), vec3(.5), vec3(.7,.65,.55), vec3(.2,.8,.3), vec3(.9,.8,.1),
+        vec3(.6,.2,.8), vec3(1.), vec3(1.,0.,0.), vec3(.9,.4,.1), vec3(.3,.3,.4), vec3(1.,.2,.5),
+        vec3(.8,.3,.1), vec3(.3,.6,.5), vec3(.1,.6,.1), vec3(.15,.15,.25), vec3(.8,.6,.1));
       return colors[role] * (.4 + .6 * clamp(dot(normalize(vEyeLocal), vec3(0., 0., 1.)), 0., 1.));
     }
     if (mode == 2) return vec3(S.aperture);
@@ -637,7 +716,10 @@ export function createFacadeMaterial(
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vertexHooks);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + common + surfaces)
-      .replace('#include <map_fragment>', 'Surface surf = facadeSurface();\ndiffuseColor.rgb = surf.albedo;')
+      .replace(
+        '#include <map_fragment>',
+        'Surface surf = facadeSurface();\nif (gCut > .5) discard;\ndiffuseColor.rgb = surf.albedo;',
+      )
       .replace(
         '#include <roughnessmap_fragment>',
         '#include <roughnessmap_fragment>\nroughnessFactor = surf.rough;',

@@ -279,10 +279,16 @@ export class ArchitectureLab {
       }
       case 'roof': {
         // above the lower blade's plant deck, the crown beyond it
-        const deck = plan.decks.reduce(
-          (a, b) => (b.tier !== plan.tiers[0].id && b.y > a.y && plan.tiers[b.tier].stack === 2 ? b : a),
-          plan.decks[0],
-        );
+        const area = (r: { x0: number; x1: number; z0: number; z1: number }) => (r.x1 - r.x0) * (r.z1 - r.z0);
+        const deck =
+          plan.family === 'corporate'
+            ? plan.decks.reduce(
+                (a, b) =>
+                  b.tier !== plan.tiers[0].id && b.y > a.y && plan.tiers[b.tier].stack === 2 ? b : a,
+                plan.decks[0],
+              )
+            : // the largest roof above the street
+              plan.decks.filter((d) => d.y > 12).reduce((a, b) => (area(b.rect) > area(a.rect) ? b : a));
         const r = deck.rect;
         const cx = (r.x0 + r.x1) / 2;
         const cz = (r.z0 + r.z1) / 2;

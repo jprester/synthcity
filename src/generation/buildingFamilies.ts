@@ -14,6 +14,7 @@ export const WINDOW_KINDS = {
   podium: 2,
   apartment: 3,
   workshop: 4,
+  stair: 5, // a stair core's landing windows: small, dim, mostly lit
 } as const;
 export type WindowKind = keyof typeof WINDOW_KINDS;
 
@@ -35,6 +36,11 @@ export const ROLES = {
   shutter: 8,
   frame: 9,
   accent: 10, // steady red line light (the corporate core only)
+  pipe: 11, // painted steel pipework
+  panel: 12, // perforated balcony and screen panels (cut out up close)
+  plant: 13, // foliage
+  tile: 14, // dark glazed mosaic (residential stair cores)
+  timber: 15, // ochre folding shutters
 } as const;
 export type SurfaceRole = keyof typeof ROLES;
 
@@ -150,48 +156,47 @@ export const FAMILIES: Record<FamilyName, FamilySpec> = {
       groupFloors: [2, 6],
     },
   },
-  // Placeholders for Milestone 2; they reuse the corporate planner for now.
   industrial: {
     name: 'industrial',
-    floorHeight: [4.6, 5.8],
-    bayPitch: [2.2, 3.0],
+    floorHeight: [4.8, 5.6],
+    bayPitch: [2.4, 3.2],
     recess: [0.35, 0.6],
     pier: [2.5, 4],
-    sill: [1.6, 2.4],
-    head: [1.0, 1.6],
-    lobbyHeight: [7, 9],
+    sill: [0.9, 1.2], // workshop floors between the masses
+    head: [0.6, 0.9],
+    lobbyHeight: [9, 11.5], // dock hall
     podiumFloors: [1, 2],
     sections: [2, 3],
-    floors: [14, 26],
+    floors: [12, 22],
     narrowShaft: [44, 56],
     broadShaft: [60, 80],
     setback: [5, 12],
     structuralBays: [3, 5],
     mechanicalFloors: [1, 2],
     crown: [3, 6],
-    palettes: [4, 3],
+    palettes: [4, 3, 0],
     occupancy: {
       busy: [
-        [0.02, 4],
-        [0.12, 3],
-        [0.35, 1],
+        [0.08, 2],
+        [0.3, 3],
+        [0.6, 2],
       ],
-      warmth: [0.8, 1],
+      warmth: [0.82, 1],
       groupFloors: [1, 4],
     },
   },
   residential: {
     name: 'residential',
     floorHeight: [3.1, 3.4],
-    bayPitch: [2.2, 3.2],
-    recess: [0.2, 0.35],
-    pier: [1, 1.8],
-    sill: [0.9, 1.1],
-    head: [0.4, 0.6],
-    lobbyHeight: [4.5, 5.5],
-    podiumFloors: [1, 2],
+    bayPitch: [2.6, 3.1],
+    recess: [0.15, 0.3],
+    pier: [1, 1.6],
+    sill: [0.85, 1.0],
+    head: [0.45, 0.6],
+    lobbyHeight: [5, 6], // shops
+    podiumFloors: [0, 1],
     sections: [1, 2],
-    floors: [22, 44],
+    floors: [24, 42],
     narrowShaft: [30, 40],
     broadShaft: [44, 60],
     setback: [2.5, 6],

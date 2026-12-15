@@ -13,6 +13,8 @@ import {
   zonesForRun,
   type BuildingPlan,
   type FacadeRun,
+  type Cylinder,
+  type Prism,
   type Rect,
   type Solid,
   type Wedge,
@@ -40,7 +42,21 @@ const PANELS: Record<SurfaceRole, [number, number]> = {
   shutter: [4, 0.16],
   frame: [0.5, 4],
   accent: [1, 1],
+  pipe: [2, 3],
+  panel: [1.2, 1.1],
+  plant: [1, 1],
+  tile: [1.2, 1.2],
+  timber: [0.6, 2.2],
 };
+
+type V3 = [number, number, number];
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: V3, b: V3): V3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
 
 class Builder {
   positions: number[] = [];
@@ -107,6 +123,119 @@ class Builder {
       this.style.push(...this.styleBase, -1);
     }
     this.index.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+
+  // A convex planar polygon, turned to face away from `inside`, with
+  // world-scale panel coordinates on its plane.
+  poly(c: V3[], inside: V3, role: SurfaceRole): void {
+    const e1 = sub(c[1], c[0]);
+    const e2 = sub(c[2], c[0]);
+    let n = cross(e1, e2);
+    const l = Math.hypot(...n);
+    if (l < 1e-9) return;
+    n = [n[0] / l, n[1] / l, n[2] / l];
+    const centre = c.reduce(
+      (a, p) => [a[0] + p[0] / c.length, a[1] + p[1] / c.length, a[2] + p[2] / c.length],
+      [0, 0, 0] as V3,
+    );
+    if (dot(n, sub(centre, inside)) < 0) {
+      c = [...c].reverse();
+      n = [-n[0], -n[1], -n[2]];
+    }
+    const base = this.positions.length / 3;
+    const level = Math.abs(n[1]) > 0.5;
+    const hl = Math.hypot(n[0], n[2]) || 1;
+    const along: [number, number] = [n[2] / hl, -n[0] / hl];
+    for (const p of c) {
+      this.positions.push(...p);
+      this.normals.push(...n);
+      this.role.push(ROLES[role]);
+      this.uv.push(level ? p[0] : p[0] * along[0] + p[2] * along[1], level ? -p[2] : p[1]);
+      this.grid.push(...PANELS[role], 0, 0);
+      this.zone.push(0, 0, 0, 0);
+      this.win.push(0, 0, 0, 0);
+      this.style.push(...this.styleBase, -1);
+    }
+    for (let i = 1; i < c.length - 1; i++) this.index.push(base, base + i, base + i + 1);
+  }
+
+  prism(p: Prism): void {
+    const at = (q: [number, number], a: number): V3 => (p.axis === 'z' ? [q[0], q[1], a] : [a, q[1], q[0]]);
+    const mid = (p.a0 + p.a1) / 2;
+    const cu = p.profile.reduce((s, q) => s + q[0], 0) / p.profile.length;
+    const cy = p.profile.reduce((s, q) => s + q[1], 0) / p.profile.length;
+    const inside = at([cu, cy], mid);
+    const n = p.profile.length;
+    for (let i = 0; i < n; i++) {
+      const q0 = p.profile[i];
+      const q1 = p.profile[(i + 1) % n];
+      this.poly([at(q0, p.a0), at(q1, p.a0), at(q1, p.a1), at(q0, p.a1)], inside, p.role);
+    }
+    this.poly(
+      p.profile.map((q) => at(q, p.a0)),
+      inside,
+      p.role,
+    );
+    this.poly(
+      p.profile.map((q) => at(q, p.a1)),
+      inside,
+      p.role,
+    );
+  }
+
+  cylinder(c: Cylinder): void {
+    // local frame: axis a, radial u and v
+    const a: V3 = c.axis === 'x' ? [1, 0, 0] : c.axis === 'y' ? [0, 1, 0] : [0, 0, 1];
+    const u: V3 = c.axis === 'y' ? [1, 0, 0] : [0, 1, 0];
+    const v = cross(a, u);
+    const ring = (t: number, r: number): V3[] => {
+      const out: V3[] = [];
+      for (let i = 0; i < c.sides; i++) {
+        const ang = ((i + 0.5) / c.sides) * Math.PI * 2;
+        const cs = Math.cos(ang) * r;
+        const sn = Math.sin(ang) * r;
+        out.push([
+          c.x + a[0] * t + u[0] * cs + v[0] * sn,
+          c.y + a[1] * t + u[1] * cs + v[1] * sn,
+          c.z + a[2] * t + u[2] * cs + v[2] * sn,
+        ]);
+      }
+      return out;
+    };
+    const r0 = ring(0, c.r0);
+    const r1 = ring(c.length, c.r1);
+    const centre = (t: number): V3 => [c.x + a[0] * t, c.y + a[1] * t, c.z + a[2] * t];
+    for (let i = 0; i < c.sides; i++) {
+      const j = (i + 1) % c.sides;
+      const q = [r0[i], r0[j], r1[j], r1[i]];
+      // the side's inside point: on the axis level with the face
+      this.poly(q, centre(c.length / 2), c.role);
+    }
+    this.poly(r0, centre(c.length), c.role);
+    if (!c.open) {
+      this.poly(r1, centre(0), c.role);
+      return;
+    }
+    // an open end: the inner wall down to a dark floor
+    const depth = Math.min(c.length * 0.4, Math.max(c.r1, 1.5));
+    const inner = c.inner ?? 'louver';
+    const ri = ring(c.length - depth, c.r1 * 0.97 + c.r0 * 0.03);
+    const r1i = ring(c.length, c.r1 * 0.97);
+    for (let i = 0; i < c.sides; i++) {
+      const j = (i + 1) % c.sides;
+      const q = [ri[i], ri[j], r1i[j], r1i[i]];
+      const m = q.reduce((s, p) => [s[0] + p[0] / 4, s[1] + p[1] / 4, s[2] + p[2] / 4], [0, 0, 0] as V3);
+      const axisP = centre(c.length - depth / 2);
+      // inside point pushed past the face, away from the axis
+      const out = sub(m, axisP);
+      this.poly(q, [m[0] + out[0], m[1] + out[1], m[2] + out[2]], inner);
+    }
+    this.poly(ri, centre(c.length), inner);
+    // the rim: a thin ring between the outer and inner edge
+    for (let i = 0; i < c.sides; i++) {
+      const j = (i + 1) % c.sides;
+      this.poly([r1[i], r1[j], r1i[j], r1i[i]], centre(c.length - 1), c.role);
+    }
   }
 
   // A sloping crown: vertical sides cut by a plane rising toward the high face.
@@ -291,7 +420,8 @@ class Builder {
 }
 
 // Detail levels: 0 silhouette (tiers, walls, roofs, piers, parapets),
-// 1 adds fins and rooftop plant.
+// 1 adds fins, rooftop plant and small props (detail 1 solids, prisms and
+// cylinders); distant cylinders get at most 8 sides.
 export function buildBuildingGeometry(plan: BuildingPlan, detail = 1): BufferGeometry {
   const seed = typeof plan.seed === 'number' ? plan.seed : Number(plan.seed) || 0;
   const b = new Builder([plan.palette, plan.wear, (seed % 997) + plan.lot.x * 0.013 + plan.lot.z * 0.007]);
@@ -308,6 +438,12 @@ export function buildBuildingGeometry(plan: BuildingPlan, detail = 1): BufferGeo
   }
   for (const wedge of plan.wedges) b.wedge(wedge);
   for (const solid of plan.solids) if ((solid.detail ?? 0) <= detail) b.box(solid);
+  for (const prism of plan.prisms) if ((prism.detail ?? 0) <= detail) b.prism(prism);
+  for (const cyl of plan.cylinders) {
+    if ((cyl.detail ?? 0) > detail) continue;
+    // distant pipes and tanks keep their outline with fewer sides
+    b.cylinder(detail < 1 && cyl.sides > 8 ? { ...cyl, sides: 8 } : cyl);
+  }
   for (const beacon of plan.beacons) {
     const s = 0.45;
     b.box({
