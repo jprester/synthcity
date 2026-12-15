@@ -184,3 +184,18 @@ for (const labView of ['detail', 'street', 'skyline', 'roof']) {
     frames: [1],
   });
 }
+
+// The three families side by side (industrial, corporate, residential), dry
+// and in rain.
+for (const [name, rain] of [
+  ['trio', {}],
+  ['trio-rain', { rain: '1' }],
+]) {
+  SHOTS.push({
+    name: 'lab-' + name,
+    mode: 'freeroam',
+    seed: 9746,
+    view: { scene: 'architecture-lab', labView: 'trio', ...rain },
+    frames: [1],
+  });
+}

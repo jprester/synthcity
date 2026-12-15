@@ -25,6 +25,7 @@
 //   scene=architecture-lab  one generated tower on a test lot instead of the city
 //   family=corporate|industrial|residential
 //   labView=detail|street|skyline|roof   camera pose framed on the tower (at/alt/yaw/pitch win)
+//   labView=trio                         the three families side by side (industrial, corporate, residential)
 //   floors=<int> bay=<metres> recess=<metres> shape=narrow|broad   plan overrides
 //   context=0|1             seeded surrounding towers (default 1)
 //   traffic=0|1             flying traffic in the lab (default 1)
@@ -51,8 +52,8 @@ export interface StartView {
 }
 
 export type SceneName = 'city' | 'architecture-lab';
-export type LabView = 'detail' | 'street' | 'skyline' | 'roof';
-export const LAB_VIEWS: readonly LabView[] = ['detail', 'street', 'skyline', 'roof'];
+export type LabView = 'detail' | 'street' | 'skyline' | 'roof' | 'trio';
+export const LAB_VIEWS: readonly LabView[] = ['detail', 'street', 'skyline', 'roof', 'trio'];
 export const LAB_DEBUG_VIEWS = ['role', 'aperture', 'emission', 'room', 'occupancy'] as const;
 export type LabDebugView = (typeof LAB_DEBUG_VIEWS)[number];
 

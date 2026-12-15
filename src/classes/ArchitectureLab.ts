@@ -16,6 +16,7 @@ import { hashFloat, type Seed } from '../hash.ts';
 import { createFacadeMaterial, type FacadeMaterial } from '../rendering/facade.ts';
 import type { LabSettings, LabView, StartView } from '../settings.ts';
 import { buildBuildingGeometry } from './BuildingKit.ts';
+import type { FamilyName } from '../generation/buildingFamilies.ts';
 import { loadArchitectureTextures, type ArchitectureTextures } from './PlannedKit.ts';
 import type { InstanceHandle, InstancesLike } from './WorldContext.ts';
 import type { RoadKit } from './RoadKit.ts';
@@ -59,6 +60,7 @@ export class ArchitectureLab {
   hero: Mesh | null = null;
   readonly material: FacadeMaterial;
   readonly context: Mesh[] = [];
+  readonly neighbours: { family: FamilyName; plan: BuildingPlan; x: number }[] = [];
   readonly lights: PointLight[] = [];
   readonly handles: InstanceHandle[] = [];
   overrides: PlanOverrides;
@@ -87,6 +89,7 @@ export class ArchitectureLab {
     };
     this.buildGround();
     this.buildHero();
+    if (settings.view === 'trio') this.buildTrio();
     if (settings.context) this.buildContext();
     this.buildLights();
   }
@@ -157,6 +160,8 @@ export class ArchitectureLab {
     for (let i = -2; i <= 2; i++) {
       for (let j = -2; j <= 2; j++) {
         if (i === 0 && j === 0) continue;
+        // the comparison row: its lots, and an open view from the street in front
+        if (this.neighbours.length > 0 && (j > 0 || (j === 0 && Math.abs(i) <= 2))) continue;
         const x = i * CELL_SIZE + CITY_BLOCK_SIZE / 2;
         const z = j * CELL_SIZE + CITY_BLOCK_SIZE / 2;
         const ring = Math.max(Math.abs(i), Math.abs(j));
@@ -181,6 +186,33 @@ export class ArchitectureLab {
         this.lab.scene.add(mesh);
       }
     }
+  }
+
+  // The comparison row: the other two families on the lots either side of
+  // the hero, fronts to the same street (industrial, corporate, residential).
+  buildTrio(): void {
+    const { seed, settings } = this.lab;
+    const order: FamilyName[] = ['industrial', 'corporate', 'residential'];
+    const others = order.filter((f) => f !== settings.family);
+    const slots =
+      settings.family === 'corporate' ? [-1, 1] : settings.family === 'industrial' ? [1, 2] : [-2, -1];
+    others.forEach((family, k) => {
+      const x = slots[k] * CELL_SIZE + CITY_BLOCK_SIZE / 2;
+      const plan = generateBuildingPlan({
+        seed,
+        lotX: x,
+        lotZ: LAB_LOT.z,
+        width: LAB_LOT.width,
+        depth: LAB_LOT.depth,
+        family,
+      });
+      const mesh = new Mesh(buildBuildingGeometry(plan, this.detail), this.material);
+      mesh.position.set(x, 0, LAB_LOT.z);
+      mesh.name = 'lab-' + family;
+      this.neighbours.push({ family, plan, x });
+      this.context.push(mesh);
+      this.lab.scene.add(mesh);
+    });
   }
 
   // District lights as the city places them: coloured point lights 100 m up
@@ -249,6 +281,15 @@ export class ArchitectureLab {
         const a = (35 * Math.PI) / 180;
         const from = new Vector3(ox + Math.sin(a) * distance, top * 0.72, oz + Math.cos(a) * distance);
         return look(from, new Vector3(ox, top * 0.46, oz), 40);
+      }
+      case 'trio': {
+        // across the street, far enough back to hold the row of three lots
+        const xs = [ox, ...this.neighbours.map((n) => n.x)];
+        const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+        const tallest = Math.max(top, ...this.neighbours.map((n) => n.plan.bounds.y1));
+        const distance = Math.max(300, tallest * 1.05);
+        const from = new Vector3(cx + 30, 22, oz + distance);
+        return look(from, new Vector3(cx, tallest * 0.38, oz), 52);
       }
       case 'roof': {
         // above the lower blade's plant deck, the crown beyond it

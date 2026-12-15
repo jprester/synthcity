@@ -4,43 +4,82 @@ Branch `synthcity-2.0`. Brief: [ARCHITECTURE_LAB.md](ARCHITECTURE_LAB.md). Conce
 
 ## Status
 
-Milestone 1 (Architecture Lab and the corporate tower) works at all four poses. The ordinary city is unchanged (`npm run visual:compare`: every existing frame identical). Milestone 2 (industrial and residential families) has not started: both families currently reuse the corporate massing with their own ranges, as placeholders.
+- **Milestone 1** (lab and corporate tower): done.
+- **Milestone 2** (industrial and residential families, comparison scene, wet/dry/day): done.
+- **Beyond the brief:** the planned buildings are now the city default (`architecture=next`). The original models stay available under `architecture=legacy`.
+- **Boot:** there is no boot terminal any more. The game launches as soon as it has loaded.
 
 ## How it fits together
 
-| File                                   | Role                                                                                                                                                                                                                      |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/generation/buildingFamilies.ts`   | Family ranges, surface roles, window kinds, palettes, occupancy profiles                                                                                                                                                  |
-| `src/generation/buildingPlan.ts`       | Pure plan from (seed, lot, family, overrides): shared floor levels, tiers in stacks, facade runs with whole bays, walls, solids, wedge crowns, decks, beacons, sign areas, colliders, occupancy zones                     |
-| `src/classes/BuildingKit.ts`           | Plan → one merged indexed geometry per building and detail level (0: silhouette and structural fins; 1: adds per-bay fins, slab edges, railings, plant). Attributes carry the role, facade metres, bay grid, zone, window |
-| `src/rendering/facade.ts`              | One `MeshStandardMaterial` for every building: ray-cast window recess, suite rooms (atlas back wall, ceiling luminaires, two furniture layers, blinds), box-filtered distance fallback, opaque roles, debug views         |
-| `src/classes/ArchitectureLab.ts`       | Lab scene (`?scene=architecture-lab`): hero on the block of cell (0, 0), city ground and roads, seeded context towers, stand-in district lights, poses framed on the plan's bounds, legacy A/B reference                  |
-| `scripts/assets/build_architecture.py` | Builds `public/assets/architecture/` from `assets-src/architecture/raw/` ([MANIFEST](../assets-src/architecture/MANIFEST.md))                                                                                             |
+| File                                     | Role                                                                                                                                                                                                                                                 |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/generation/buildingFamilies.ts`     | Family ranges, surface roles (0–15), window kinds (office, lobby, podium, apartment, workshop, stair), palettes, occupancy profiles                                                                                                                  |
+| `src/generation/planContext.ts`          | Plan types and the helpers each family builds with: floor levels, tiers, facade runs with whole bays, walls, solids, wedges, cylinders, prisms, plant placement, bounds                                                                              |
+| `src/generation/buildingPlan.ts`         | `generateBuildingPlan` dispatches to `families/corporate.ts`, `industrial.ts` or `residential.ts`                                                                                                                                                    |
+| `src/generation/cityPlan.ts`             | The city: one catalogue building per block (family by district kind, a skewed height class, 6 variants, turned to a street), sign walls from plan walls and street glazing                                                                           |
+| `src/classes/BuildingKit.ts`             | Plan → one merged indexed geometry per building and detail level (0: silhouette and structure; 1: every prop)                                                                                                                                        |
+| `src/classes/PlannedKit.ts`              | City cache: catalogue plans, their near/far geometry and BVH collision boxes, the shared facade material, the texture loader                                                                                                                         |
+| `src/rendering/facade.ts`                | One `MeshStandardMaterial` for every building: ray-cast window recess and rooms per kind, distance fallback, opaque roles (concrete, metal, pipe, perforated panel, foliage, tile, timber), debug views. Instances get a per-instance occupancy seed |
+| `src/classes/GeneratorItem_CityBlock.ts` | `buildPlanned`: draws the block's building through the InstancePool, swapping detail 1 ↔ 0 at 260/320 m, plus signs and ground                                                                                                                       |
+| `src/classes/ArchitectureLab.ts`         | Lab scene: hero on the block of cell (0, 0), context towers, district lights, poses framed on the plan (`detail`, `street`, `skyline`, `roof`, `trio`)                                                                                               |
 
-Game skips the city block and district light generators in the lab (traffic stays unless `traffic=0`). The lab module and its 350 KB of textures load only on the lab route, in parallel with the city assets, so the launch button waits for both.
+### Catalogue sizes
+
+| Family      | Floors per class             | Variants |
+| ----------- | ---------------------------- | -------- |
+| Corporate   | 22 / 32 / 44 / 58 / 80 / 105 | 6 each   |
+| Industrial  | 10 / 14 / 20                 | 6 each   |
+| Residential | 16 / 24 / 34 / 46            | 6 each   |
+
+That makes 78 plans in all, built on first sight, at roughly 2–15 ms per plan and detail level.
+
+## Recommendation: scale, lighting, density
+
+**Scale.**
+
+- Keep corporate bays at 2.9–3.3 m and floors at 4 m.
+- Keep industrial floors at 4.8–5.6 m with 9–11.5 m dock halls, and residential bays at 2.6–3.1 m.
+- At these sizes the windows read as rooms from the street and as texture from the air, which the Blade Runner references need.
+- Reach a skyline through rare tall classes (80 and 105 floors, about 400–530 m), not by stretching storeys. Downtown puts about a quarter of its lots in the top class; mixed districts rarely leave the lower three.
+
+**Lighting.**
+
+- Keep the darker night: occupancy around 0.35 lit for offices, warm amber in housing, and nearly dark industrial halls with lit clerestories and soffit downlights.
+- The bright accents should stay where they are now: the district lights, the signs and the beacons.
+- Raising window gain flattens the facades into beige grids at mid distance. If anything, lower occupancy in mixed districts (it is a per-material uniform, `uOccupancy`).
+
+**Density.**
+
+- One building per block, a full 112 m lot, gives the massing room for podiums, lean-tos and slab pairs.
+- Smaller lots made the families read as boxes in early tests. Keep plazas rare (only below `emptyBelow`), and let street life (signs, traffic, roads, steam) fill the ground.
+
+**Performance.**
+
+- At 1080p on Metal the planned city costs about 7.5 ms a frame, against 5.5 ms for legacy, with a third of the draw calls and half the triangles. The difference is the facade shader.
+- If this needs trimming: drop the room ray-cast beyond about 150 m (the fallback already exists), or merge the far detail-0 geometry per neighbourhood.
 
 ## Next concrete tasks
 
-See the end of the session report for the latest findings; in order:
-
-1. Milestone 2: give `industrial` and `residential` their own massing functions in `buildingPlan.ts` following `docs/concepts/architecture-01/` (leaning buttresses and cantilevers with a pipe/stair service zone; balcony runs around a dark stair core with planted terraces). Add window kinds' interiors (cells 5–7 exist) and a three-building comparison scene (`family=all`).
-2. Real-GPU measurement: `npm run perf -- --mode freeroam --look cinematic --query "scene=architecture-lab&labView=street"` against the city at a matched pose.
-3. Milestone 3: stream an opt-in population (`architecture=next`), instancing a finite catalogue of shells.
+1. Steam on the industrial cooling stacks (the stacks are open cylinders ready for it; reuse `src/rendering/steam.ts`).
+2. City extras on planned roofs: holograms, spotlights and toppers sit on legacy roofs only. Place them on plan decks (`plan.decks`), following `cityBlock.ts`.
+3. Residential roof pose framing; the industrial and residential `roof` views are weak.
+4. More catalogue variety in mixed districts, such as low commercial podium blocks, so the street wall varies more.
+5. Retire the legacy path when nobody needs the A/B any more: `cityBlock.ts`, the rooftop and architecture kits, the OBJ towers and their visual shots.
 
 ## Verification at handoff
 
-- `npm run check`: lint, format, typecheck, 188 tests (including `test/buildingPlan.test.ts`) and the build pass.
-- `npm run visual:compare`: all 39 city frames 0.000% different. The four `lab-corporate-*` baselines were recorded after inspection.
-- Seeds 9746, 4217 and 6362 give distinct, coherent towers (heights 239–305 m, bay 2.86–3.25 m); the plan tests prove repeatability after unrelated generation.
-- Debug `emission` at the roof pose: window light only on glass; the roof, frames, fins and mast are unlit, and only beacons and the red core line emit. (Debug colours are scaled by 0.09, except the room-id view, so the bloom doesn't saturate them.)
-- A 3 m sideways sweep at the detail pose shows the room parallax, blinds and frame occlusion staying stable, with no swimming.
-- Rain (`rain=1`) and day (`env=day`) render correctly in the lab.
+- `npm run check`: lint, format, typecheck, 192 tests (including `test/buildingPlan.test.ts` and `test/cityPlan.test.ts`) and the build pass.
+- `npm run visual:compare`:
+  - The default-city frames were rebaselined after inspection.
+  - Every shot pinned to `architecture=legacy` (landmarks, materials, classic) still matches its old baseline exactly, as do the four lab corporate shots.
+  - New shots: `city-avenue`, `city-industrial`, `lab-trio` and `lab-trio-rain`.
+- Planner determinism: the city plan test generates a block, then unrelated blocks, clears the cache and gets the same block back.
+- `npm run perf` was run for both the default and `architecture=legacy`; the figures are under Performance above.
 
 ## Known defects
 
-1. The roof pose is too dark to read the plant and the wedge slope: give roofs a little emissive service lighting, or move the pose closer to the blade B deck.
-2. Interior back walls still look slightly flat close up (one atlas cell repeated per suite); the brightness is tamed, but foreground furniture silhouettes with alpha would add depth (see the MANIFEST requests).
-3. `metal.webp` is almost uniform (1 KiB); the metal reads through the per-panel tilt, not the texture.
-4. The lab's context towers are simple boxes with the new shader: fine as context, not a target.
-5. Only measured with SwiftShader; real-GPU frame cost is not measured yet (`npm run perf -- --query ...`).
-6. Capture gotcha: viewports smaller than about 960×540 hide the terminal's Launch button, so headless captures stall.
+1. The roof pose is too dark to read the plant and the wedge slope.
+2. Interior back walls still look slightly flat close up, with one atlas cell repeated per suite.
+3. `metal.webp` is almost uniform; the metal reads through the per-panel tilt, not the texture.
+4. Window grids at 300–800 m flatten into an even pattern; varying `uOccupancy` per district would help.
+5. Planned buildings have no rooftop holograms or spotlights yet, so the skyline has fewer accents than legacy.
