@@ -1,0 +1,201 @@
+// The SynthCity 2.0 city: every block holds one planned building (corporate,
+// industrial or residential, by district) drawn from a finite catalogue of
+// plans, so far and near versions instance well. A block picks its plan's
+// family, height class, variant and turn from hashes of its position; the
+// renderer varies window occupancy per instance, so repeated plans never
+// light the same rooms. Plain data, no three.js.
+
+import { hashFloat, type Seed } from '../hash.ts';
+import type { Perlin } from '../lib/perlin.js';
+import { FAMILY_NAMES, type FamilyName } from './buildingFamilies.ts';
+import { generateBuildingPlan, type BuildingPlan, type FacadeRun, type Wall } from './buildingPlan.ts';
+import type { GroundObject } from './cityBlock.ts';
+import { districtStyleAt, type DistrictKind, type DistrictStyle } from './districts.ts';
+import { placeSigns, type FacadeRect, type SignObject, type SignWalls } from './signs.ts';
+import { CITY_BLOCK_SIZE, districtAt, pick } from './world.ts';
+
+// floors per height class, lowest first
+export const HEIGHT_CLASSES: Record<FamilyName, readonly number[]> = {
+  corporate: [22, 32, 44, 58],
+  industrial: [10, 14, 20],
+  residential: [16, 24, 34],
+};
+export const VARIANTS = 6;
+// the lot every catalogue plan is drawn for: a block less its sidewalks
+export const PLAN_LOT = CITY_BLOCK_SIZE - 16;
+// sign sizes on planned buildings, relative to the original models' scale
+export const SIGN_SCALE = 0.45;
+
+export interface CatalogueEntry {
+  family: FamilyName;
+  heightClass: number;
+  variant: number;
+}
+
+export const catalogueKey = (e: CatalogueEntry) => `${e.family}:${e.heightClass}:${e.variant}`;
+
+// The plan of a catalogue entry, for the world seed. Catalogue plans hash a
+// position of their own, far from any block.
+export function cataloguePlan(seed: Seed, e: CatalogueEntry): BuildingPlan {
+  const f = FAMILY_NAMES.indexOf(e.family);
+  return generateBuildingPlan({
+    seed,
+    lotX: -1e6 - e.variant * 7919,
+    lotZ: -1e6 - (f * 16 + e.heightClass) * 104729,
+    width: PLAN_LOT,
+    depth: PLAN_LOT,
+    family: e.family,
+    overrides: { floors: HEIGHT_CLASSES[e.family][e.heightClass] },
+  });
+}
+
+// family shares by district kind: corporate, industrial, residential
+const FAMILY_MIX: Record<DistrictKind, [number, number, number]> = {
+  downtown: [0.75, 0, 0.25],
+  neon: [0.4, 0.05, 0.55],
+  industrial: [0.1, 0.7, 0.2],
+  residential: [0.15, 0, 0.85],
+  mixed: [0.35, 0.2, 0.45],
+};
+// height bias by district kind, in classes
+const HEIGHT_BIAS: Record<DistrictKind, number> = {
+  downtown: 0.35,
+  neon: 0.1,
+  industrial: 0,
+  residential: -0.05,
+  mixed: -0.1,
+};
+
+export interface PlannedBuildingObject extends CatalogueEntry {
+  kind: 'planned';
+  x: number; // lot centre, world units
+  z: number;
+  rotation: number; // degrees about y (0, 90, 180 or 270); the plan's front faces (sin, cos)
+  variation: number; // 0..1, per-instance seed for window occupancy
+}
+
+export type PlannedBlockObject = PlannedBuildingObject | GroundObject | SignObject;
+
+// What stands on the block at corner (x, z), or null for an open plaza.
+export function plannedBuildingAt(
+  seed: Seed,
+  noise: Perlin,
+  x: number,
+  z: number,
+): { building: PlannedBuildingObject; district: DistrictStyle } | null {
+  const h = (purpose: string) => hashFloat(seed, x, z, 'city:' + purpose);
+  const district = districtStyleAt(noise, x, z);
+  const density = districtAt(noise, x, z);
+  if (density < district.emptyBelow) return null;
+  const mix = FAMILY_MIX[district.kind];
+  const r = h('family') * (mix[0] + mix[1] + mix[2]);
+  const family: FamilyName = r < mix[0] ? 'corporate' : r < mix[0] + mix[1] ? 'industrial' : 'residential';
+  const classes = HEIGHT_CLASSES[family].length;
+  const t = (density - district.emptyBelow) / Math.max(1e-6, 1 - district.emptyBelow);
+  const tall = 0.55 * t + 0.45 * h('height') + HEIGHT_BIAS[district.kind];
+  const heightClass = Math.max(0, Math.min(classes - 1, Math.floor(tall * classes)));
+  return {
+    district,
+    building: {
+      kind: 'planned',
+      family,
+      heightClass,
+      variant: Math.floor(h('variant') * VARIANTS),
+      x: x + CITY_BLOCK_SIZE / 2,
+      z: z + CITY_BLOCK_SIZE / 2,
+      rotation: pick([0, 90, 180, 270], h('rotation')),
+      variation: h('variation'),
+    },
+  };
+}
+
+// The block at corner (x, z): ground, its building and the signs on it.
+// plans: the catalogue plan of an entry (cached by the caller).
+export function generatePlannedBlock(
+  seed: Seed,
+  noise: Perlin,
+  x: number,
+  z: number,
+  plans: (e: CatalogueEntry) => BuildingPlan,
+): PlannedBlockObject[] {
+  const objects: PlannedBlockObject[] = [];
+  const found = plannedBuildingAt(seed, noise, x, z);
+  if (found) {
+    const { building, district } = found;
+    objects.push(building);
+    const plan = plans(building);
+    const signs: SignObject[] = [];
+    const host = {
+      model: catalogueKey(building),
+      x: building.x,
+      z: building.z,
+      rotation: building.rotation,
+      scaleY: 1,
+    };
+    // a block without the district's ads roll keeps only its big screens
+    const bannersOnly = hashFloat(seed, x, z, 'city:ads') >= district.bigAdChance;
+    placeSigns(signs, host, seed, district, bannersOnly, null, signWalls(plan), SIGN_SCALE);
+    objects.push(...signs);
+  }
+  objects.push({
+    kind: 'ground',
+    model: 'ground',
+    material: 'ground',
+    x: x + CITY_BLOCK_SIZE / 2,
+    z: z + CITY_BLOCK_SIZE / 2,
+  });
+  return objects;
+}
+
+// A wall or glazed run as a sign rectangle (plan space).
+function rectOf(
+  face: {
+    origin: [number, number, number];
+    along: [number, number];
+    normal: [number, number];
+    length: number;
+  },
+  y0: number,
+  y1: number,
+): FacadeRect {
+  const [nx, nz] = face.normal;
+  const [ox, , oz] = face.origin;
+  const t = [-nz, nx];
+  const s0 = t[0] * ox + t[1] * oz;
+  const s1 = t[0] * (ox + face.along[0] * face.length) + t[1] * (oz + face.along[1] * face.length);
+  return { n: [nx, nz], d: nx * ox + nz * oz, s0: Math.min(s0, s1), s1: Math.max(s0, s1), y0, y1 };
+}
+
+// Where signs may go on a plan: posters and neon on opaque walls and on the
+// street-level glazing; big screens on tall opaque walls and on the upper
+// side faces of corporate blades.
+export function signWalls(plan: BuildingPlan): SignWalls {
+  const rects: FacadeRect[] = [];
+  const banners: FacadeRect[] = [];
+  const screens: FacadeRect[] = [];
+  const ground = new Set(
+    plan.tiers.filter((t) => t.kind === 'lobby' || t.kind === 'podium').map((t) => t.id),
+  );
+  for (const wall of plan.walls as Wall[]) {
+    const height = wall.height;
+    if (wall.length < 6 || height < 3) continue;
+    const rect = rectOf(wall, wall.y0, wall.y0 + height);
+    rects.push(rect);
+    if (height > 40 && wall.length > 12) banners.push(rect);
+  }
+  for (const run of plan.runs as FacadeRun[]) {
+    if (!ground.has(run.tier)) continue;
+    rects.push(rectOf(run, run.y0, run.y0 + run.floors * run.floorHeight));
+  }
+  if (plan.family === 'corporate') {
+    // the blades' side faces above the podium, as one tall screen wall per face
+    for (const face of [1, 3] as const) {
+      const runs = plan.runs.filter((r) => r.face === face && plan.tiers[r.tier].stack === 1);
+      if (runs.length === 0) continue;
+      const y0 = Math.min(...runs.map((r) => r.y0));
+      const y1 = Math.max(...runs.map((r) => r.y0 + r.floors * r.floorHeight));
+      if (y1 - y0 > 60) screens.push(rectOf(runs[0], y0 + (y1 - y0) * 0.35, y1));
+    }
+  }
+  return { height: plan.bounds.y1, rects, banners, screens };
+}

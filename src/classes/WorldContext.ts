@@ -1,5 +1,6 @@
 import type { ArchitectureKit } from './ArchitectureKit.ts';
 import type { RoadKit } from './RoadKit.ts';
+import type { PlannedKit } from './PlannedKit.ts';
 // What generator items (city blocks, lights, traffic) get from the game.
 // Game.init builds one and passes it through each Generator. The members are
 // narrow structural types so tests can pass lightweight fakes.
@@ -77,5 +78,6 @@ export interface WorldContext {
   architecture?: ArchitectureKit;
   roads?: RoadKit;
   rooftops?: RooftopSource;
+  planned?: PlannedKit; // SynthCity 2.0 buildings (architecture=next); the legacy models when absent
   time: { readonly value: number }; // world time in seconds, the shaders' animation clock
 }

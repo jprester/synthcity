@@ -5,6 +5,7 @@ import type { Random } from '../hash.ts';
 import { AD_ATLASES, AD_MATERIALS, SIGN_MODELS, signData } from '../rendering/adArt.ts';
 import type { AdArt } from '../rendering/adArt.ts';
 import { generateBlock } from '../generation/cityBlock.ts';
+import { generatePlannedBlock, type PlannedBuildingObject } from '../generation/cityPlan.ts';
 import { windowBrightness } from '../generation/buildingDetails.ts';
 import { districtKindAt } from '../generation/districts.ts';
 import type { SmokeObject, SpotlightObject, TopperObject } from '../generation/cityBlock.ts';
@@ -34,11 +35,16 @@ class GeneratorItem_CityBlock implements GeneratorItem {
   updateables: Updateable[] = [];
   instances: InstanceHandle[] = [];
   detailMeshes: SingleMesh[] = []; // rooftop and architectural collision proxies
+  planned: PlannedInstance | null = null;
 
   constructor(x: number, z: number, context: WorldContext) {
     this.x = x;
     this.z = z;
     this.context = context;
+    if (context.planned) {
+      this.buildPlanned();
+      return;
+    }
 
     const { assets, collider } = context;
     const district = districtKindAt(context.noise, x, z);
@@ -152,6 +158,35 @@ class GeneratorItem_CityBlock implements GeneratorItem {
       collider.add(mesh);
     }
   }
+  // SynthCity 2.0: the block's planned building as an instance of its
+  // catalogue geometry, the ground and the signs.
+  buildPlanned(): void {
+    const { x, z, context } = this;
+    const kit = context.planned!;
+    const objects = generatePlannedBlock(context.seed, context.noise, x, z, (e) => kit.plan(e));
+    for (const o of objects) {
+      switch (o.kind) {
+        case 'planned':
+          this.planned = new PlannedInstance(o, context);
+          break;
+        case 'ground': {
+          const mesh = new Mesh(context.assets.getModel(o.model), context.assets.getMaterial(o.material));
+          mesh.rotateX(-Math.PI / 2);
+          mesh.position.set(o.x, 0, o.z);
+          mesh.updateMatrixWorld();
+          this.instances.push(context.instances.add(mesh.geometry, mesh.material, mesh.matrixWorld));
+          break;
+        }
+        case 'sign':
+          this.addSign(o);
+          break;
+      }
+    }
+    // the roads draw themselves; their solid parts collide
+    context.roads?.add(x, z, this.instances, this.detailMeshes);
+    for (const mesh of this.detailMeshes) context.collider.add(mesh);
+  }
+
   // A sign: an instance of the atlas's single-sided sign quad, its art as
   // instance data. A blade sign (sticking out of the wall) is two quads back to
   // back, so it reads correctly from both sides of the street.
@@ -187,11 +222,63 @@ class GeneratorItem_CityBlock implements GeneratorItem {
     for (const mesh of [...this.meshesCollid, ...this.detailMeshes]) {
       collider.remove(mesh.uuid);
     }
+    this.planned?.remove();
   }
   update(k: number): void {
+    this.planned?.update();
     for (let i = 0; i < this.updateables.length; i++) {
       this.updateables[i].update(k);
     }
+  }
+}
+
+// A planned building: an instance of the near or far geometry of its
+// catalogue plan, switched with the camera's distance, and a collision proxy.
+const NEAR = 260; // detail 1 inside this distance from the lot centre
+const FAR = 320; // back to detail 0 beyond this one
+class PlannedInstance {
+  handle: InstanceHandle;
+  detail: 0 | 1;
+  matrix = new Matrix4();
+  proxy: SingleMesh;
+  constructor(
+    readonly o: PlannedBuildingObject,
+    readonly context: WorldContext,
+  ) {
+    const kit = context.planned!;
+    _position.set(o.x, 0, o.z);
+    _rotation.setFromAxisAngle(_up, (o.rotation * Math.PI) / 180);
+    _scale.set(1, 1, 1);
+    this.matrix.compose(_position, _rotation, _scale);
+    this.detail = this.distance() < NEAR ? 1 : 0;
+    this.handle = context.instances.add(kit.geometry(o, this.detail), kit.material, this.matrix, o.variation);
+    this.proxy = new Mesh(kit.collision(o), kit.material);
+    this.proxy.matrixAutoUpdate = false;
+    this.proxy.matrix.copy(this.matrix);
+    this.proxy.matrixWorld.copy(this.matrix);
+    context.collider.add(this.proxy);
+  }
+  distance(): number {
+    const p = this.context.player.camera.position;
+    return Math.hypot(p.x - this.o.x, p.z - this.o.z);
+  }
+  update(): void {
+    const d = this.distance();
+    const want: 0 | 1 = d < NEAR ? 1 : d > FAR ? 0 : this.detail;
+    if (want === this.detail) return;
+    const { instances, planned } = this.context;
+    instances.remove(this.handle);
+    this.detail = want;
+    this.handle = instances.add(
+      planned!.geometry(this.o, want),
+      planned!.material,
+      this.matrix,
+      this.o.variation,
+    );
+  }
+  remove(): void {
+    this.context.instances.remove(this.handle);
+    this.context.collider.remove(this.proxy.uuid);
   }
 }
 

@@ -240,9 +240,9 @@ export function planResidential(ctx: PlanContext): BuildingPlan {
               continue;
             }
             if (h('balcony-skip', stack, run.face, c, floor) < 0.08) continue;
-            box('concrete', 'balcony', rectOf(run, u0, u1, 0, dep), y - 0.06, y + 0.14, 0);
+            box('concrete', 'balcony', rectOf(run, u0, u1, 0, dep), y - 0.06, y + 0.14, 1);
             if (type === 'panel') {
-              box('panel', 'balcony-panel', rectOf(run, u0, u1, dep - 0.06, dep), y + 0.14, y + 1.12, 0);
+              box('panel', 'balcony-panel', rectOf(run, u0, u1, dep - 0.06, dep), y + 0.14, y + 1.12, 1);
               box(
                 'panel',
                 'balcony-return',
@@ -260,7 +260,7 @@ export function planResidential(ctx: PlanContext): BuildingPlan {
                 1,
               );
             } else {
-              box('frame', 'balcony-rail', rectOf(run, u0, u1, dep - 0.07, dep - 0.01), y + 1.0, y + 1.07, 0);
+              box('frame', 'balcony-rail', rectOf(run, u0, u1, dep - 0.07, dep - 0.01), y + 1.0, y + 1.07, 1);
               box('frame', 'balcony-rail', rectOf(run, u0, u1, dep - 0.06, dep - 0.02), y + 0.3, y + 0.34, 1);
               for (let u = u0 + 0.05; u < u1; u += 0.9) {
                 box(

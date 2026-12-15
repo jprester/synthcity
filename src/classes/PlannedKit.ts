@@ -1,0 +1,119 @@
+// Shared resources of the SynthCity 2.0 city (src/generation/cityPlan.ts):
+// the catalogue plans for the world seed, their geometry per detail level and
+// their collision proxies, all built on first use and kept; and the one facade
+// material every planned building is drawn with. Blocks draw their building
+// as an instance of a catalogue geometry through the InstancePool.
+
+import { BufferGeometry, Float32BufferAttribute, RepeatWrapping, SRGBColorSpace, TextureLoader } from 'three';
+import type { Texture } from 'three';
+import type { Seed } from '../hash.ts';
+import type { BuildingPlan } from '../generation/buildingPlan.ts';
+import { cataloguePlan, catalogueKey, type CatalogueEntry } from '../generation/cityPlan.ts';
+import { createFacadeMaterial, type FacadeMaterial } from '../rendering/facade.ts';
+import { buildBuildingGeometry } from './BuildingKit.ts';
+
+export interface ArchitectureTextures {
+  interiors: Texture;
+  metal: Texture;
+  concrete: Texture;
+  roof: Texture;
+}
+
+// Loads the facade textures (public/assets/architecture/).
+export function loadArchitectureTextures(path: string, anisotropy = 8): Promise<ArchitectureTextures> {
+  const loader = new TextureLoader();
+  const load = (file: string, tiled: boolean) =>
+    new Promise<Texture>((resolve, reject) => {
+      loader.load(
+        path + file,
+        (t) => {
+          t.colorSpace = SRGBColorSpace;
+          if (tiled) t.wrapS = t.wrapT = RepeatWrapping;
+          t.anisotropy = anisotropy;
+          resolve(t);
+        },
+        undefined,
+        reject,
+      );
+    });
+  return Promise.all([
+    load('architecture/interiors.webp', false),
+    load('architecture/metal.webp', true),
+    load('architecture/concrete.webp', true),
+    load('architecture/roof.webp', true),
+  ]).then(([interiors, metal, concrete, roof]) => ({ interiors, metal, concrete, roof }));
+}
+
+export class PlannedKit {
+  readonly material: FacadeMaterial;
+  private plans = new Map<string, BuildingPlan>();
+  private geometries = new Map<string, BufferGeometry>();
+  private colliders = new Map<string, BufferGeometry>();
+
+  constructor(
+    readonly seed: Seed,
+    textures: ArchitectureTextures,
+    environment: Texture,
+    time: { value: number },
+    night: boolean,
+  ) {
+    this.material = createFacadeMaterial({ ...textures, environment }, time, night);
+  }
+
+  plan(e: CatalogueEntry): BuildingPlan {
+    const key = catalogueKey(e);
+    let plan = this.plans.get(key);
+    if (!plan) this.plans.set(key, (plan = cataloguePlan(this.seed, e)));
+    return plan;
+  }
+
+  // the building's geometry: 0 far (silhouette, structure), 1 near (every prop)
+  geometry(e: CatalogueEntry, detail: 0 | 1): BufferGeometry {
+    const key = catalogueKey(e) + '/' + detail;
+    let g = this.geometries.get(key);
+    if (!g) this.geometries.set(key, (g = buildBuildingGeometry(this.plan(e), detail)));
+    return g;
+  }
+
+  // the plan's collision boxes as one mesh geometry with a BVH
+  collision(e: CatalogueEntry): BufferGeometry {
+    const key = catalogueKey(e);
+    let g = this.colliders.get(key);
+    if (!g) {
+      const p: number[] = [];
+      for (const b of this.plan(e).colliders) {
+        const c = [
+          [b.x0, b.y0, b.z0],
+          [b.x1, b.y0, b.z0],
+          [b.x1, b.y1, b.z0],
+          [b.x0, b.y1, b.z0],
+          [b.x0, b.y0, b.z1],
+          [b.x1, b.y0, b.z1],
+          [b.x1, b.y1, b.z1],
+          [b.x0, b.y1, b.z1],
+        ];
+        for (const [a, bb, cc, d] of [
+          [0, 3, 2, 1],
+          [4, 5, 6, 7],
+          [0, 1, 5, 4],
+          [3, 7, 6, 2],
+          [0, 4, 7, 3],
+          [1, 2, 6, 5],
+        ]) {
+          p.push(...c[a], ...c[bb], ...c[cc], ...c[a], ...c[cc], ...c[d]);
+        }
+      }
+      g = new BufferGeometry();
+      g.setAttribute('position', new Float32BufferAttribute(p, 3));
+      g.computeBoundingSphere();
+      g.computeBoundsTree();
+      this.colliders.set(key, g);
+    }
+    return g;
+  }
+
+  dispose(): void {
+    for (const g of [...this.geometries.values(), ...this.colliders.values()]) g.dispose();
+    this.material.dispose();
+  }
+}

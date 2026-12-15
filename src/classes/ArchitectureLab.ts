@@ -8,7 +8,7 @@
 // stand in for the district lights. Camera poses are separate from world
 // generation: they only read the plan's bounds.
 
-import { Matrix4, Mesh, PointLight, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector3 } from 'three';
+import { Matrix4, Mesh, PointLight, Vector3 } from 'three';
 import type { BufferGeometry, Material, Scene, Texture } from 'three';
 import { generateBuildingPlan, type BuildingPlan, type PlanOverrides } from '../generation/buildingPlan.ts';
 import { CELL_SIZE, CITY_BLOCK_SIZE, ROAD_WIDTH } from '../generation/world.ts';
@@ -16,40 +16,13 @@ import { hashFloat, type Seed } from '../hash.ts';
 import { createFacadeMaterial, type FacadeMaterial } from '../rendering/facade.ts';
 import type { LabSettings, LabView, StartView } from '../settings.ts';
 import { buildBuildingGeometry } from './BuildingKit.ts';
+import { loadArchitectureTextures, type ArchitectureTextures } from './PlannedKit.ts';
 import type { InstanceHandle, InstancesLike } from './WorldContext.ts';
 import type { RoadKit } from './RoadKit.ts';
 
-export interface LabTextures {
-  interiors: Texture;
-  metal: Texture;
-  concrete: Texture;
-  roof: Texture;
-}
-
-// Loads the lab's textures; only the lab route fetches them.
-export function loadLabTextures(path: string, anisotropy = 8): Promise<LabTextures> {
-  const loader = new TextureLoader();
-  const load = (file: string, tiled: boolean) =>
-    new Promise<Texture>((resolve, reject) => {
-      loader.load(
-        path + file,
-        (t) => {
-          t.colorSpace = SRGBColorSpace;
-          if (tiled) t.wrapS = t.wrapT = RepeatWrapping;
-          t.anisotropy = anisotropy;
-          resolve(t);
-        },
-        undefined,
-        reject,
-      );
-    });
-  return Promise.all([
-    load('architecture/interiors.webp', false),
-    load('architecture/metal.webp', true),
-    load('architecture/concrete.webp', true),
-    load('architecture/roof.webp', true),
-  ]).then(([interiors, metal, concrete, roof]) => ({ interiors, metal, concrete, roof }));
-}
+export type LabTextures = ArchitectureTextures;
+// Loads the lab's textures (the same as the city's planned buildings).
+export const loadLabTextures = loadArchitectureTextures;
 
 // a camera pose in world units, degrees
 export interface LabPose extends StartView {

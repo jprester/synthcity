@@ -75,6 +75,14 @@ const vertexHooks = /* glsl */ `
   vZone = aZone;
   vWin = aWin;
   vStyle = aStyle;
+  #ifdef USE_INSTANCING_COLOR
+    // city instances: the pool's brightness is a per-instance seed, so copies
+    // of one catalogue plan light different rooms (and never tint the albedo)
+    float instSeed = floor(instanceColor.r * 997.);
+    vZone.w = aZone.w + instSeed;
+    vStyle.z = aStyle.z + instSeed * .37;
+    vColor = vColor * 0. + 1.;
+  #endif
   mat4 toWorld = modelMatrix;
   #ifdef USE_INSTANCING
     toWorld = modelMatrix * instanceMatrix;

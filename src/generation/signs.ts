@@ -63,10 +63,15 @@ export interface FacadeRect {
 // rects: flat walls for posters and neon; banners: tall walls, ribbed facades
 // measured at their front; screens: a tower's outer faces, where big screens
 // hang on frames (all from scripts/assets/extract_facades.mjs)
-export const FACADES = facadeData as unknown as Record<
-  string,
-  { height: number; rects: FacadeRect[]; banners: FacadeRect[]; screens: FacadeRect[] }
->;
+// A building's sign walls: from the model scans, or from a building plan
+// (src/generation/cityPlan.ts).
+export interface SignWalls {
+  height: number;
+  rects: FacadeRect[];
+  banners: FacadeRect[];
+  screens: FacadeRect[];
+}
+export const FACADES = facadeData as unknown as Record<string, SignWalls>;
 // normals are stored rounded; make them unit length again
 for (const { rects, banners, screens } of Object.values(FACADES)) {
   for (const r of [...rects, ...banners, ...screens]) {
@@ -128,6 +133,38 @@ export const SIGN_LAYOUT = {
   },
 };
 
+// The layout with every length multiplied by k (fractions, chances and
+// counts stay).
+function scaledLayout(k: number): typeof SIGN_LAYOUT {
+  const L = SIGN_LAYOUT;
+  const r = (v: [number, number]): [number, number] => [v[0] * k, v[1] * k];
+  return {
+    ...L,
+    margin: L.margin * k,
+    neon: {
+      ...L.neon,
+      size: r(L.neon.size),
+      zoneCap: L.neon.zoneCap * k,
+      skyscraper: { ...L.neon.skyscraper, zoneCap: L.neon.skyscraper.zoneCap * k },
+    },
+    blade: { ...L.blade, footprint: L.blade.footprint * k, street: L.blade.street * k },
+    poster: {
+      ...L.poster,
+      height: r(L.poster.height),
+      skyscraperHeight: r(L.poster.skyscraperHeight),
+      minHeight: L.poster.minHeight * k,
+      spacing: L.poster.spacing * k,
+    },
+    banner: {
+      ...L.banner,
+      minBuilding: L.banner.minBuilding * k,
+      minWall: L.banner.minWall * k,
+      maxHeight: L.banner.maxHeight * k,
+      minHeight: L.banner.minHeight * k,
+    },
+  };
+}
+
 // a framed screen may stand this far in front of the building (see the extractor)
 const SCREEN_DEPTH = 12;
 
@@ -181,9 +218,11 @@ export function placeSigns(
   district: DistrictStyle,
   bannersOnly = false,
   keepClear: [number, number] | null = null, // world normal of a face to leave free (light bars)
+  walls: SignWalls | null = null, // instead of the model's scanned walls
+  scale = 1, // sign sizes and spacing (planned buildings are drawn at human scale)
 ): void {
   const start = out.length;
-  placeOnWalls(out, building, seed, district, bannersOnly, keepClear);
+  placeOnWalls(out, building, seed, district, bannersOnly, keepClear, walls, scale);
   // videos and effects: hashes of each sign's own position, apart from the placement stream
   for (let i = start; i < out.length; i++) {
     useVideo(seed, out[i]);
@@ -257,20 +296,23 @@ function placeOnWalls(
   district: DistrictStyle,
   bannersOnly: boolean,
   keepClear: [number, number] | null,
+  walls: SignWalls | null,
+  scale: number,
 ): void {
-  const facades = FACADES[building.model];
+  const facades = walls ?? FACADES[building.model];
   if (!facades) return;
+  const L = scale === 1 ? SIGN_LAYOUT : scaledLayout(scale);
   const random = hashRandom(seed, building.x, building.z, 'signs');
   const height = facades.height * building.scaleY;
   // skyscrapers lead with big picture ads; neon stays small and low
-  const tall = height >= SIGN_LAYOUT.banner.minBuilding;
+  const tall = height >= L.banner.minBuilding;
   // skip walls facing the same way as a face that must stay clear
   const facesAway = (rect: FacadeRect) => {
     if (!keepClear) return false;
     const [wx, wz] = worldDir(building, rect.n);
     return wx * keepClear[0] + wz * keepClear[1] > 0.95;
   };
-  const { margin } = SIGN_LAYOUT;
+  const { margin } = L;
   // the building's block, to tell walls facing a street from walls facing a neighbour
   const bx = Math.floor(building.x / CELL_SIZE) * CELL_SIZE;
   const bz = Math.floor(building.z / CELL_SIZE) * CELL_SIZE;
@@ -297,7 +339,7 @@ function placeOnWalls(
   // footprint, from the wall out to reach, in each banner's frame.
   const bladeHitsBanner = (rect: FacadeRect, s: number, y0: number, y1: number, reach: number) => {
     const [nx, nz] = rect.n;
-    const half = SIGN_LAYOUT.blade.footprint / 2;
+    const half = L.blade.footprint / 2;
     // corners of the footprint (model space): along the wall +-half, out 0..reach
     const corners = [-half, half].flatMap((ds) =>
       [0, reach].map((out) => [nx * (rect.d + out) - nz * (s + ds), nz * (rect.d + out) + nx * (s + ds)]),
@@ -316,7 +358,7 @@ function placeOnWalls(
     });
   };
 
-  const bn = SIGN_LAYOUT.banner;
+  const bn = L.banner;
   if (height >= bn.minBuilding) {
     // framed screens on the tower's outer faces first, then the ribbed walls
     for (const rect of [...facades.screens, ...facades.banners]) {
@@ -371,7 +413,7 @@ function placeOnWalls(
     ];
 
     // big posters in the middle band: a chance per ~spacing units of it
-    const p = SIGN_LAYOUT.poster;
+    const p = L.poster;
     const py0 = Math.max(wall[2], height * p.zone[0]);
     const py1 = Math.min(wall[3], height * p.zone[1]);
     const chances = Math.max(1, Math.floor((py1 - py0) / p.spacing));
@@ -392,8 +434,8 @@ function placeOnWalls(
     }
 
     // small neon shop signs low on the building; on street walls some stick out
-    const n = SIGN_LAYOUT.neon;
-    const bl = SIGN_LAYOUT.blade;
+    const n = L.neon;
+    const bl = L.blade;
     const top = Math.min(wall[3], height * n.zone[1], tall ? n.skyscraper.zoneCap : n.zoneCap);
     const bottom = Math.max(wall[2], height * n.zone[0]);
     const expected = ((tall ? n.skyscraper.density : 1) * district.neonSigns * wallWidth) / 100;
