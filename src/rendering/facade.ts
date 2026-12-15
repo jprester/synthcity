@@ -565,11 +565,15 @@ const surfaces = /* glsl */ `
       S.albedo = metalC * .7;
       S.rough = .5;
       S.metal = .5;
-      // sparse recessed downlights, some off
+      // sparse recessed downlights (9 cm), some off. Energy-conserving: once
+      // a spot is smaller than the pixel it spreads over it and dims, then
+      // fades to the grid's mean, so distant soffits never sparkle
       vec2 sc = floor(p / 4.8);
       vec2 spot = abs(fract(p / 4.8) - .5) * 4.8;
       float on = step(.45, hash3(vec3(sc, vStyle.z + 3.)));
-      float lamp = (1. - smoothstep(.09, .09 + pix, length(spot))) * on;
+      float R = max(.09, pix * 1.5);
+      float lamp = (1. - smoothstep(R * .6, R, length(spot))) * (.09 * .09) / (R * R) * on;
+      lamp = mix(lamp, .55 * 3.1416 * .09 * .09 / (4.8 * 4.8), smoothstep(1.2, 2.4, pix));
       S.emit = lamp * vec3(1., .74, .45) * 2.2;
     } else if (role == 6) {
       S.albedo = vec3(.8);

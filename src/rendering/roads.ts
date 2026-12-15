@@ -167,10 +167,17 @@ export function roadMaterial(clock: { readonly value: number }, cars = false) {
       }
       // lamps on the body's end faces (|z| = 2.2); the geometry of
       // westbound and southbound lanes is turned, so its front is -z
-      if(vPart.x==0. && abs(vLocal.y)>2.19 && abs(vHeight-.71)<.135){
+      // Box-filtered over the pixel footprint, so a distant lamp gives its
+      // share of the pixel instead of all or nothing (which flickered as
+      // rows of cars moved across pixels).
+      if(vPart.x==0. && abs(vLocal.y)>2.19){
         bool ahead=vLocal.y*vPart.y>0.;
-        if(ahead && abs(across-.61)<.25) paint=vec3(.54,.91,1.23);
-        if(!ahead && abs(across-.61)<.31) paint=vec3(1.6,.001,.0005);
+        float fx=max(fwidth(across),1e-4);
+        float fy=max(fwidth(vHeight),1e-4);
+        float h=ahead?.25:.31;
+        float lx=clamp((min(h,across-.61+fx*.5)-max(-h,across-.61-fx*.5))/fx,0.,1.);
+        float ly=clamp((min(.135,vHeight-.71+fy*.5)-max(-.135,vHeight-.71-fy*.5))/fy,0.,1.);
+        paint=mix(paint,(ahead?vec3(.54,.91,1.23):vec3(1.6,.001,.0005)),lx*ly);
       }
       diffuseColor.rgb=paint;
     `

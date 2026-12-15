@@ -240,8 +240,14 @@ export class Game {
     // ?hold=1 (capture harness): wait to be launched, so the harness can
     // reseed Math.random first and every capture starts from the same state
     if (userSettings.hold) {
-      const w = window as unknown as { __synthcityLaunch?: () => void; __synthcityReady?: boolean };
+      const w = window as unknown as {
+        __synthcityLaunch?: () => void;
+        __synthcityReady?: boolean;
+        __synthcityGame?: Game;
+      };
       w.__synthcityLaunch = () => this.onEnterClick();
+      // for motion tests: scripts can move the player between frames
+      w.__synthcityGame = this;
       w.__synthcityReady = true;
       setBootStatus('ready');
       return;
