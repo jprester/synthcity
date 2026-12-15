@@ -3,6 +3,10 @@
 // samples the ?stats=1 overlay once a second.
 //
 //   npm run perf [-- --seed 9746 --mode drive --seconds 20 --width 1920 --height 1080 --device 2 --dpr 1.25 --headed 1 --look cinematic --rain 1]
+//   npm run perf -- --mode freeroam --look cinematic --query "scene=architecture-lab&labView=street"
+//
+// --query: extra query parameters, e.g. the architecture lab and its pose
+// (check the stats overlay's last line names the lab).
 //
 // --device: the browser's device pixel ratio (2 is a Retina screen); --dpr: the
 // game's pixel ratio cap (?dpr=, default the game's own). The frame rate cap is
@@ -53,15 +57,18 @@ try {
   await page.route('https://fonts.*/**', (r) => r.abort());
   const dpr = args.dpr ? `&dpr=${args.dpr}` : '';
   const rain = args.rain ? `&rain=${args.rain}` : '';
+  const extra = args.query ? `&${args.query}` : '';
   await page.goto(
-    `http://localhost:${PORT}/?seed=${seed}&mode=${mode}&music=0&sfx=0&stats=1&fps=0&look=${args.look || 'classic'}${dpr}${rain}`,
+    `http://localhost:${PORT}/?seed=${seed}&mode=${mode}&music=0&sfx=0&stats=1&fps=0&look=${args.look || 'classic'}${dpr}${rain}${extra}`,
   );
   const renderer = await page.evaluate(() => {
     const c = document.createElement('canvas').getContext('webgl2');
     const ext = c.getExtension('WEBGL_debug_renderer_info');
     return ext ? c.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unknown';
   });
-  console.log(`GPU: ${renderer}  viewport ${viewport.width}x${viewport.height}  seed ${seed} ${mode}`);
+  console.log(
+    `GPU: ${renderer}  viewport ${viewport.width}x${viewport.height}  seed ${seed} ${mode} ${args.query || ''}`,
+  );
 
   await page.waitForSelector('#enterBtn', { state: 'visible', timeout: 180_000 });
   await page.click('#enterBtn');

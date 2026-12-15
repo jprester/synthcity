@@ -18,8 +18,21 @@
 //   at=<x>,<z>              start position (world units); freeroam also takes
 //   alt=<y> yaw=<deg> pitch=<deg>   height and view direction (yaw 0 looks along -z)
 //   videos=0                video ads hold their first frame (deterministic captures)
+//
+// Architecture lab (SynthCity 2.0 procedural buildings, see docs/ARCHITECTURE_LAB.md):
+//   scene=architecture-lab  one generated tower on a test lot instead of the city
+//   family=corporate|industrial|residential
+//   labView=detail|street|skyline|roof   camera pose framed on the tower (at/alt/yaw/pitch win)
+//   floors=<int> bay=<metres> recess=<metres> shape=narrow|broad   plan overrides
+//   context=0|1             seeded surrounding towers (default 1)
+//   traffic=0|1             flying traffic in the lab (default 1)
+//   debug=role|aperture|emission|room|occupancy   facade debug view
+//   detail=0|1|2            force the window detail level (0 far, 1 mid, 2 near)
+//   occupancy=<0..2> interior=<metres> gain=<float>   facade shading
+//   reference=legacy        an existing city tower at the same spot, for A/B
 
 import type { Seed } from './hash.ts';
+import { FAMILY_NAMES, type FamilyName } from './generation/buildingFamilies.ts';
 
 export type Mode = 'drive' | 'freeroam';
 export type WindshieldShader = 'simple' | 'advanced';
@@ -32,6 +45,29 @@ export interface StartView {
   alt?: number;
   yaw?: number; // degrees
   pitch?: number; // degrees, negative looks down
+}
+
+export type SceneName = 'city' | 'architecture-lab';
+export type LabView = 'detail' | 'street' | 'skyline' | 'roof';
+export const LAB_VIEWS: readonly LabView[] = ['detail', 'street', 'skyline', 'roof'];
+export const LAB_DEBUG_VIEWS = ['role', 'aperture', 'emission', 'room', 'occupancy'] as const;
+export type LabDebugView = (typeof LAB_DEBUG_VIEWS)[number];
+
+export interface LabSettings {
+  family: FamilyName;
+  view: LabView;
+  floors?: number;
+  bayPitch?: number;
+  recess?: number;
+  silhouette?: 'narrow' | 'broad';
+  context: boolean;
+  traffic: boolean;
+  debug?: LabDebugView;
+  detail?: number;
+  occupancy?: number;
+  interiorDepth?: number;
+  windowGain?: number;
+  reference?: 'legacy';
 }
 
 export interface UserSettings {
@@ -51,6 +87,8 @@ export interface UserSettings {
   environment?: EnvironmentName;
   view?: StartView;
   stillVideos?: boolean;
+  scene?: SceneName;
+  lab?: LabSettings;
 }
 
 export const curatedWorldSeeds = [9746, 6362, 4217, 5794];
@@ -92,5 +130,39 @@ export function applyQueryParams(search = window.location.search): UserSettings 
       q.has(key) && Number.isFinite(Number(q.get(key))) ? Number(q.get(key)) : undefined;
     userSettings.view = { x: at[0], z: at[1], alt: num('alt'), yaw: num('yaw'), pitch: num('pitch') };
   }
+  if (q.get('scene') === 'architecture-lab') {
+    userSettings.scene = 'architecture-lab';
+    userSettings.lab = labSettings(q);
+    // the lab is inspected on foot by default
+    userSettings.mode ??= 'freeroam';
+  }
   return userSettings;
+}
+
+// a finite number within [min, max], or undefined
+function bounded(q: URLSearchParams, key: string, min: number, max: number): number | undefined {
+  if (!q.has(key) || q.get(key) === '') return undefined;
+  const v = Number(q.get(key));
+  return Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : undefined;
+}
+
+export function labSettings(q: URLSearchParams): LabSettings {
+  const detail = bounded(q, 'detail', 0, 2);
+  const floors = bounded(q, 'floors', 6, 120);
+  return {
+    family: oneOf(q.get('family'), FAMILY_NAMES) ?? 'corporate',
+    view: oneOf(q.get('labView'), LAB_VIEWS) ?? 'street',
+    floors: floors === undefined ? undefined : Math.round(floors),
+    bayPitch: bounded(q, 'bay', 1.8, 6),
+    recess: bounded(q, 'recess', 0, 0.8),
+    silhouette: oneOf(q.get('shape'), ['narrow', 'broad'] as const),
+    context: q.get('context') !== '0',
+    traffic: q.get('traffic') !== '0',
+    debug: oneOf(q.get('debug'), LAB_DEBUG_VIEWS),
+    detail: detail === undefined ? undefined : Math.round(detail),
+    occupancy: bounded(q, 'occupancy', 0, 2),
+    interiorDepth: bounded(q, 'interior', 2, 14),
+    windowGain: bounded(q, 'gain', 0, 4),
+    reference: q.get('reference') === 'legacy' ? 'legacy' : undefined,
+  };
 }

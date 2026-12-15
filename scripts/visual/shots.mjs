@@ -152,3 +152,15 @@ for (const [name, at, alt, yaw, pitch] of [
     frames: [1],
   });
 }
+
+// Architecture lab (SynthCity 2.0): the generated corporate tower at its four
+// framed poses. No skip=1 here: the capture waits for the launch button.
+for (const labView of ['detail', 'street', 'skyline', 'roof']) {
+  SHOTS.push({
+    name: 'lab-corporate-' + labView,
+    mode: 'freeroam',
+    seed: 9746,
+    view: { scene: 'architecture-lab', family: 'corporate', labView, look: 'cinematic' },
+    frames: [1],
+  });
+}

@@ -63,6 +63,7 @@ import { userSettings } from './settings.ts';
 import type { EnvironmentName, Mode, StartView, WindshieldShader } from './settings.ts';
 import type { Seed } from './hash.ts';
 import type { CityLight, WorldContext } from './classes/WorldContext.ts';
+import type { ArchitectureLab, LabTextures } from './classes/ArchitectureLab.ts';
 import { setColor, newLine, write, showCredits } from './ui/terminal.ts';
 import { StatsOverlay } from './ui/stats.ts';
 import { setCrashMessage } from './ui/hud.ts';
@@ -90,6 +91,7 @@ export interface GameSettings {
   cinematic: boolean;
   rain: number; // 0 (dry) to 1; Cinematic Night only
   stats: boolean;
+  lab: boolean; // ?scene=architecture-lab: one generated tower instead of the city
 }
 
 // GPU cost grows with the pixels drawn: every post-processing pass (fog, FXAA,
@@ -157,9 +159,14 @@ export class Game {
   cityLights: CityLight[] = [];
   instances!: InstancePool;
   districtNoise!: Perlin;
-  generatorCityBlock!: Generator<WorldContext>;
+  generatorCityBlock: Generator<WorldContext> | null = null;
   generatorCityLights: Generator<WorldContext> | null = null;
-  generatorTraffic!: Generator<WorldContext>;
+  generatorTraffic: Generator<WorldContext> | null = null;
+  // architecture lab (?scene=architecture-lab); its module and textures load
+  // only on that route
+  lab: ArchitectureLab | null = null;
+  labModule: typeof import('./classes/ArchitectureLab.ts') | null = null;
+  labTextures: LabTextures | null = null;
   stats: StatsOverlay | null = null;
   lastFrameTime: number | null = null; // rAF timestamp of the previous frame (ms)
   fadeTime = 0; // seconds since launch, for the fade-in
@@ -199,9 +206,24 @@ export class Game {
   }
 
   load(): void {
-    this.assets = new AssetManager({ environment: this.environment, onLoad: () => this.onLoad() });
+    // The lab's module and textures load alongside the city assets, so the
+    // launch button (and the first captured frame) waits for both.
+    let pending = userSettings.scene === 'architecture-lab' ? 2 : 1;
+    const done = () => {
+      if (--pending === 0) this.onLoad();
+    };
+    this.assets = new AssetManager({ environment: this.environment, onLoad: done });
     this.assets.setPath('assets/');
     this.assets.load();
+    if (pending === 2) {
+      import('./classes/ArchitectureLab.ts')
+        .then(async (module) => {
+          this.labModule = module;
+          this.labTextures = await module.loadLabTextures('assets/');
+          done();
+        })
+        .catch((e) => console.error('Architecture lab failed to load', e));
+    }
   }
 
   onLoad(): void {
@@ -241,6 +263,7 @@ export class Game {
       cinematic: this.environment.name === 'night' && !!userSettings.cinematic,
       rain: 0,
       stats: userSettings.stats ?? false,
+      lab: userSettings.scene === 'architecture-lab' && !!userSettings.lab,
     };
 
     const { cinematic, mode } = this.settings;
@@ -494,19 +517,21 @@ export class Game {
       time: this.assets.time,
     };
 
-    this.generatorCityBlock = new Generator({
-      camera: this.player.camera,
-      cell_size: CELL_SIZE,
-      cell_count: 40,
-      // A step spawns a row of up to 40 blocks (about 0.2 ms each); spread
-      // it over frames, nearest first. The row is far out in the haze.
-      spawn_budget: 6,
-      spawn_obj: GeneratorItem_CityBlock,
-      context: world,
-    });
+    if (this.settings.lab) this.createLab(world);
+    else
+      this.generatorCityBlock = new Generator({
+        camera: this.player.camera,
+        cell_size: CELL_SIZE,
+        cell_count: 40,
+        // A step spawns a row of up to 40 blocks (about 0.2 ms each); spread
+        // it over frames, nearest first. The row is far out in the haze.
+        spawn_budget: 6,
+        spawn_obj: GeneratorItem_CityBlock,
+        context: world,
+      });
 
     this.generatorCityLights = null;
-    if (this.environment.cityLights) {
+    if (this.environment.cityLights && !this.settings.lab) {
       // create lights
       for (let i = 0; i < 10; i++) {
         const light = new PointLight(0x000000, 100, 2000);
@@ -528,14 +553,16 @@ export class Game {
       });
     }
 
-    this.generatorTraffic = new Generator({
-      camera: this.player.camera,
-      cell_size: CELL_SIZE,
-      cell_count: 12,
-      debug: false,
-      spawn_obj: GeneratorItem_Traffic,
-      context: world,
-    });
+    if (!this.settings.lab || userSettings.lab?.traffic) {
+      this.generatorTraffic = new Generator({
+        camera: this.player.camera,
+        cell_size: CELL_SIZE,
+        cell_count: 12,
+        debug: false,
+        spawn_obj: GeneratorItem_Traffic,
+        context: world,
+      });
+    }
 
     /*----- animate -----*/
 
@@ -568,6 +595,54 @@ export class Game {
     this.controls.addEventListener('unlock', () => this.onControlsUnlock());
   }
 
+  // The architecture lab replaces the city block and district light
+  // generators. Its camera pose frames the generated tower unless the URL
+  // gives a start view.
+  createLab(world: WorldContext): void {
+    const module = this.labModule!;
+    const settings = userSettings.lab!;
+    this.lab = new module.ArchitectureLab({
+      scene: this.scene,
+      seed: this.settings.worldSeed,
+      settings,
+      textures: this.labTextures!,
+      environment: this.assets.getTexture('env_night'),
+      time: this.assets.time,
+      night: this.environment.name === 'night',
+      instances: this.instances,
+      ground: { geometry: this.assets.getModel('ground'), material: this.assets.getMaterial('ground') },
+      roads: world.roads,
+      legacy:
+        settings.reference === 'legacy'
+          ? {
+              geometry: this.assets.getModel('skyscraper_01'),
+              material: this.assets.getMaterial('building_01'),
+            }
+          : undefined,
+    });
+    if (this.player instanceof Player) this.player.min_height = 1.5;
+    if (!userSettings.view) this.applyLabPose(settings.view);
+    console.log('Game: ' + this.lab.info());
+  }
+
+  // moves the camera to one of the lab's framed poses
+  applyLabPose(view: import('./settings.ts').LabView): void {
+    if (!this.lab) return;
+    const pose = this.lab.pose(view);
+    if (this.player instanceof Player) this.player.body.position.set(pose.x, pose.alt, pose.z);
+    this.applyStartView(pose);
+    if (userSettings.fov === undefined) {
+      this.player.camera.fov = this.player.camera_fov_to = pose.fov;
+      this.player.camera.updateProjectionMatrix();
+    }
+    if (this.player instanceof Player) this.player.camera.position.copy(this.player.body.position);
+    const f = (v: number) => String(Math.round(v * 100) / 100);
+    console.log(
+      `Game: lab pose ${view}: seed=${String(this.settings.worldSeed)}&at=${f(pose.x)},${f(pose.z)}` +
+        `&alt=${f(pose.alt)}&yaw=${f(pose.yaw)}&pitch=${f(pose.pitch)}&fov=${f(pose.fov)}`,
+    );
+  }
+
   // ?at=&alt=&yaw=&pitch=: start somewhere else (manual testing, shared views)
   applyStartView(view: StartView): void {
     const player = this.player;
@@ -585,6 +660,7 @@ export class Game {
   // camera position and district kind, for the stats overlay
   whereInfo(): string {
     const p = this.player.camera.position;
+    if (this.lab) return `at ${Math.round(p.x)},${Math.round(p.z)} alt ${p.y.toFixed(1)}  ${this.lab.info()}`;
     const kind = districtKindAt(this.districtNoise, p.x, p.z);
     return `at ${Math.round(p.x)},${Math.round(p.z)} alt ${Math.round(p.y)}  district: ${kind}`;
   }
@@ -742,9 +818,9 @@ export class Game {
 
     this.assets.time.value += worldK / 60;
     this.trackCameraVelocity(worldK);
-    this.generatorCityBlock.update(worldK);
+    if (this.generatorCityBlock !== null) this.generatorCityBlock.update(worldK);
     if (this.generatorCityLights !== null) this.generatorCityLights.update(worldK);
-    this.generatorTraffic.update(worldK);
+    if (this.generatorTraffic !== null) this.generatorTraffic.update(worldK);
 
     // render
 

@@ -35,6 +35,18 @@ Every link skips the boot terminal and mutes the audio. Drop `&music=0&sfx=0` to
 - [Office windows](http://localhost:5173/?look=cinematic&mode=freeroam&seed=9746&at=278,33&alt=183&yaw=-51&pitch=14&fov=53&skip=1&music=0&sfx=0)
 - [Day environment](http://localhost:5173/?env=day&mode=freeroam&seed=9746&skip=1&music=0&sfx=0)
 
+### Architecture lab (SynthCity 2.0)
+
+One procedurally generated tower on a test lot, framed at four poses ([brief](ARCHITECTURE_LAB.md)). The tweak panel's **Architecture lab** folder switches poses, rebuilds the tower (floors, bay pitch, recess, silhouette), tunes the glass and occupancy, shows debug views and copies a URL of the current view.
+
+- [Street](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=street) · [Detail](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=detail) · [Skyline](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=skyline) · [Roof](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=roof)
+- [Detail in rain](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=detail&rain=1) · [Street by day](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&env=day&skip=1&gui=1&music=0&sfx=0&videos=0&labView=street)
+- Another seed: [4217](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=4217&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=skyline) · [6362](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=6362&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=skyline)
+- Debug: [raw emission at the roof](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=roof&debug=emission) · [surface roles](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=street&debug=role) · [room ids](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=detail&debug=room)
+- A/B: [an existing city tower fitted to the same bounds](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&look=cinematic&skip=1&gui=1&music=0&sfx=0&videos=0&labView=skyline&reference=legacy)
+
+Lab parameters: `scene=architecture-lab`, `family=corporate|industrial|residential`, `labView=detail|street|skyline|roof`, plan overrides `floors`, `bay`, `recess`, `shape=narrow|broad`, `context=0` (no surrounding towers), `traffic=0`, `debug=role|aperture|emission|room|occupancy`, `detail=0|1|2` (force window detail), shading `occupancy`, `interior` (room depth, m), `gain` (window light), `reference=legacy`. Explicit `at`, `alt`, `yaw`, `pitch` and `fov` override the pose; the console prints each pose's effective link.
+
 ## Query parameters
 
 | Parameter    | Values                    | What it does                                                          |

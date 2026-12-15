@@ -20,6 +20,7 @@ class Player implements LookingPlayer {
 
   player_height = 250; // 1.67
   max_height = 1800; // enough clearance to inspect the tallest rooftops
+  min_height = 15; // the architecture lab walks the street at eye level
   mouse_sensitivity = 0.00125; //0.002;
   look_smooth = 0.15; //0.075;
   look_roll_factor = 0.1;
@@ -114,8 +115,8 @@ class Player implements LookingPlayer {
     /*--- UPDATE POSITION ---*/
 
     // x, z
-    this.body.position.x += this.velocity.x * (this.body.position.y * 0.01) * k;
-    this.body.position.z += this.velocity.z * (this.body.position.y * 0.01) * k;
+    this.body.position.x += this.velocity.x * (Math.max(this.body.position.y, 15) * 0.01) * k;
+    this.body.position.z += this.velocity.z * (Math.max(this.body.position.y, 15) * 0.01) * k;
 
     // y
     if (this.controller.key_r) {
@@ -124,7 +125,7 @@ class Player implements LookingPlayer {
     if (this.controller.key_f) {
       this.body.position.y = this.body.position.y / decay(1.02, k);
     }
-    if (this.body.position.y < 15) this.body.position.y = 15;
+    if (this.body.position.y < this.min_height) this.body.position.y = this.min_height;
     if (this.body.position.y > this.max_height) this.body.position.y = this.max_height;
 
     /*--- UPDATE AUDIO ---*/

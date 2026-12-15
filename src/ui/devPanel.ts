@@ -17,6 +17,7 @@ import {
 import type { Fog, Material, MeshPhongMaterial, PointLight } from 'three';
 import type { AssetManager } from '../classes/AssetManager.ts';
 import type { Game } from '../Game.ts';
+import { LAB_DEBUG_VIEWS, userSettings, type LabDebugView, type LabView } from '../settings.ts';
 
 const materialsMatching = <M extends Material = MeshPhongMaterial>(
   assets: AssetManager,
@@ -67,6 +68,10 @@ export function createDevPanel(game: Game): GUI {
   launchFolder.add(launch, 'rain', 0, 1, 0.05).name('rain (cinematic)');
   launchFolder.add(launch, 'reload').name('reload with these');
   if (params.get('skip') == '1') launchFolder.close();
+
+  /*----- architecture lab -----*/
+
+  const labFolder = game.lab ? createLabFolder(gui, game) : null;
 
   /*----- simulation -----*/
 
@@ -242,6 +247,89 @@ export function createDevPanel(game: Game): GUI {
 
   // start collapsed except the most used folders
   for (const folder of [launchFolder, skyFolder, lights, glow]) folder.close();
+  if (labFolder) for (const folder of [post, perf, sim]) folder.close();
 
   return gui;
+}
+
+// Lab controls: structural changes rebuild the tower when the slider is
+// released; shading changes are uniforms. "copy URL" reproduces the current
+// adjustments and camera.
+function createLabFolder(gui: GUI, game: Game): GUI {
+  const lab = game.lab!;
+  const settings = userSettings.lab!;
+  const facade = lab.material.facade;
+  const plan = lab.plan;
+  const folder = gui.addFolder('Architecture lab');
+  const state = {
+    family: settings.family,
+    seed: String(game.settings.worldSeed),
+    pose: settings.view,
+    floors: plan.tiers.filter((t) => t.kind === 'section' && t.stack === 1).reduce((n, t) => n + t.floors, 0),
+    bay: plan.bayPitch,
+    recess: plan.recess,
+    shape: plan.silhouette,
+    debug: settings.debug ?? 'off',
+    detail: settings.detail ?? -1,
+    relaunch() {
+      const q = new URLSearchParams(window.location.search);
+      q.set('family', state.family);
+      q.set('seed', state.seed);
+      for (const key of ['floors', 'bay', 'recess', 'shape', 'at', 'alt', 'yaw', 'pitch']) q.delete(key);
+      window.location.search = q.toString();
+    },
+    copyUrl() {
+      const q = new URLSearchParams(window.location.search);
+      const c = game.player.camera;
+      const dir = c.getWorldDirection(c.position.clone());
+      q.set('floors', String(state.floors));
+      q.set('bay', state.bay.toFixed(2));
+      q.set('recess', state.recess.toFixed(2));
+      q.set('shape', state.shape);
+      q.set('occupancy', facade.occupancy.value.toFixed(2));
+      q.set('interior', facade.interiorDepth.value.toFixed(1));
+      q.set('gain', facade.windowGain.value.toFixed(2));
+      if (state.debug !== 'off') q.set('debug', state.debug);
+      else q.delete('debug');
+      if (state.detail >= 0) q.set('detail', String(state.detail));
+      else q.delete('detail');
+      q.set('at', `${c.position.x.toFixed(1)},${c.position.z.toFixed(1)}`);
+      q.set('alt', c.position.y.toFixed(1));
+      q.set('yaw', ((Math.atan2(dir.x, dir.z) * 180) / Math.PI).toFixed(1));
+      q.set('pitch', ((Math.asin(dir.y) * 180) / Math.PI).toFixed(1));
+      q.set('fov', String(Math.round(c.fov)));
+      const url = `${window.location.origin}${window.location.pathname}?${q}`;
+      console.log('Architecture lab view:\n' + url);
+      navigator.clipboard?.writeText(url).catch(() => {});
+    },
+  };
+  const rebuild = () =>
+    lab.rebuild({ floors: state.floors, bayPitch: state.bay, recess: state.recess, silhouette: state.shape });
+  folder.add(state, 'family', ['corporate', 'industrial', 'residential']).name('family (relaunch)');
+  folder.add(state, 'seed').name('seed (relaunch)');
+  folder.add(state, 'relaunch').name('relaunch with family + seed');
+  folder
+    .add(state, 'pose', ['detail', 'street', 'skyline', 'roof'])
+    .name('camera pose')
+    .onChange((view: LabView) => game.applyLabPose(view));
+  folder.add(state, 'floors', 6, 90, 1).name('floors above podium').onFinishChange(rebuild);
+  folder.add(state, 'bay', 1.8, 6, 0.05).name('bay pitch (m)').onFinishChange(rebuild);
+  folder.add(state, 'recess', 0, 0.8, 0.01).name('window recess (m)').onFinishChange(rebuild);
+  folder.add(state, 'shape', ['narrow', 'broad']).name('silhouette').onFinishChange(rebuild);
+  folder.add(facade.glassRoughness, 'value', 0, 0.6, 0.01).name('glass roughness');
+  folder.add(facade.occupancy, 'value', 0, 2, 0.01).name('occupancy');
+  folder.add(facade.interiorDepth, 'value', 2, 14, 0.1).name('interior depth (m)');
+  folder.add(facade.windowGain, 'value', 0, 4, 0.01).name('window light');
+  folder
+    .add(state, 'detail', { auto: -1, far: 0, mid: 1, near: 2 })
+    .name('window detail')
+    .onChange((v: number) => (facade.detail.value = v));
+  folder
+    .add(state, 'debug', ['off', ...LAB_DEBUG_VIEWS])
+    .name('debug view')
+    .onChange((v: string) => {
+      facade.debug.value = ['off', ...LAB_DEBUG_VIEWS].indexOf(v as LabDebugView);
+    });
+  folder.add(state, 'copyUrl').name('copy URL of this view');
+  return folder;
 }
