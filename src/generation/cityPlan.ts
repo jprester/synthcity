@@ -148,7 +148,13 @@ export function generatePlannedBlock(
   return objects;
 }
 
-// A wall or glazed run as a sign rectangle (plan space).
+// How far signs stand clear of a plan's surfaces: glazed runs carry fins (up
+// to 1.2 m), piers and slab edges in front of the glass; solid walls only
+// shallow trim. Signs then hang SIGN_LAYOUT.offset beyond this.
+const RUN_CLEARANCE = 1.6;
+const WALL_CLEARANCE = 0.4;
+
+// A wall or glazed run as a sign rectangle (plan space), pushed out by clear.
 function rectOf(
   face: {
     origin: [number, number, number];
@@ -158,13 +164,14 @@ function rectOf(
   },
   y0: number,
   y1: number,
+  clear: number,
 ): FacadeRect {
   const [nx, nz] = face.normal;
   const [ox, , oz] = face.origin;
   const t = [-nz, nx];
   const s0 = t[0] * ox + t[1] * oz;
   const s1 = t[0] * (ox + face.along[0] * face.length) + t[1] * (oz + face.along[1] * face.length);
-  return { n: [nx, nz], d: nx * ox + nz * oz, s0: Math.min(s0, s1), s1: Math.max(s0, s1), y0, y1 };
+  return { n: [nx, nz], d: nx * ox + nz * oz + clear, s0: Math.min(s0, s1), s1: Math.max(s0, s1), y0, y1 };
 }
 
 // Where signs may go on a plan: posters and neon on opaque walls and on the
@@ -180,13 +187,13 @@ export function signWalls(plan: BuildingPlan): SignWalls {
   for (const wall of plan.walls as Wall[]) {
     const height = wall.height;
     if (wall.length < 6 || height < 3) continue;
-    const rect = rectOf(wall, wall.y0, wall.y0 + height);
+    const rect = rectOf(wall, wall.y0, wall.y0 + height, WALL_CLEARANCE);
     rects.push(rect);
     if (height > 40 && wall.length > 12) banners.push(rect);
   }
   for (const run of plan.runs as FacadeRun[]) {
     if (!ground.has(run.tier)) continue;
-    rects.push(rectOf(run, run.y0, run.y0 + run.floors * run.floorHeight));
+    rects.push(rectOf(run, run.y0, run.y0 + run.floors * run.floorHeight, RUN_CLEARANCE));
   }
   if (plan.family === 'corporate') {
     // the blades' side faces above the podium, as one tall screen wall per face
@@ -195,7 +202,7 @@ export function signWalls(plan: BuildingPlan): SignWalls {
       if (runs.length === 0) continue;
       const y0 = Math.min(...runs.map((r) => r.y0));
       const y1 = Math.max(...runs.map((r) => r.y0 + r.floors * r.floorHeight));
-      if (y1 - y0 > 60) screens.push(rectOf(runs[0], y0 + (y1 - y0) * 0.35, y1));
+      if (y1 - y0 > 60) screens.push(rectOf(runs[0], y0 + (y1 - y0) * 0.35, y1, RUN_CLEARANCE));
     }
   }
   return { height: plan.bounds.y1, rects, banners, screens };

@@ -13,6 +13,7 @@ import {
   MeshStandardMaterial,
   MeshPhysicalMaterial,
   AdditiveBlending,
+  NormalBlending,
   DoubleSide,
 } from 'three';
 
@@ -286,7 +287,11 @@ class AssetManager {
 
     // wall signs: one material per art atlas; each sign instance samples its
     // own art rectangle (src/rendering/adArt.ts). Emission only: a black diffuse colour keeps the
-    // district lights from washing every panel in their colour.
+    // district lights from washing every panel in their colour. Neon is
+    // additive (tubes on a black ground); picture ads are opaque panels, so
+    // glass facades and lit rooms behind them never show through. A depth
+    // bias keeps every sign in front of its wall at any distance (the wall is
+    // within the depth buffer's error far away, and the two flickered).
     for (const key of ['ads_neon', 'ads_posters', 'ads_screens']) {
       const material = (this.materials[key] = new MeshPhongMaterial({
         color: 0x000000,
@@ -294,8 +299,12 @@ class AssetManager {
         emissive: 0xffffff,
         emissiveMap: this.getTexture(key),
         emissiveIntensity: this.signsEmissiveIntensity,
-        blending: AdditiveBlending,
-        fog: false,
+        blending: key === 'ads_neon' ? AdditiveBlending : NormalBlending,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -4,
+        // an opaque panel takes the haze like the wall it hangs on
+        fog: key !== 'ads_neon',
       }));
       useInstanceArt(material, this.time);
     }
@@ -362,8 +371,11 @@ class AssetManager {
       emissive: 0xffffff,
       emissiveMap: this.getTexture('ads_videos'),
       emissiveIntensity: this.signsEmissiveIntensity,
-      blending: AdditiveBlending,
-      fog: false,
+      blending: NormalBlending,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -4,
+      fog: true,
     }));
     useInstanceArt(videos, this.time);
 

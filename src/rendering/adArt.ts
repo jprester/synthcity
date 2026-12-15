@@ -109,11 +109,26 @@ export function useInstanceArt(material: Material, time: { value: number }): voi
       );
     shader.fragmentShader =
       `uniform float uTime;\n${VARYINGS}${ART_FRAGMENT_FUNCTIONS}` +
-      shader.fragmentShader.replace('#include <emissivemap_fragment>', ART_FRAGMENT);
+      shader.fragmentShader
+        .replace('#include <emissivemap_fragment>', ART_FRAGMENT)
+        .replace('#include <fog_fragment>', ART_FOG);
   };
   // share one program between the sign materials
   material.customProgramCacheKey = () => 'instance-art';
 }
+
+// Opaque signs (picture ads) with fog: the panel's black ground takes the haze
+// fully, like the wall it hangs on, while the art's light shines through it
+// undimmed: the light added over the fogged wall, as when the signs were
+// additive and unfogged. The colour before fog is the art's emission alone.
+const ART_FOG = `#ifdef USE_FOG
+  #ifdef FOG_EXP2
+    float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+  #else
+    float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
+  #endif
+  gl_FragColor.rgb += fogColor * fogFactor;
+#endif`;
 
 const VARYINGS = `varying vec2 vQuadUv;
 varying vec4 vRect;
