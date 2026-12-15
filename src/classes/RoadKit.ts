@@ -26,6 +26,15 @@ class Parts {
   }
 }
 
+// A box without its +y face (BoxGeometry faces: +x, -x, +y, -y, +z, -z;
+// six indices each).
+function withoutTop(box: BoxGeometry): BufferGeometry {
+  const index = Array.from(box.getIndex()!.array);
+  box.setIndex([...index.slice(0, 12), ...index.slice(18)]);
+  box.clearGroups();
+  return box;
+}
+
 function street(east: boolean) {
   const parts = new Parts();
   parts.add(new PlaneGeometry(20, CELL_SIZE).rotateX(-Math.PI / 2), 0);
@@ -48,7 +57,11 @@ function street(east: boolean) {
 function expressway(height: number) {
   const parts = new Parts();
   parts.add(new PlaneGeometry(15.6, CELL_SIZE).rotateX(-Math.PI / 2), 0);
-  parts.box(1, 0, -0.8, 0, 15.6, 1.55, CELL_SIZE);
+  // The deck body has no top face: the pavement above is the deck's only top
+  // surface. With the body's own top 2.5 cm below it, the two depth-fought
+  // at a distance (drive camera near plane 0.15, 24-bit depth) and the dark
+  // top hid the light pools along whole segments for a frame.
+  parts.add(withoutTop(new BoxGeometry(15.6, 1.55, CELL_SIZE).translate(0, -0.8, 0)), 1);
   for (const side of [-1, 1]) {
     parts.box(1, side * 7.65, 0.43, 0, 0.32, 0.94, CELL_SIZE);
     parts.box(2, side * 7.65, 0.94, 0, 0.26, 0.1, CELL_SIZE);

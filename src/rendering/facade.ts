@@ -251,10 +251,16 @@ const surfaces = /* glsl */ `
     vec3 dark = vec3(.006, .009, .015) * (.6 + .8 * hash3(vec3(floorId, s.id, 23.)));
     vec3 light = s.lit > .5 ? L : dark;
 
+    // The caller may pass a glass point outside this suite's opening (the
+    // reveal, before masking). Start the ray inside the box, so every exit
+    // distance is nonnegative: a negative t made z negative, and the
+    // exp(-z) falloffs below overflowed to Inf, which the bloom spread into
+    // full-screen white bursts.
+    g = clamp(g, vec2(xA, 0.), vec2(xB, ceiling));
     float tX = abs(d.x) < 1e-4 ? 1e4 : (d.x > 0. ? xB - g.x : xA - g.x) / d.x;
     float tY = abs(d.y) < 1e-4 ? 1e4 : (d.y > 0. ? ceiling - g.y : -g.y) / d.y;
     float tZ = depth / -d.z;
-    float t = min(tZ, min(tX, tY));
+    float t = max(min(tZ, min(tX, tY)), 0.);
     vec2 hit = g + d.xy * t;
     float z = t * -d.z;
     float suiteX = hit.x + bay * pitch; // run metres, shared by every bay of the suite
