@@ -12,6 +12,7 @@ import {
 } from 'three';
 import type { PerspectiveCamera, WebGLRenderer } from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { SIGN_LIGHT_GLSL, signLightUniforms } from './signLight.ts';
 import { skylineWeather, hazeWeather, HAZE_CELL_SIZE } from '../generation/atmosphere.ts';
 import { mistNoise, rainWind } from '../generation/weather.ts';
 import { districtKindAt } from '../generation/districts.ts';
@@ -19,6 +20,13 @@ import type { Perlin } from '../lib/perlin.js';
 import type { Seed } from '../hash.ts';
 
 const GRID_SIZE = 16;
+// The signs' light in the air (Cinematic): how strongly it scatters, how much
+// more in rain, how far out along the view ray and in how many steps.
+const SIGN_HAZE = 0.0014;
+const SIGN_HAZE_RAIN = 3;
+const SIGN_REACH = 260;
+const SIGN_STEPS = 12;
+const SIGN_HAZE_MAX = '0.035'; // the brightest the glow gets (linear)
 
 // Integrate two height bands along the view ray, stopping at scene depth.
 // A small, world-aligned weather texture supplies seeded cloud banks.
@@ -31,6 +39,10 @@ export class HeightFogPass extends Pass {
   readonly material: ShaderMaterial;
   readonly composite: ShaderMaterial;
   readonly target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
+  // Cinematic: the signs' coloured light scattered by the air round them
+  // (signLight.ts), at the haze's half resolution
+  readonly signHaze: ShaderMaterial | null = null;
+  readonly signTarget: WebGLRenderTarget | null = null;
   readonly quad: FullScreenQuad;
   originX = Infinity;
   originZ = Infinity;
@@ -177,6 +189,55 @@ export class HeightFogPass extends Pass {
           #endif
         }`,
     });
+    if (cinematic) {
+      this.signTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
+      this.signHaze = new ShaderMaterial({
+        depthTest: false,
+        depthWrite: false,
+        uniforms: {
+          tDepth: { value: null },
+          inverseProjection: { value: camera.projectionMatrixInverse },
+          cameraWorld: { value: camera.matrixWorld },
+          strength: { value: SIGN_HAZE },
+          ...signLightUniforms,
+        },
+        vertexShader: this.material.vertexShader,
+        fragmentShader: `
+          varying vec2 vUv;
+          uniform sampler2D tDepth;
+          uniform mat4 inverseProjection, cameraWorld;
+          uniform float strength;
+          ${SIGN_LIGHT_GLSL}
+          // Sum the sign light along the view ray, up to the first surface
+          // and SIGN_REACH out: steps grow with distance (near glows fill
+          // more of the screen), fixed along the ray, so nothing crawls.
+          void main() {
+            float depth = texture2D(tDepth, vUv).r;
+            vec4 view = inverseProjection * vec4(vUv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+            vec3 end = (cameraWorld * vec4(view.xyz / view.w, 1.0)).xyz;
+            vec3 start = cameraWorld[3].xyz;
+            vec3 ray = end - start;
+            float len = length(ray);
+            float reach = min(len, ${SIGN_REACH.toFixed(1)});
+            vec3 dir = ray / max(len, 1e-3);
+            vec3 sum = vec3(0.);
+            float last = 0.;
+            for (int i = 1; i <= ${SIGN_STEPS}; i++) {
+              float u = float(i) / ${SIGN_STEPS}.;
+              float t = reach * u * u;
+              vec3 q = start + dir * (last + t) * .5;
+              // the air thins with height, like the low haze band
+              float air = exp(-max(q.y - 60., 0.) / 50.);
+              sum += signLight(q, vec3(0.), 0.) * air * (t - last);
+              last = t;
+            }
+            // Saturate: next to a big screen the air glows, but never as
+            // a sheet over the sky (keeps the hue: scaled by the brightest).
+            vec3 glow = sum * strength;
+            gl_FragColor = vec4(glow / (1. + max(glow.r, max(glow.g, glow.b)) / ${SIGN_HAZE_MAX}), 1.);
+          }`,
+      });
+    }
     this.composite = new ShaderMaterial({
       defines: cinematic ? { CINEMATIC: 1 } : {},
       depthTest: false,
@@ -185,6 +246,7 @@ export class HeightFogPass extends Pass {
         tDiffuse: { value: null },
         tDepth: { value: null },
         tFog: { value: this.target.texture },
+        tSign: { value: this.signTarget?.texture ?? null },
         inverseProjection: { value: camera.projectionMatrixInverse },
         fogSize: { value: new Vector2(1, 1) },
         hazeColor: { value: new Color(0x494360) },
@@ -192,7 +254,7 @@ export class HeightFogPass extends Pass {
       vertexShader: this.material.vertexShader,
       fragmentShader: `
         varying vec2 vUv;
-        uniform sampler2D tDiffuse, tDepth, tFog;
+        uniform sampler2D tDiffuse, tDepth, tFog, tSign;
         uniform mat4 inverseProjection;
         uniform vec2 fogSize;
         uniform vec3 hazeColor;
@@ -216,7 +278,12 @@ export class HeightFogPass extends Pass {
           #ifdef CINEMATIC
             float glow = dot(vec4(a.b,b.b,c.b,d.b), weights) / dot(weights,vec4(1.));
             vec3 air = vec3(.002,.005,.009) + glow * vec3(.018,.056,.11);
-            gl_FragColor = vec4(mix(scene.rgb, air, alpha),scene.a);
+            // the signs' light in the air in front of the surface (same
+            // depth-aware upsampling as the haze)
+            vec3 signs = (texture2D(tSign, uv).rgb * weights.x + texture2D(tSign, uv + vec2(stepUv.x, 0.0)).rgb * weights.y
+              + texture2D(tSign, uv + vec2(0.0, stepUv.y)).rgb * weights.z + texture2D(tSign, uv + stepUv).rgb * weights.w)
+              / dot(weights, vec4(1.));
+            gl_FragColor = vec4(mix(scene.rgb, air, alpha) + signs, scene.a);
           #else
             gl_FragColor = vec4(mix(scene.rgb, hazeColor, alpha), scene.a);
           #endif
@@ -227,6 +294,7 @@ export class HeightFogPass extends Pass {
 
   override setSize(width: number, height: number): void {
     this.target.setSize(Math.max(1, Math.ceil(width / 2)), Math.max(1, Math.ceil(height / 2)));
+    this.signTarget?.setSize(this.target.width, this.target.height);
     this.composite.uniforms.fogSize.value.set(this.target.width, this.target.height);
   }
 
@@ -271,6 +339,15 @@ export class HeightFogPass extends Pass {
     this.quad.material = this.material;
     renderer.setRenderTarget(this.target);
     this.quad.render(renderer);
+    if (this.signHaze && this.signTarget) {
+      this.signHaze.uniforms.tDepth.value = readBuffer.depthTexture;
+      // rain thickens the air: more of the signs' light scatters
+      const wet = this.rain ? this.rain.amount * this.rain.front : 0;
+      this.signHaze.uniforms.strength.value = SIGN_HAZE * (1 + SIGN_HAZE_RAIN * wet);
+      this.quad.material = this.signHaze;
+      renderer.setRenderTarget(this.signTarget);
+      this.quad.render(renderer);
+    }
     this.composite.uniforms.tDiffuse.value = readBuffer.texture;
     this.composite.uniforms.tDepth.value = readBuffer.depthTexture;
     this.quad.material = this.composite;
@@ -284,6 +361,8 @@ export class HeightFogPass extends Pass {
     this.material.dispose();
     this.composite.dispose();
     this.target.dispose();
+    this.signHaze?.dispose();
+    this.signTarget?.dispose();
     this.quad.dispose();
   }
 }

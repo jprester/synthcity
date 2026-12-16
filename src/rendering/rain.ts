@@ -1,3 +1,4 @@
+import { SIGN_LIGHT_GLSL, signLightUniforms } from './signLight.ts';
 import {
   AdditiveBlending,
   DoubleSide,
@@ -30,6 +31,9 @@ import type { DistrictKind } from '../generation/districts.ts';
 import { SteamPlumes } from './steam.ts';
 
 export const MAX_SHELTERS = 8;
+// how strongly drops catch the signs' light (signLight.ts)
+const SIGN_GAIN = 6;
+
 const SHELTER_STEP = 38; // recompute shelters when the camera crosses this grid
 const SHELTER_RADIUS = RAIN_LAYERS[RAIN_LAYERS.length - 1].box / 2 + 10;
 
@@ -65,6 +69,7 @@ const rainVertex = `
   uniform float shelterTop[${MAX_SHELTERS}];
   varying vec2 vCorner;
   varying float vAlpha;
+  varying vec3 vWorld;
   void main() {
     float speed = fallSpeed * (.82 + .36 * drop.w);
     vec3 velocity = vec3(wind.x, -speed, wind.y);
@@ -106,23 +111,28 @@ const rainVertex = `
     vAlpha = fade * intensity * (dropWidth / width) * min(1., blur / len) * min(1., maxLength / blur)
       * (.55 + .9 * fract(drop.w * 7.31));
     vec3 position = p + dir * (corner.y - .5) * len + side * corner.x * .5 * width;
+    vWorld = position;
     gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.);
   }`;
 
 // Rain shows what lies behind and around it: light from the blurred city
-// (signs, windows, street pools), plus a faint cool ambient.
+// (signs, windows, street pools), plus a faint cool ambient, and the coloured
+// light of the signs round each drop (signLight.ts), also those off screen.
 const rainFragment = `
   uniform sampler2D tLight;
   uniform vec2 resolution;
   uniform vec3 ambient;
-  uniform float gain;
+  uniform float gain, signGain;
   varying vec2 vCorner;
   varying float vAlpha;
+  varying vec3 vWorld;
+  ${SIGN_LIGHT_GLSL}
   void main() {
     float across = 1. - vCorner.x * vCorner.x;
     float along = smoothstep(0., .3, vCorner.y) * (1. - smoothstep(.55, 1., vCorner.y));
     vec3 light = texture2D(tLight, gl_FragCoord.xy / resolution).rgb;
     // Bright surroundings saturate rather than scale without bound.
+    light += signLight(vWorld, vec3(0.), 0.) * signGain;
     light = light / (1. + .35 * light);
     gl_FragColor = vec4((light * gain + ambient) * across * along * vAlpha, 1.);
   }`;
@@ -208,6 +218,8 @@ export class RainPass extends Pass {
           resolution: { value: this.resolution },
           ambient: { value: new Vector3(0.012, 0.022, 0.03) },
           gain: { value: 1.45 },
+          signGain: { value: SIGN_GAIN },
+          ...signLightUniforms,
         },
         vertexShader: rainVertex,
         fragmentShader: rainFragment,
