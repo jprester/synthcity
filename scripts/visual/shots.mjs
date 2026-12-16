@@ -232,12 +232,24 @@ for (const [name, rain] of [
   });
 }
 
-for (const family of ['drum','galleria']) {
+for (const family of ['drum', 'galleria']) {
   SHOTS.push({
     name: 'lab-' + family + '-skyline',
     mode: 'freeroam',
-    seed:9746,
-    view: {scene:'architecture-lab',family,labView:'skyline',look:'cinematic',at: family==='drum'?'110,470':'130,235',alt:family==='drum'?'195':'85', yaw:family==='drum'?'186':'201',pitch:'-4',fov:'48'},
-    frames:[1],
+    seed: 9746,
+    view: {
+      scene: 'architecture-lab',
+      family,
+      labView: 'skyline',
+      look: 'cinematic',
+      context: '0',
+      floors: family === 'drum' ? '65' : '12',
+      at: family === 'drum' ? '220,560' : '155,225',
+      alt: family === 'drum' ? '202' : '90',
+      yaw: family === 'drum' ? '197.5' : '209.5',
+      pitch: family === 'drum' ? '-6' : '-13',
+      fov: '47',
+    },
+    frames: [1],
   });
 }

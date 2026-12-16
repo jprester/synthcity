@@ -9,7 +9,12 @@
 import { BufferGeometry, Float32BufferAttribute, Uint32BufferAttribute } from 'three';
 import { ROLES, WINDOW_KINDS, type SurfaceRole } from '../generation/buildingFamilies.ts';
 import {
-  FACES,type Face,type Tier,faceFrame, faceAlong,faceNormal,
+  FACES,
+  type Face,
+  type Tier,
+  faceFrame,
+  faceAlong,
+  faceNormal,
   zonesForRun,
   type BuildingPlan,
   type FacadeRun,
@@ -61,19 +66,21 @@ const cross = (a: V3, b: V3): V3 => [
 
 // Sweep half a corner, the straight section and half the next corner.
 // The cap and glazing use identical vertices, including at the quarter seams.
-function perimeter(t:Tier,face:Face){
- const r=t.radius!;
- const {origin,length}=faceFrame(t.rect,face);
- const [ax,az]=faceAlong(face),[nx,nz]=faceNormal(face);
- const points: [number,number][]=[];
- for(let i=-5;i<=5;i++){
-   const angle=i*Math.PI/20;
-   const u=(i<=0?r:length-r)+r*Math.sin(angle);
-   const v=r*(Math.cos(angle)-1);
-   points.push([origin[0]+ax*u+nx*v,origin[1]+az*u+nz*v]);
-   if(i===0 && length>2*r+.00001)points.push([origin[0]+ax*(length-r),origin[1]+az*(length-r)]);
- }
- return points;
+export function perimeter(t: Tier, face: Face) {
+  const r = t.radius!;
+  const { origin, length } = faceFrame(t.rect, face);
+  const [ax, az] = faceAlong(face),
+    [nx, nz] = faceNormal(face);
+  const points: [number, number][] = [];
+  for (let i = -5; i <= 5; i++) {
+    const angle = (i * Math.PI) / 20;
+    const u = (i <= 0 ? r : length - r) + r * Math.sin(angle);
+    const v = r * (Math.cos(angle) - 1);
+    points.push([origin[0] + ax * u + nx * v, origin[1] + az * u + nz * v]);
+    if (i === 0 && length > 2 * r + 0.00001)
+      points.push([origin[0] + ax * (length - r), origin[1] + az * (length - r)]);
+  }
+  return points;
 }
 
 class Builder {
@@ -394,33 +401,58 @@ class Builder {
     if (s.bottom) this.flat(s, s.y0, false, s.role === 'lamp' ? 'lamp' : 'soffit');
   }
 
-  curved(plan:BuildingPlan,t:Tier){
-    const outline:V3[]=[];
-    for(const face of FACES){
-      const ps=perimeter(t,face);
-      const run=plan.runs.find(r=>r.tier===t.id&&r.face===face);
-      const wall=plan.walls.find(w=>w.tier===t.id&&w.face===face);
-      const lengths=ps.slice(1).map(([x,z],i)=>Math.hypot(x-ps[i][0],z-ps[i][1]));
-      const length=lengths.reduce((a,b)=>a+b,0);
-      let offset=0;
-      for(const [i,len] of lengths.entries()){
-        const [x,z]=ps[i], [xx,zz]=ps[i+1];
-        outline.push([x,t.y1,z]);
-        const along:[number,number]=[(xx-x)/len,(zz-z)/len];
-        const normal:[number,number]=[-along[1],along[0]];
-        if(run){
-          const bays=Math.max(2,Math.round((length-2*run.margin)/run.pitch));
-          this.run(plan,{...run,origin:[x,t.y0,z],along,normal,length:len,bays,pitch:(length-2*run.margin)/bays},offset);
-        } else if(wall)this.wall(x,z,xx,zz,t.y0,t.y1,normal,wall.role);
-        offset+=len;
+  curved(plan: BuildingPlan, t: Tier) {
+    const outline: V3[] = [];
+    for (const face of FACES) {
+      const ps = perimeter(t, face);
+      const run = plan.runs.find((r) => r.tier === t.id && r.face === face);
+      const wall = plan.walls.find((w) => w.tier === t.id && w.face === face);
+      const lengths = ps.slice(1).map(([x, z], i) => Math.hypot(x - ps[i][0], z - ps[i][1]));
+      const length = lengths.reduce((a, b) => a + b, 0);
+      let offset = 0;
+      for (const [i, len] of lengths.entries()) {
+        const [x, z] = ps[i],
+          [xx, zz] = ps[i + 1];
+        outline.push([x, t.y1, z]);
+        const along: [number, number] = [(xx - x) / len, (zz - z) / len];
+        const normal: [number, number] = [-along[1], along[0]];
+        if (run) {
+          const bays = Math.max(2, Math.round((length - 2 * run.margin) / run.pitch));
+          this.run(
+            plan,
+            {
+              ...run,
+              origin: [x, t.y0, z],
+              along,
+              normal,
+              length: len,
+              bays,
+              pitch: (length - 2 * run.margin) / bays,
+            },
+            offset,
+          );
+        } else if (wall) {
+          // Recessed red trim on the gallery's projecting fascia.
+          if (plan.family === 'galleria' && face !== 2) {
+            this.wall(x, z, xx, zz, t.y0, t.y0 + 0.26, normal, 'frame');
+            this.wall(x, z, xx, zz, t.y0 + 0.26, t.y0 + 0.37, normal, 'accent');
+            this.wall(x, z, xx, zz, t.y0 + 0.37, t.y1, normal, wall.role);
+          } else this.wall(x, z, xx, zz, t.y0, t.y1, normal, wall.role);
+        }
+        offset += len;
       }
     }
-    const inside:V3=[0,(t.y0+t.y1)/2,0];
-    this.poly(outline,inside,'roof');
-    if(t.soffit)this.poly(outline.map(([x,,z])=>[x,t.y0,z]),inside,'soffit');
+    const inside: V3 = [0, (t.y0 + t.y1) / 2, 0];
+    this.poly(outline, inside, 'roof');
+    if (t.soffit)
+      this.poly(
+        outline.map(([x, , z]) => [x, t.y0, z]),
+        inside,
+        'soffit',
+      );
   }
 
-  run(plan: BuildingPlan, run: FacadeRun,offset=0): void {
+  run(plan: BuildingPlan, run: FacadeRun, offset = 0): void {
     const [ax, az] = run.along;
     const [nx, nz] = run.normal;
     const grid = [run.pitch, run.floorHeight, run.margin, run.bays];
@@ -469,16 +501,19 @@ class Builder {
 export function buildBuildingGeometry(plan: BuildingPlan, detail = 1): BufferGeometry {
   const seed = typeof plan.seed === 'number' ? plan.seed : Number(plan.seed) || 0;
   const b = new Builder([plan.palette, plan.wear, (seed % 997) + plan.lot.x * 0.013 + plan.lot.z * 0.007]);
-  for (const run of plan.runs) if(!plan.tiers[run.tier].radius)b.run(plan, run);
+  for (const run of plan.runs) if (!plan.tiers[run.tier].radius) b.run(plan, run);
   for (const wall of plan.walls) {
- if(plan.tiers[wall.tier].radius) continue;
+    if (plan.tiers[wall.tier].radius) continue;
     const [ax, az] = wall.along;
     const x1 = wall.origin[0] + ax * wall.length;
     const z1 = wall.origin[2] + az * wall.length;
     b.wall(wall.origin[0], wall.origin[2], x1, z1, wall.y0, wall.y0 + wall.height, wall.normal, wall.role);
   }
   for (const tier of plan.tiers) {
-    if(tier.radius){b.curved(plan,tier);continue;}
+    if (tier.radius) {
+      b.curved(plan, tier);
+      continue;
+    }
     b.flat(tier.rect, tier.y1, true, 'roof');
     if (tier.soffit) b.flat(tier.rect, tier.y0, false, 'soffit');
   }

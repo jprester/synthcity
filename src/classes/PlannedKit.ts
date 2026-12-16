@@ -7,10 +7,10 @@
 import { BufferGeometry, Float32BufferAttribute, RepeatWrapping, SRGBColorSpace, TextureLoader } from 'three';
 import type { Texture } from 'three';
 import type { Seed } from '../hash.ts';
-import type { BuildingPlan } from '../generation/buildingPlan.ts';
+import { FACES, type BuildingPlan } from '../generation/buildingPlan.ts';
 import { cataloguePlan, catalogueKey, type CatalogueEntry } from '../generation/cityPlan.ts';
 import { createFacadeMaterial, type FacadeMaterial } from '../rendering/facade.ts';
-import { buildBuildingGeometry } from './BuildingKit.ts';
+import { buildBuildingGeometry, perimeter } from './BuildingKit.ts';
 
 export interface ArchitectureTextures {
   interiors: Texture;
@@ -81,7 +81,24 @@ export class PlannedKit {
     let g = this.colliders.get(key);
     if (!g) {
       const p: number[] = [];
-      for (const b of this.plan(e).colliders) {
+      const plan = this.plan(e);
+      for (const [id, b] of plan.colliders.entries()) {
+        const tier = plan.tiers[id];
+        if (tier?.radius) {
+          // Keep the space beyond the curve flyable, including under overhangs.
+          const cx = (b.x0 + b.x1) / 2,
+            cz = (b.z0 + b.z1) / 2;
+          for (const face of FACES) {
+            const points = perimeter(tier, face);
+            for (let i = 1; i < points.length; i++) {
+              const [x, z] = points[i - 1],
+                [u, v] = points[i];
+              p.push(x, b.y0, z, u, b.y0, v, u, b.y1, v, x, b.y0, z, u, b.y1, v, x, b.y1, z);
+              p.push(cx, b.y1, cz, x, b.y1, z, u, b.y1, v, cx, b.y0, cz, u, b.y0, v, x, b.y0, z);
+            }
+          }
+          continue;
+        }
         const c = [
           [b.x0, b.y0, b.z0],
           [b.x1, b.y0, b.z0],

@@ -24,8 +24,10 @@ export * from './planContext.ts';
 export function generateBuildingPlan(input: PlanInput): BuildingPlan {
   const ctx = createPlanContext(input);
   switch (input.family) {
-    case 'drum': case 'galleria': return planCurved(ctx);
- case 'corporate':
+    case 'drum':
+    case 'galleria':
+      return planCurved(ctx);
+    case 'corporate':
       return planCorporate(ctx);
     case 'industrial':
       return planIndustrial(ctx);

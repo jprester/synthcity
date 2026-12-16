@@ -172,7 +172,7 @@ export class ArchitectureLab {
           width: LAB_LOT.width,
           depth: LAB_LOT.depth,
           // a landmark among ordinary blocks, not among its own kind
-          family: settings.family === 'megatower' ? 'office' : settings.family,
+          family: ['megatower', 'drum', 'galleria'].includes(settings.family) ? 'office' : settings.family,
           overrides: {
             floors:
               settings.family === 'walkup' || settings.family === 'arcade'
@@ -267,9 +267,11 @@ export class ArchitectureLab {
     switch (view) {
       case 'detail': {
         // close to the first office section's front, oblique, a few floors up
-        const run = plan.runs.find(r=>r.face===0 && r.tier===sections[0]?.id) ?? plan.runs.find(r=>r.face===0);
-        if(!run) return this.pose('street');
-        const s=plan.tiers[run.tier];
+        const run =
+          plan.runs.find((r) => r.face === 0 && r.tier === sections[0]?.id) ??
+          plan.runs.find((r) => r.face === 0);
+        if (!run) return this.pose('street');
+        const s = plan.tiers[run.tier];
         const floor = Math.min(3, s.floors - 1);
         const y = s.y0 + (floor + 0.55) * s.floorHeight;
         const u = run.margin + run.pitch * Math.floor(run.bays * 0.4);
@@ -310,7 +312,9 @@ export class ArchitectureLab {
                 plan.decks[0],
               )
             : // the largest roof above the street
-              plan.decks.filter((d) => d.y > 12).reduce((a, b) => (area(b.rect) > area(a.rect) ? b : a));
+              plan.decks
+                .filter((d) => d.y > 12)
+                .reduce((a, b) => (a.y <= 12 || area(b.rect) > area(a.rect) ? b : a), plan.decks[0]);
         const r = deck.rect;
         const cx = (r.x0 + r.x1) / 2;
         const cz = (r.z0 + r.z1) / 2;

@@ -4,7 +4,16 @@
 // concrete plan for one lot. Plain data only: no three.js.
 
 export type FamilyName =
-  'corporate' | 'industrial' | 'residential' | 'office' | 'midrise' | 'megatower' | 'walkup' | 'arcade' | 'drum' | 'galleria';
+  | 'corporate'
+  | 'industrial'
+  | 'residential'
+  | 'office'
+  | 'midrise'
+  | 'megatower'
+  | 'walkup'
+  | 'arcade'
+  | 'drum'
+  | 'galleria';
 // new families go at the end: a family's index keys its catalogue plans
 export const FAMILY_NAMES: readonly FamilyName[] = [
   'corporate',
@@ -14,7 +23,9 @@ export const FAMILY_NAMES: readonly FamilyName[] = [
   'midrise',
   'megatower',
   'walkup',
-  'arcade', 'drum', 'galleria',
+  'arcade',
+  'drum',
+  'galleria',
 ];
 
 // What a glazed facade run looks like from outside, and which room the
@@ -138,40 +149,55 @@ export interface FamilySpec {
 }
 
 const corporate: FamilySpec = {
-    name: 'corporate',
-    floorHeight: [3.8, 4.4],
-    bayPitch: [2.8, 4.2],
-    recess: [0.15, 0.35],
-    pier: [1.2, 2.2],
-    sill: [0.3, 0.55],
-    head: [0.55, 0.75],
-    lobbyHeight: [7.5, 9.5],
-    podiumFloors: [0, 2],
-    sections: [2, 3],
-    floors: [38, 58],
-    narrowShaft: [50, 62],
-    broadShaft: [64, 80],
-    setback: [3.5, 8],
-    structuralBays: [3, 4],
-    mechanicalFloors: [1, 2],
-    crown: [12, 24],
-    palettes: [0, 1, 2, 3],
-    occupancy: {
-      busy: [
-        [0.04, 3],
-        [0.2, 3],
-        [0.5, 2],
-        [0.85, 1.2],
-      ],
-      warmth: [0.15, 0.75],
-      groupFloors: [2, 6],
-    },
-  };
+  name: 'corporate',
+  floorHeight: [3.8, 4.4],
+  bayPitch: [2.8, 4.2],
+  recess: [0.15, 0.35],
+  pier: [1.2, 2.2],
+  sill: [0.3, 0.55],
+  head: [0.55, 0.75],
+  lobbyHeight: [7.5, 9.5],
+  podiumFloors: [0, 2],
+  sections: [2, 3],
+  floors: [38, 58],
+  narrowShaft: [50, 62],
+  broadShaft: [64, 80],
+  setback: [3.5, 8],
+  structuralBays: [3, 4],
+  mechanicalFloors: [1, 2],
+  crown: [12, 24],
+  palettes: [0, 1, 2, 3],
+  occupancy: {
+    busy: [
+      [0.04, 3],
+      [0.2, 3],
+      [0.5, 2],
+      [0.85, 1.2],
+    ],
+    warmth: [0.15, 0.75],
+    groupFloors: [2, 6],
+  },
+};
 export const FAMILIES: Record<FamilyName, FamilySpec> = {
- corporate,
- drum:{...corporate,name:'drum',floors:[58,84],bayPitch:[3.1,3.8],palettes:[0,1],sill:[.2,.36],head:[.32,.56]},
- galleria:{...corporate,name:'galleria',floors:[12,20],floorHeight:[5,5.6],palettes:[1,3],bayPitch:[3.8,4.6]},
- industrial: {
+  corporate,
+  drum: {
+    ...corporate,
+    name: 'drum',
+    floors: [58, 84],
+    bayPitch: [3.1, 3.8],
+    palettes: [0, 1],
+    sill: [0.2, 0.36],
+    head: [0.32, 0.56],
+  },
+  galleria: {
+    ...corporate,
+    name: 'galleria',
+    floors: [12, 20],
+    floorHeight: [5, 5.6],
+    palettes: [1, 3],
+    bayPitch: [3.8, 4.6],
+  },
+  industrial: {
     name: 'industrial',
     floorHeight: [4.8, 5.6],
     bayPitch: [2.4, 3.2],

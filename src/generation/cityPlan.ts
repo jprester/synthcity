@@ -16,7 +16,8 @@ import { CELL_SIZE, CITY_BLOCK_SIZE, districtAt, pick } from './world.ts';
 
 // floors per height class, lowest first
 export const HEIGHT_CLASSES: Record<FamilyName, readonly number[]> = {
-  drum:[42,60,78,96],galleria:[9,13,18],
+  drum: [42, 60, 78, 96],
+  galleria: [9, 13, 18],
   corporate: [22, 32, 44, 58, 80, 105],
   industrial: [10, 14, 20],
   residential: [16, 24, 34, 46],
@@ -141,8 +142,13 @@ export function plannedBuildingAt(
   }
   // Substitute within existing types to preserve other families and landmarks.
   const shape = h('curved');
-  if (family==='corporate' && shape<.32) family='drum';
-  if ((family==='midrise'||family==='office') && shape<(district.kind==='neon'?.36:.13) && district.kind!=='residential') family='galleria';
+  if (family === 'corporate' && shape < 0.32) family = 'drum';
+  if (
+    (family === 'midrise' || family === 'office') &&
+    shape < (district.kind === 'neon' ? 0.36 : 0.13) &&
+    district.kind !== 'residential'
+  )
+    family = 'galleria';
   const classes = HEIGHT_CLASSES[family].length;
   const t = (density - district.emptyBelow) / Math.max(1e-6, 1 - district.emptyBelow);
   // skewed, so the tallest classes stand out as peaks over the district
