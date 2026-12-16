@@ -51,6 +51,7 @@ export function faceAlong(face: Face): [number, number] {
 export type TierKind = 'lobby' | 'podium' | 'section' | 'mechanical' | 'core' | 'bridge' | 'mass' | 'terrace';
 
 export interface Tier {
+  radius?: number; // rounded footprint corners in metres
   id: number;
   kind: TierKind;
   rect: Rect;

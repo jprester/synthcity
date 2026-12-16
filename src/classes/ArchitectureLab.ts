@@ -174,7 +174,10 @@ export class ArchitectureLab {
           // a landmark among ordinary blocks, not among its own kind
           family: settings.family === 'megatower' ? 'office' : settings.family,
           overrides: {
-            floors: 8 + Math.floor(hashFloat(seed, x, z, 'lab-context-floors') * (ring === 1 ? 18 : 26)),
+            floors:
+              settings.family === 'walkup' || settings.family === 'arcade'
+                ? 2 + Math.floor(hashFloat(seed, x, z, 'lab-context-floors') * 5)
+                : 8 + Math.floor(hashFloat(seed, x, z, 'lab-context-floors') * (ring === 1 ? 18 : 26)),
           },
         });
         const mesh = new Mesh(buildBuildingGeometry(plan, ring === 1 ? 1 : 0), this.material);
@@ -264,8 +267,9 @@ export class ArchitectureLab {
     switch (view) {
       case 'detail': {
         // close to the first office section's front, oblique, a few floors up
-        const s = sections[0];
-        const run = plan.runs.find((r) => r.tier === s.id && r.face === 0)!;
+        const run = plan.runs.find(r=>r.face===0 && r.tier===sections[0]?.id) ?? plan.runs.find(r=>r.face===0);
+        if(!run) return this.pose('street');
+        const s=plan.tiers[run.tier];
         const floor = Math.min(3, s.floors - 1);
         const y = s.y0 + (floor + 0.55) * s.floorHeight;
         const u = run.margin + run.pitch * Math.floor(run.bays * 0.4);

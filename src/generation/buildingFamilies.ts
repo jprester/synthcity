@@ -3,7 +3,8 @@
 // A family is a table of ranges and rules; buildingPlan.ts turns it into a
 // concrete plan for one lot. Plain data only: no three.js.
 
-export type FamilyName = 'corporate' | 'industrial' | 'residential' | 'office' | 'midrise' | 'megatower';
+export type FamilyName =
+  'corporate' | 'industrial' | 'residential' | 'office' | 'midrise' | 'megatower' | 'walkup' | 'arcade' | 'drum' | 'galleria';
 // new families go at the end: a family's index keys its catalogue plans
 export const FAMILY_NAMES: readonly FamilyName[] = [
   'corporate',
@@ -12,6 +13,8 @@ export const FAMILY_NAMES: readonly FamilyName[] = [
   'office',
   'midrise',
   'megatower',
+  'walkup',
+  'arcade', 'drum', 'galleria',
 ];
 
 // What a glazed facade run looks like from outside, and which room the
@@ -134,8 +137,7 @@ export interface FamilySpec {
   occupancy: OccupancyProfile;
 }
 
-export const FAMILIES: Record<FamilyName, FamilySpec> = {
-  corporate: {
+const corporate: FamilySpec = {
     name: 'corporate',
     floorHeight: [3.8, 4.4],
     bayPitch: [2.8, 4.2],
@@ -164,8 +166,12 @@ export const FAMILIES: Record<FamilyName, FamilySpec> = {
       warmth: [0.15, 0.75],
       groupFloors: [2, 6],
     },
-  },
-  industrial: {
+  };
+export const FAMILIES: Record<FamilyName, FamilySpec> = {
+ corporate,
+ drum:{...corporate,name:'drum',floors:[58,84],bayPitch:[3.1,3.8],palettes:[0,1],sill:[.2,.36],head:[.32,.56]},
+ galleria:{...corporate,name:'galleria',floors:[12,20],floorHeight:[5,5.6],palettes:[1,3],bayPitch:[3.8,4.6]},
+ industrial: {
     name: 'industrial',
     floorHeight: [4.8, 5.6],
     bayPitch: [2.4, 3.2],
@@ -309,6 +315,64 @@ export const FAMILIES: Record<FamilyName, FamilySpec> = {
       ],
       warmth: [0.6, 0.95],
       groupFloors: [2, 5],
+    },
+  },
+  walkup: {
+    name: 'walkup',
+    floorHeight: [3, 3.3],
+    bayPitch: [2.4, 3],
+    recess: [0.15, 0.3],
+    pier: [0.9, 1.2],
+    sill: [0.9, 1],
+    head: [0.5, 0.6],
+    lobbyHeight: [4, 4.8], // ground floor: shops and entrances
+    podiumFloors: [0, 0],
+    sections: [1, 1],
+    floors: [3, 7],
+    narrowShaft: [0, 0], // a ring of houses round the block
+    broadShaft: [0, 0],
+    setback: [0, 0],
+    structuralBays: [2, 2],
+    mechanicalFloors: [0, 0],
+    crown: [0, 0],
+    palettes: [4, 1, 3, 0],
+    occupancy: {
+      busy: [
+        [0.25, 2],
+        [0.45, 3],
+        [0.7, 1.5],
+      ],
+      warmth: [0.55, 1],
+      groupFloors: [1, 2],
+    },
+  },
+  arcade: {
+    name: 'arcade',
+    floorHeight: [3.4, 3.8],
+    bayPitch: [2.2, 2.8],
+    recess: [0.15, 0.3],
+    pier: [0.6, 0.9],
+    sill: [0.9, 1],
+    head: [0.6, 0.8],
+    lobbyHeight: [5, 6], // shopfronts
+    podiumFloors: [0, 0],
+    sections: [1, 1],
+    floors: [1, 4],
+    narrowShaft: [0, 0], // rows of shops round a hall or a parking deck
+    broadShaft: [0, 0],
+    setback: [0, 0],
+    structuralBays: [2, 2],
+    mechanicalFloors: [0, 0],
+    crown: [0, 0],
+    palettes: [3, 4, 0, 1],
+    occupancy: {
+      busy: [
+        [0.3, 2],
+        [0.55, 3],
+        [0.8, 2],
+      ],
+      warmth: [0.3, 0.9],
+      groupFloors: [1, 2],
     },
   },
 };

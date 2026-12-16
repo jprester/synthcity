@@ -8,10 +8,13 @@
 // plan says. Each family has its own massing module in ./families/; the data
 // types and shared helpers live in ./planContext.ts.
 
+import { planCurved } from './families/curved.ts';
 import { planCorporate } from './families/corporate.ts';
 import { planIndustrial } from './families/industrial.ts';
+import { planArcade } from './families/arcade.ts';
 import { planMegatower } from './families/megatower.ts';
 import { planMidrise } from './families/midrise.ts';
+import { planWalkup } from './families/walkup.ts';
 import { planOffice } from './families/office.ts';
 import { planResidential } from './families/residential.ts';
 import { createPlanContext, type BuildingPlan, type PlanInput } from './planContext.ts';
@@ -21,7 +24,8 @@ export * from './planContext.ts';
 export function generateBuildingPlan(input: PlanInput): BuildingPlan {
   const ctx = createPlanContext(input);
   switch (input.family) {
-    case 'corporate':
+    case 'drum': case 'galleria': return planCurved(ctx);
+ case 'corporate':
       return planCorporate(ctx);
     case 'industrial':
       return planIndustrial(ctx);
@@ -33,5 +37,9 @@ export function generateBuildingPlan(input: PlanInput): BuildingPlan {
       return planMidrise(ctx);
     case 'megatower':
       return planMegatower(ctx);
+    case 'walkup':
+      return planWalkup(ctx);
+    case 'arcade':
+      return planArcade(ctx);
   }
 }

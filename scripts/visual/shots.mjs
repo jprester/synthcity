@@ -185,9 +185,10 @@ for (const labView of ['detail', 'street', 'skyline', 'roof']) {
   });
 }
 
-// The newer families from across the street: an office tower and a
-// mid-rise cluster (docs/concepts/architecture-03).
-for (const family of ['office', 'midrise']) {
+// The newer families from across the street: an office tower, a mid-rise
+// cluster (docs/concepts/architecture-03), a walk-up perimeter block and a
+// shopping arcade (the low districts).
+for (const family of ['office', 'midrise', 'walkup', 'arcade']) {
   SHOTS.push({
     name: 'lab-' + family + '-street',
     mode: 'freeroam',
@@ -228,5 +229,15 @@ for (const [name, rain] of [
     seed: 9746,
     view: { scene: 'architecture-lab', labView: 'trio', ...rain },
     frames: [1],
+  });
+}
+
+for (const family of ['drum','galleria']) {
+  SHOTS.push({
+    name: 'lab-' + family + '-skyline',
+    mode: 'freeroam',
+    seed:9746,
+    view: {scene:'architecture-lab',family,labView:'skyline',look:'cinematic',at: family==='drum'?'110,470':'130,235',alt:family==='drum'?'195':'85', yaw:family==='drum'?'186':'201',pitch:'-4',fov:'48'},
+    frames:[1],
   });
 }

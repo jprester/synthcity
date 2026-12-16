@@ -16,12 +16,15 @@ import { CELL_SIZE, CITY_BLOCK_SIZE, districtAt, pick } from './world.ts';
 
 // floors per height class, lowest first
 export const HEIGHT_CLASSES: Record<FamilyName, readonly number[]> = {
+  drum:[42,60,78,96],galleria:[9,13,18],
   corporate: [22, 32, 44, 58, 80, 105],
   industrial: [10, 14, 20],
   residential: [16, 24, 34, 46],
   office: [16, 24, 32, 42],
   midrise: [7, 10, 13, 17],
   megatower: [70, 90, 115],
+  walkup: [3, 4, 5, 7],
+  arcade: [1, 2, 3, 4],
 };
 export const VARIANTS = 6;
 // the lot every catalogue plan is drawn for: a block less its sidewalks
@@ -55,10 +58,26 @@ export function cataloguePlan(seed: Seed, e: CatalogueEntry): BuildingPlan {
 // family shares by district kind
 const FAMILY_MIX: Record<DistrictKind, Partial<Record<FamilyName, number>>> = {
   downtown: { corporate: 0.42, office: 0.28, residential: 0.1, midrise: 0.2 },
-  neon: { corporate: 0.2, office: 0.1, industrial: 0.05, residential: 0.3, midrise: 0.35 },
-  industrial: { corporate: 0.05, office: 0.05, industrial: 0.6, residential: 0.1, midrise: 0.2 },
-  residential: { corporate: 0.05, office: 0.05, residential: 0.55, midrise: 0.35 },
-  mixed: { corporate: 0.15, office: 0.15, industrial: 0.15, residential: 0.25, midrise: 0.3 },
+  neon: { corporate: 0.18, office: 0.08, industrial: 0.04, residential: 0.25, midrise: 0.3, arcade: 0.15 },
+  industrial: {
+    corporate: 0.05,
+    office: 0.05,
+    industrial: 0.55,
+    residential: 0.1,
+    midrise: 0.15,
+    walkup: 0.05,
+    arcade: 0.05,
+  },
+  residential: { corporate: 0.04, office: 0.04, residential: 0.3, midrise: 0.22, walkup: 0.4 },
+  mixed: {
+    corporate: 0.12,
+    office: 0.1,
+    industrial: 0.12,
+    residential: 0.18,
+    midrise: 0.2,
+    walkup: 0.16,
+    arcade: 0.12,
+  },
 };
 // height bias by district kind, in classes
 const HEIGHT_BIAS: Record<DistrictKind, number> = {
@@ -80,6 +99,9 @@ export interface PlannedBuildingObject extends CatalogueEntry {
 export type PlannedBlockObject = PlannedBuildingObject | GroundObject | SignObject;
 
 // What stands on the block at corner (x, z), or null for an open plaza.
+const LOW_DISTRICTS = new Set<DistrictKind>(['residential', 'mixed']);
+const INFILL_MIX: Partial<Record<FamilyName, number>> = { walkup: 0.6, arcade: 0.4 };
+
 // Megatowers are landmarks, kept apart: each 3×3 group of blocks has one
 // candidate block, which becomes a megatower by its district's chance.
 const LANDMARK_CHANCE: Partial<Record<DistrictKind, number>> = { downtown: 0.4, neon: 0.15 };
@@ -104,9 +126,11 @@ export function plannedBuildingAt(
   const h = (purpose: string) => hashFloat(seed, x, z, 'city:' + purpose);
   const district = districtStyleAt(noise, x, z);
   const density = districtAt(noise, x, z);
-  if (density < district.emptyBelow) return null;
-  const landmark = isLandmark(seed, x, z, district.kind);
-  const mix = landmark ? { megatower: 1 } : FAMILY_MIX[district.kind];
+  // half the empty lots of the low districts take a low walk-up or arcade
+  const infill = density < district.emptyBelow;
+  if (infill && (!LOW_DISTRICTS.has(district.kind) || h('infill') >= 0.5)) return null;
+  const landmark = !infill && isLandmark(seed, x, z, district.kind);
+  const mix = infill ? INFILL_MIX : landmark ? { megatower: 1 } : FAMILY_MIX[district.kind];
   const shares = FAMILY_NAMES.map((f) => mix[f] ?? 0);
   let r = h('family') * shares.reduce((a, b) => a + b, 0);
   let family: FamilyName = FAMILY_NAMES[0];
@@ -115,11 +139,15 @@ export function plannedBuildingAt(
     if (r < share) break;
     r -= share;
   }
+  // Substitute within existing types to preserve other families and landmarks.
+  const shape = h('curved');
+  if (family==='corporate' && shape<.32) family='drum';
+  if ((family==='midrise'||family==='office') && shape<(district.kind==='neon'?.36:.13) && district.kind!=='residential') family='galleria';
   const classes = HEIGHT_CLASSES[family].length;
   const t = (density - district.emptyBelow) / Math.max(1e-6, 1 - district.emptyBelow);
   // skewed, so the tallest classes stand out as peaks over the district
   const tall = Math.min(Math.max(0.5 * t + 0.5 * h('height') + HEIGHT_BIAS[district.kind], 0), 0.999);
-  const heightClass = Math.min(classes - 1, Math.floor(tall ** 1.6 * classes));
+  const heightClass = infill ? 0 : Math.min(classes - 1, Math.floor(tall ** 1.6 * classes));
   return {
     district,
     building: {
@@ -158,9 +186,18 @@ export function generatePlannedBlock(
       rotation: building.rotation,
       scaleY: 1,
     };
-    // a block without the district's ads roll keeps only its big screens
-    const bannersOnly = hashFloat(seed, x, z, 'city:ads') >= district.bigAdChance;
-    placeSigns(signs, host, seed, district, bannersOnly, null, signWalls(plan), SIGN_SCALE);
+    // a block without the district's ads roll keeps only its big screens;
+    // the shopping street always has ads, and three times the neon
+    const shopping = plan.family === 'arcade';
+    const bannersOnly = !shopping && hashFloat(seed, x, z, 'city:ads') >= district.bigAdChance;
+    const style = shopping
+      ? {
+          ...district,
+          neonSigns: district.neonSigns * 3,
+          posterChance: Math.min(1, district.posterChance * 1.5),
+        }
+      : district;
+    placeSigns(signs, host, seed, style, bannersOnly, null, signWalls(plan), SIGN_SCALE);
     objects.push(...signs);
   }
   objects.push({
@@ -213,7 +250,7 @@ export function signWalls(plan: BuildingPlan): SignWalls {
   );
   for (const wall of plan.walls as Wall[]) {
     const height = wall.height;
-    if (wall.role === 'furnace') continue; // a glowing seam, never covered
+    if (plan.tiers[wall.tier].radius || wall.role === 'furnace') continue; // a glowing seam, never covered
     if (plan.family === 'megatower' && plan.tiers[wall.tier].kind === 'core' && height > 40) {
       // the megatower's spine: one tall screen
       screens.push(rectOf(wall, wall.y0, wall.y0 + height, WALL_CLEARANCE));
