@@ -51,6 +51,21 @@ export interface SignObject {
   effect: SignEffect;
 }
 
+// An axis-aligned box of a building (model or plan space).
+export interface Volume {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  z0: number;
+  z1: number;
+}
+
+// How much open air a sign needs in front of it: no part of its own building
+// may stand within this distance of its face (the gap between two blades, a
+// setback niche). Big screens need to be seen from further away.
+const VIEW_CLEAR = { banner: 40, wall: 16 };
+
 export interface FacadeRect {
   n: [number, number]; // outward normal, x and z
   d: number; // plane offset (n . p)
@@ -68,6 +83,9 @@ export interface FacadeRect {
 export interface SignWalls {
   height: number;
   rects: FacadeRect[];
+  // the building's own volumes (same space as the rects), when known: a sign
+  // must look out over open air, not into a neighbouring part of the building
+  volumes?: Volume[];
   banners: FacadeRect[];
   screens: FacadeRect[];
 }
@@ -322,6 +340,27 @@ function placeOnWalls(
   // tall banners down skyscrapers, on their own (coarser) walls; the areas
   // they take are blocked for the posters and neon signs placed after them
   const blocked: { rect: FacadeRect; box: Box }[] = [];
+  // is the view out from a box on a wall blocked by the building's own
+  // volumes within reach? (plan walls only; scanned walls are already exposed)
+  const hemmedIn = (rect: FacadeRect, box: Box, reach: number) => {
+    if (!facades.volumes) return false;
+    const [nx, nz] = rect.n;
+    const y0 = box[2] / building.scaleY;
+    const y1 = box[3] / building.scaleY;
+    return facades.volumes.some((v) => {
+      if (v.y1 <= y0 || v.y0 >= y1) return false;
+      const xs = [v.x0, v.x1, v.x0, v.x1];
+      const zs = [v.z0, v.z0, v.z1, v.z1];
+      const out = xs.map((x, i) => nx * x + nz * zs[i]);
+      const along = xs.map((x, i) => -nz * x + nx * zs[i]);
+      return (
+        Math.max(...out) > rect.d + 0.1 &&
+        Math.min(...out) < rect.d + reach &&
+        Math.max(...along) > box[0] - margin &&
+        Math.min(...along) < box[1] + margin
+      );
+    });
+  };
   // does a box on a wall overlap a banner already on that wall, or on a
   // parallel wall a screen's frame depth away?
   const underBanner = (rect: FacadeRect, box: Box) =>
@@ -390,7 +429,7 @@ function placeOnWalls(
         for (let attempt = 0; attempt < 4 && !placed; attempt++) {
           const y = y0 + margin + h / 2 + random() * (y1 - y0 - 2 * margin - h);
           const box: Box = [s - w / 2, s + w / 2, y - h / 2, y + h / 2];
-          if (underBanner(rect, box)) continue;
+          if (underBanner(rect, box) || hemmedIn(rect, box, VIEW_CLEAR.banner)) continue;
           blocked.push({ rect, box });
           out.push(flat(building, rect, 'banner', pick.atlas, pick.art, w, h, s, y, random));
           placed = true;
@@ -405,7 +444,10 @@ function placeOnWalls(
     const wall: Box = [rect.s0, rect.s1, rect.y0 * building.scaleY, rect.y1 * building.scaleY];
     const wallWidth = wall[1] - wall[0];
     const taken: Box[] = [];
-    const free = (box: Box) => !taken.some((t) => overlaps(t, box, margin)) && !underBanner(rect, box);
+    const free = (box: Box) =>
+      !taken.some((t) => overlaps(t, box, margin)) &&
+      !underBanner(rect, box) &&
+      !hemmedIn(rect, box, VIEW_CLEAR.wall);
     // centre of a w-wide, h-tall sign placed at random within [s0, s1] x [y0, y1]
     const spot = (w: number, h: number, y0: number, y1: number): [number, number] => [
       wall[0] + margin + w / 2 + random() * (wallWidth - 2 * margin - w),

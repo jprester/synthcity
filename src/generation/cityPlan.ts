@@ -175,8 +175,10 @@ function rectOf(
 }
 
 // Where signs may go on a plan: posters and neon on opaque walls and on the
-// street-level glazing; big screens on tall opaque walls and on the upper
-// side faces of corporate blades.
+// street-level glazing; big screens on tall opaque walls, on the upper side
+// faces of corporate blades and on the faces of residential towers. Signs
+// must look out over open air (volumes; see placeSigns), so walls facing
+// another part of the building, like the gap between two towers, stay bare.
 export function signWalls(plan: BuildingPlan): SignWalls {
   const rects: FacadeRect[] = [];
   const banners: FacadeRect[] = [];
@@ -205,5 +207,17 @@ export function signWalls(plan: BuildingPlan): SignWalls {
       if (y1 - y0 > 60) screens.push(rectOf(runs[0], y0 + (y1 - y0) * 0.35, y1, RUN_CLEARANCE));
     }
   }
-  return { height: plan.bounds.y1, rects, banners, screens };
+  if (plan.family === 'residential') {
+    // the towers' faces, one screen wall per face; placeSigns keeps only
+    // those that look out over open air, not at the other tower
+    for (const tier of plan.tiers) {
+      if (tier.kind !== 'section' || tier.y1 - tier.y0 <= 60) continue;
+      for (const face of tier.faces) {
+        const run = plan.runs.find((r) => r.tier === tier.id && r.face === face);
+        if (run) screens.push(rectOf(run, tier.y0 + (tier.y1 - tier.y0) * 0.35, tier.y1, RUN_CLEARANCE));
+      }
+    }
+  }
+  const volumes = plan.tiers.map((t) => ({ ...t.rect, y0: t.y0, y1: t.y1 }));
+  return { height: plan.bounds.y1, rects, banners, screens, volumes };
 }
