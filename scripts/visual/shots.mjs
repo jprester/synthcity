@@ -187,8 +187,9 @@ for (const labView of ['detail', 'street', 'skyline', 'roof']) {
 
 // The newer families from across the street: an office tower, a mid-rise
 // cluster (docs/concepts/architecture-03), a walk-up perimeter block and a
-// shopping arcade (the low districts).
-for (const family of ['office', 'midrise', 'walkup', 'arcade']) {
+// shopping arcade, a dense cluster and a tower among one (the low
+// districts).
+for (const family of ['office', 'midrise', 'walkup', 'arcade', 'cluster', 'hybrid']) {
   SHOTS.push({
     name: 'lab-' + family + '-street',
     mode: 'freeroam',

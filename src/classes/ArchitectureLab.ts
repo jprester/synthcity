@@ -177,7 +177,9 @@ export class ArchitectureLab {
             floors:
               settings.family === 'walkup' || settings.family === 'arcade'
                 ? 2 + Math.floor(hashFloat(seed, x, z, 'lab-context-floors') * 5)
-                : 8 + Math.floor(hashFloat(seed, x, z, 'lab-context-floors') * (ring === 1 ? 18 : 26)),
+                : settings.family === 'cluster' || settings.family === 'hybrid'
+                  ? 6 + Math.floor(hashFloat(seed, x, z, 'lab-context-floors') * 12)
+                  : 8 + Math.floor(hashFloat(seed, x, z, 'lab-context-floors') * (ring === 1 ? 18 : 26)),
           },
         });
         const mesh = new Mesh(buildBuildingGeometry(plan, ring === 1 ? 1 : 0), this.material);

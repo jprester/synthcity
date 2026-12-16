@@ -26,6 +26,8 @@ export const HEIGHT_CLASSES: Record<FamilyName, readonly number[]> = {
   megatower: [70, 90, 115],
   walkup: [3, 4, 5, 7],
   arcade: [1, 2, 3, 4],
+  cluster: [7, 10, 14, 20],
+  hybrid: [18, 26, 36, 48],
 };
 export const VARIANTS = 6;
 // the lot every catalogue plan is drawn for: a block less its sidewalks
@@ -58,26 +60,47 @@ export function cataloguePlan(seed: Seed, e: CatalogueEntry): BuildingPlan {
 
 // family shares by district kind
 const FAMILY_MIX: Record<DistrictKind, Partial<Record<FamilyName, number>>> = {
-  downtown: { corporate: 0.42, office: 0.28, residential: 0.1, midrise: 0.2 },
-  neon: { corporate: 0.18, office: 0.08, industrial: 0.04, residential: 0.25, midrise: 0.3, arcade: 0.15 },
-  industrial: {
-    corporate: 0.05,
-    office: 0.05,
-    industrial: 0.55,
-    residential: 0.1,
-    midrise: 0.15,
-    walkup: 0.05,
-    arcade: 0.05,
+  downtown: { corporate: 0.36, office: 0.2, residential: 0.08, midrise: 0.1, hybrid: 0.26 },
+  neon: {
+    corporate: 0.1,
+    office: 0.04,
+    industrial: 0.02,
+    residential: 0.07,
+    midrise: 0.07,
+    arcade: 0.04,
+    cluster: 0.34,
+    hybrid: 0.32,
   },
-  residential: { corporate: 0.04, office: 0.04, residential: 0.3, midrise: 0.22, walkup: 0.4 },
+  industrial: {
+    corporate: 0.04,
+    office: 0.04,
+    industrial: 0.55,
+    residential: 0.06,
+    midrise: 0.08,
+    walkup: 0.03,
+    arcade: 0.04,
+    cluster: 0.1,
+    hybrid: 0.06,
+  },
+  residential: {
+    corporate: 0.01,
+    office: 0.01,
+    residential: 0.07,
+    midrise: 0.04,
+    walkup: 0.05,
+    cluster: 0.52,
+    hybrid: 0.3,
+  },
   mixed: {
-    corporate: 0.12,
-    office: 0.1,
-    industrial: 0.12,
-    residential: 0.18,
-    midrise: 0.2,
-    walkup: 0.16,
-    arcade: 0.12,
+    corporate: 0.05,
+    office: 0.04,
+    industrial: 0.05,
+    residential: 0.06,
+    midrise: 0.04,
+    walkup: 0.03,
+    arcade: 0.04,
+    cluster: 0.4,
+    hybrid: 0.29,
   },
 };
 // height bias by district kind, in classes
@@ -101,7 +124,7 @@ export type PlannedBlockObject = PlannedBuildingObject | GroundObject | SignObje
 
 // What stands on the block at corner (x, z), or null for an open plaza.
 const LOW_DISTRICTS = new Set<DistrictKind>(['residential', 'mixed']);
-const INFILL_MIX: Partial<Record<FamilyName, number>> = { walkup: 0.6, arcade: 0.4 };
+const INFILL_MIX: Partial<Record<FamilyName, number>> = { cluster: 0.8, walkup: 0.1, arcade: 0.1 };
 
 // Megatowers are landmarks, kept apart: each 3×3 group of blocks has one
 // candidate block, which becomes a megatower by its district's chance.
@@ -127,7 +150,7 @@ export function plannedBuildingAt(
   const h = (purpose: string) => hashFloat(seed, x, z, 'city:' + purpose);
   const district = districtStyleAt(noise, x, z);
   const density = districtAt(noise, x, z);
-  // half the empty lots of the low districts take a low walk-up or arcade
+  // half the empty lots of the low districts take a low cluster, walk-up or arcade
   const infill = density < district.emptyBelow;
   if (infill && (!LOW_DISTRICTS.has(district.kind) || h('infill') >= 0.5)) return null;
   const landmark = !infill && isLandmark(seed, x, z, district.kind);

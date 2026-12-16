@@ -14,6 +14,7 @@ import { planIndustrial } from './families/industrial.ts';
 import { planArcade } from './families/arcade.ts';
 import { planMegatower } from './families/megatower.ts';
 import { planMidrise } from './families/midrise.ts';
+import { planCluster } from './families/cluster.ts';
 import { planWalkup } from './families/walkup.ts';
 import { planOffice } from './families/office.ts';
 import { planResidential } from './families/residential.ts';
@@ -39,6 +40,10 @@ export function generateBuildingPlan(input: PlanInput): BuildingPlan {
       return planMidrise(ctx);
     case 'megatower':
       return planMegatower(ctx);
+    case 'cluster':
+      return planCluster(ctx);
+    case 'hybrid':
+      return planCluster(ctx, true);
     case 'walkup':
       return planWalkup(ctx);
     case 'arcade':

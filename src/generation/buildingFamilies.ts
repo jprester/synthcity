@@ -13,7 +13,9 @@ export type FamilyName =
   | 'walkup'
   | 'arcade'
   | 'drum'
-  | 'galleria';
+  | 'galleria'
+  | 'cluster'
+  | 'hybrid';
 // new families go at the end: a family's index keys its catalogue plans
 export const FAMILY_NAMES: readonly FamilyName[] = [
   'corporate',
@@ -26,6 +28,8 @@ export const FAMILY_NAMES: readonly FamilyName[] = [
   'arcade',
   'drum',
   'galleria',
+  'cluster',
+  'hybrid',
 ];
 
 // What a glazed facade run looks like from outside, and which room the
@@ -341,6 +345,64 @@ export const FAMILIES: Record<FamilyName, FamilySpec> = {
       ],
       warmth: [0.6, 0.95],
       groupFloors: [2, 5],
+    },
+  },
+  cluster: {
+    name: 'cluster',
+    floorHeight: [3.1, 3.4],
+    bayPitch: [2.4, 3],
+    recess: [0.15, 0.3],
+    pier: [0.9, 1.2],
+    sill: [0.9, 1],
+    head: [0.5, 0.6],
+    lobbyHeight: [4, 4.8], // shops and entrances
+    podiumFloors: [0, 0],
+    sections: [1, 1],
+    floors: [6, 20],
+    narrowShaft: [0, 0], // many small buildings, one per parcel
+    broadShaft: [0, 0],
+    setback: [0, 0],
+    structuralBays: [2, 2],
+    mechanicalFloors: [0, 0],
+    crown: [0, 0],
+    palettes: [4, 1, 3, 0, 2],
+    occupancy: {
+      busy: [
+        [0.25, 2],
+        [0.45, 3],
+        [0.7, 1.5],
+      ],
+      warmth: [0.45, 1],
+      groupFloors: [1, 2],
+    },
+  },
+  hybrid: {
+    name: 'hybrid',
+    floorHeight: [3.1, 3.4],
+    bayPitch: [2.4, 3],
+    recess: [0.15, 0.3],
+    pier: [0.9, 1.2],
+    sill: [0.9, 1],
+    head: [0.5, 0.6],
+    lobbyHeight: [4, 4.8], // shops and entrances
+    podiumFloors: [0, 0],
+    sections: [1, 1],
+    floors: [18, 48], // the anchor tower; the fabric round it is 6-11
+    narrowShaft: [0, 0], // a tower among small buildings
+    broadShaft: [0, 0],
+    setback: [0, 0],
+    structuralBays: [2, 2],
+    mechanicalFloors: [0, 0],
+    crown: [0, 0],
+    palettes: [4, 1, 3, 0, 2],
+    occupancy: {
+      busy: [
+        [0.25, 2],
+        [0.45, 3],
+        [0.7, 1.5],
+      ],
+      warmth: [0.45, 1],
+      groupFloors: [1, 2],
     },
   },
   walkup: {
