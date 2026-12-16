@@ -1,3 +1,4 @@
+import { SIGN_LIGHT_GLSL, signLightUniforms } from '../rendering/signLight.ts';
 import { markRoofFaces } from '../rendering/windowLighting.ts';
 import {
   LoadingManager,
@@ -190,6 +191,23 @@ class AssetManager {
       emissiveIntensity: this.environment.name == 'night' ? 0.2 : 0,
       shininess: 0,
     });
+    // the signs' coloured light on the pavements round them (black without the map)
+    this.materials['ground'].onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, signLightUniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vSignP;')
+        .replace(
+          '#include <worldpos_vertex>',
+          '#include <worldpos_vertex>\n#ifdef USE_INSTANCING\nvSignP = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;\n#else\nvSignP = (modelMatrix * vec4(transformed, 1.)).xyz;\n#endif',
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vSignP;\n' + SIGN_LIGHT_GLSL)
+        .replace(
+          '#include <emissivemap_fragment>',
+          '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * signLight(vSignP, vec3(0., 1., 0.), 0.) * 2.;',
+        );
+    };
+    this.materials['ground'].customProgramCacheKey = () => 'ground-signs';
 
     this.materials['spinner_interior'] = new MeshStandardMaterial({
       map: this.getTexture('spinner_interior'),

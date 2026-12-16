@@ -49,6 +49,8 @@ class GeneratorItem_CityBlock implements GeneratorItem {
   planned: PlannedInstance | null = null;
   frames: Matrix4[] = []; // roof sign frame members, drawn while the block is near
   frameHandles: InstanceHandle[] = [];
+  lights: number[] = []; // the signs' spill (signLight.ts), LIGHT_FLOATS each
+  lightHandle = 0;
 
   constructor(x: number, z: number, context: WorldContext) {
     this.x = x;
@@ -202,6 +204,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
       }
     }
     this.showFrames();
+    if (context.signLights) this.lightHandle = context.signLights.add(new Float32Array(this.lights));
     // the roads draw themselves; their solid parts collide
     context.roads?.add(x, z, this.instances, this.detailMeshes);
     for (const mesh of this.detailMeshes) context.collider.add(mesh);
@@ -214,6 +217,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
     const { assets, instances } = this.context;
     const art = AD_ATLASES[o.atlas].entries[o.art];
     const faces = o.mount == 'blade' ? [o.yaw, o.yaw + Math.PI] : [o.yaw];
+    this.lights.push(...signLight(o, art));
     for (const yaw of faces) {
       _position.set(o.x, o.y, o.z);
       _rotation.setFromAxisAngle(_up, yaw);
@@ -248,6 +252,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
   remove(): void {
     const { collider, instances } = this.context;
     for (const h of this.frameHandles) instances.remove(h);
+    if (this.lightHandle) this.context.signLights?.remove(this.lightHandle);
     for (let i = 0; i < this.instances.length; i++) {
       instances.remove(this.instances[i]);
     }
@@ -266,6 +271,26 @@ class GeneratorItem_CityBlock implements GeneratorItem {
       this.updateables[i].update(k);
     }
   }
+}
+
+// The light a sign spills (signLight.ts): a soft disc a little in front of its
+// face (round a blade, which faces both ways), as wide as the sign and a bit;
+// its art's mean colour, as bright as the sign is drawn, less for small signs.
+const SPILL = 1.6;
+function signLight(o: SignObject, art: AdArt): number[] {
+  const size = Math.max(o.width, o.height);
+  const radius = Math.min(3 + 0.9 * size, 40);
+  const out = o.mount == 'blade' ? 0 : radius * 0.35;
+  const k = SPILL * art.gain * Math.min(1, (o.width * o.height) / 12);
+  return [
+    o.x + Math.sin(o.yaw) * out,
+    o.z + Math.cos(o.yaw) * out,
+    radius,
+    o.y,
+    art.light[0] * k,
+    art.light[1] * k,
+    art.light[2] * k,
+  ];
 }
 
 // the steel of roof sign frames: one unit box, one dark painted steel

@@ -9,6 +9,7 @@
 // As windows become small on screen, the detail blends into the
 // occupancy-weighted mean of the bay, then of the floor.
 
+import { SIGN_LIGHT_GLSL, signLightUniforms } from './signLight.ts';
 import { Color, MeshStandardMaterial, Vector3 } from 'three';
 import type { Texture } from 'three';
 import { PALETTES } from '../generation/buildingFamilies.ts';
@@ -56,6 +57,9 @@ export interface FacadeMaterial extends MeshStandardMaterial {
   };
 }
 
+// how strongly the walls take the signs' light (times their albedo)
+const SIGN_SPILL = 5;
+
 const common = /* glsl */ `
   uniform float uTime, uRecessScale, uInteriorDepth, uOccupancy, uGlassRoughness;
   uniform float uWindowGain, uNight, uDebug, uDetail;
@@ -66,6 +70,8 @@ const common = /* glsl */ `
   flat varying vec4 vGrid, vZone, vWin, vStyle;
   varying vec3 vEyeLocal;
   flat varying vec3 vT, vB, vN;
+  varying vec3 vWorldP; // for the sign light map
+  flat varying vec3 vWorldN;
 `;
 
 const vertexHooks = /* glsl */ `
@@ -92,7 +98,9 @@ const vertexHooks = /* glsl */ `
   vec3 tW = level ? normalize(mat3(toWorld) * vec3(1., 0., 0.))
                   : normalize(cross(normalize(mat3(toWorld) * vec3(0., 1., 0.)), nW));
   vec3 bW = cross(nW, tW);
-  vec3 toEye = cameraPosition - (toWorld * vec4(position, 1.)).xyz;
+  vWorldP = (toWorld * vec4(position, 1.)).xyz;
+  vWorldN = nW;
+  vec3 toEye = cameraPosition - vWorldP;
   vEyeLocal = vec3(dot(toEye, tW), dot(toEye, bW), dot(toEye, nW));
   vT = normalize((viewMatrix * vec4(tW, 0.)).xyz);
   vB = normalize((viewMatrix * vec4(bW, 0.)).xyz);
@@ -814,13 +822,14 @@ export function createFacadeMaterial(
       tConcrete: { value: textures.concrete },
       tRoof: { value: textures.roof },
       uPalette: { value: palette },
+      ...signLightUniforms,
     });
     shader.vertexShader =
       'attribute float aRole;\nattribute vec2 aUv;\nattribute vec4 aGrid, aZone, aWin, aStyle;\n' +
       common +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vertexHooks);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + common + surfaces)
+      .replace('#include <common>', '#include <common>\n' + common + SIGN_LIGHT_GLSL + surfaces)
       .replace(
         '#include <map_fragment>',
         'Surface surf = facadeSurface();\nif (gCut > .5) discard;\ndiffuseColor.rgb = surf.albedo;',
@@ -837,12 +846,16 @@ export function createFacadeMaterial(
         '#include <normal_fragment_maps>',
         '#include <normal_fragment_maps>\nnormal = normalize(vT * surf.n.x + vB * surf.n.y + vN * surf.n.z);',
       )
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = surf.emit;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        // the signs' coloured light on the walls round them, at night
+        `totalEmissiveRadiance = surf.emit + surf.albedo * signLight(vWorldP, vWorldN, 3.) * ${SIGN_SPILL.toFixed(2)} * uNight;`,
+      )
       .replace(
         '#include <opaque_fragment>',
         'if (uDebug > .5) outgoingLight = uDebug > 2.5 && uDebug < 3.5 ? debugColor(surf) : debugColor(surf) * .09;\n#include <opaque_fragment>',
       );
   };
-  material.customProgramCacheKey = () => 'facade-v1';
+  material.customProgramCacheKey = () => 'facade-v2';
   return material;
 }

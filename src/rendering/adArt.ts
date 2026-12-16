@@ -19,6 +19,7 @@ export interface AdArt {
   brightness: number; // how bright it reads (see the build script)
   edge: number; // how bright its border is: dark-background art works as a hologram
   gain: number; // emission multiplier that evens out brightness across all art
+  light: [number, number, number]; // mean linear colour: the light it spills (signLight.ts)
 }
 
 export interface AdAtlas {

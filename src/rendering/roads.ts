@@ -1,5 +1,9 @@
 import { MeshBasicMaterial } from 'three';
 import { CELL_SIZE } from '../generation/world.ts';
+import { SIGN_LIGHT_GLSL, signLightUniforms } from './signLight.ts';
+
+// how strongly the wet asphalt takes the signs' light
+const ROAD_SPILL = 0.16;
 
 // Each segment shares its motion parameters with its wet light footprints.
 // x = longitudinal phase, y = elevated, z = eastbound axis, w = local tint.
@@ -102,9 +106,10 @@ export function roadMaterial(clock: { readonly value: number }, cars = false) {
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -2,
   });
-  material.customProgramCacheKey = () => (cars ? 'road-cars' : 'road-deck');
+  material.customProgramCacheKey = () => (cars ? 'road-cars-2' : 'road-deck-2');
   material.onBeforeCompile = (shader) => {
     shader.uniforms.worldTime = clock;
+    Object.assign(shader.uniforms, signLightUniforms);
     shader.vertexShader =
       flow +
       `
@@ -117,6 +122,7 @@ export function roadMaterial(clock: { readonly value: number }, cars = false) {
       varying float vDistance;
       flat varying float vCross;
       varying float vHeight;
+      varying vec3 vSignP;
     ` +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
@@ -128,6 +134,7 @@ export function roadMaterial(clock: { readonly value: number }, cars = false) {
       vRoad=instanceData;
       vLocal=position.xz;
       vHeight=position.y;
+      vSignP=(modelMatrix * instanceMatrix * vec4(position,1.)).xyz;
       ${
         cars
           ? `
@@ -148,7 +155,9 @@ export function roadMaterial(clock: { readonly value: number }, cars = false) {
       varying float vDistance;
       flat varying float vCross;
       varying float vHeight;
+      varying vec3 vSignP;
     ` +
+      SIGN_LIGHT_GLSL +
       (cars ? '' : asphalt) +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
@@ -183,7 +192,7 @@ export function roadMaterial(clock: { readonly value: number }, cars = false) {
     `
           : `
       vec3 paint=vec3(.0015,.003,.006);
-      if(vPart.x==0.) paint=pavement(vLocal,vRoad);
+      if(vPart.x==0.) paint=pavement(vLocal,vRoad)+signLight(vSignP,vec3(0.,1.,0.),0.)*${ROAD_SPILL};
       if(vPart.x==2.) paint=vec3(.012,.097,.18);
       if(vPart.x==3.) paint=vec3(.65,.069,.004);
       if(vPart.x==4.) paint=vec3(.68,1.3,1.65);

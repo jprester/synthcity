@@ -21,14 +21,18 @@ Output:
   public/assets/textures/ads_videos.mp4    into a seamless loop (VP9; H.264 fallback)
   src/assets/adAtlases.json                 per atlas: entries with id, kind,
                                             aspect (w/h), uv [u0, v0, u1, v1],
-                                            gain (brightness evening-out factor)
-                                            and edge (border brightness)
+                                            gain (brightness evening-out factor),
+                                            edge (border brightness) and light
+                                            (mean linear colour: the light it spills)
 
 Every entry keeps its aspect ratio; the long side is the largest that lets all
 entries of an atlas fit (shelf packing with black gutters; black is invisible
 under the additive ad material).
 
   python3 scripts/assets/build_ad_atlases.py <src>
+  python3 scripts/assets/build_ad_atlases.py --lights
+      measure light from the atlases already built (no sources needed) and
+      write it into adAtlases.json
 """
 
 import json
@@ -121,6 +125,13 @@ def edge(image):
     return float(np.percentile(ring, 90))
 
 
+def light(image):
+    """The light a piece spills: its mean linear RGB."""
+    srgb = np.asarray(image.convert('RGB'), dtype=np.float32) / 255
+    linear = np.where(srgb <= 0.04045, srgb / 12.92, ((srgb + 0.055) / 1.055) ** 2.4)
+    return [round(float(c), 5) for c in linear.reshape(-1, 3).mean(axis=0)]
+
+
 def build(name, images, out_json):
     # never upscale past the sources
     lo, hi = 64, min(2048, max(max(im.size) for _, _, im in images))
@@ -144,6 +155,7 @@ def build(name, images, out_json):
             'aspect': round(w / h, 4),
             'brightness': round(brightness(resized), 5),
             'edge': round(edge(resized), 5),
+            'light': light(resized),
             'uv': [
                 round((x + 0.5) / SIZE, 6),
                 round(1 - (y + h - 0.5) / SIZE, 6),
@@ -221,6 +233,7 @@ def build_videos(src: Path, out_json):
                 'aspect': round(w / h, 4),
                 'brightness': round(float(np.mean([brightness(im) for im in images])), 5),
                 'edge': round(max(edge(im) for im in images), 5),
+                'light': [round(float(c), 5) for c in np.mean([light(im) for im in images], axis=0)],
                 'uv': [
                     round((x + 0.5) / W, 6),
                     round(1 - (y + h - 0.5) / H, 6),
@@ -256,7 +269,40 @@ def build_videos(src: Path, out_json):
     print(f'videos: {len(entries)} clips, {W}x{H} -> public/assets/textures/ads_videos.webm/.mp4')
 
 
+def crop(atlas, uv):
+    """An entry's rectangle cut out of its atlas image (uv: v runs up)."""
+    W, H = atlas.size
+    u0, v0, u1, v1 = uv
+    return atlas.crop((round(u0 * W), round((1 - v1) * H), round(u1 * W), round((1 - v0) * H)))
+
+
+def measure_lights():
+    """Add light to every entry of the existing adAtlases.json from its atlas."""
+    path = REPO / 'src' / 'assets' / 'adAtlases.json'
+    data = json.loads(path.read_text())
+    textures = REPO / 'public' / 'assets'
+    for name, atlas in data.items():
+        if name == 'videos':
+            with tempfile.TemporaryDirectory() as tmp:
+                images = []
+                for t in (0.2, 0.9, 1.6, 2.3):
+                    frame = Path(tmp) / f'{t}.png'
+                    ffmpeg('-ss', t, '-i', textures / atlas['fallback'], '-frames:v', 1, frame)
+                    images.append(Image.open(frame).convert('RGB'))
+                for e in atlas['entries']:
+                    e['light'] = [round(float(c), 5) for c in np.mean([light(crop(im, e['uv'])) for im in images], axis=0)]
+        else:
+            image = Image.open(textures / atlas['file']).convert('RGB')
+            for e in atlas['entries']:
+                e['light'] = light(crop(image, e['uv']))
+    path.write_text(json.dumps(data, indent=1) + '\n')
+    print(f'-> {path.relative_to(REPO)} (run Prettier on it)')
+
+
 def main():
+    if sys.argv[1] == '--lights':
+        measure_lights()
+        return
     src = Path(sys.argv[1]).expanduser()
     groups = load_entries(src)
     out = {}

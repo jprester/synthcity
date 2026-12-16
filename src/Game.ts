@@ -51,6 +51,7 @@ import { RooftopKit } from './classes/RooftopKit.ts';
 import { PlannedKit, loadArchitectureTextures } from './classes/PlannedKit.ts';
 import { installFacadeLighting } from './rendering/windowLighting.ts';
 import { cinematicGrade } from './rendering/cinematicGrade.ts';
+import { SignLightMap } from './rendering/signLight.ts';
 import { HeightFogPass } from './rendering/HeightFogPass.ts';
 import { RainPass } from './rendering/rain.ts';
 import { WetPass } from './rendering/wet.ts';
@@ -146,6 +147,7 @@ export class Game {
   fxaa!: ShaderPass;
   bloomPass!: UnrealBloomPass;
   grade: ShaderPass | null = null;
+  signLights: SignLightMap | null = null; // the light signs spill (Cinematic)
   heightFog: HeightFogPass | null = null;
   rain: RainPass | null = null;
   wet: WetPass | null = null;
@@ -529,6 +531,7 @@ export class Game {
           )
         : undefined,
       roads: cinematic ? new RoadKit(this.settings.worldSeed, this.instances, this.assets.time) : undefined,
+      signLights: (this.signLights = cinematic ? new SignLightMap() : null) ?? undefined,
       rooftops: new RooftopKit(
         this.settings.worldSeed,
         this.environment.name === 'night',
@@ -845,6 +848,7 @@ export class Game {
     // render
 
     this.instances.cull(this.player.camera);
+    this.signLights?.update(this.renderer, this.player.camera.position);
 
     if (this.stats) this.stats.begin();
     this.composer.render();
