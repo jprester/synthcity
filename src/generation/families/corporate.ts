@@ -1,7 +1,9 @@
 // Corporate tower (docs/concepts/architecture-01/corporate.png): two unequal
 // glazed blades over a stone colonnade lobby, a recessed dark core between
 // them carrying the only red line, glazed bridges across the slot, louver
-// belts at shared levels and a sloping metal crown on the taller blade.
+// belts at shared levels. The taller blade ends in one of three crowns: a
+// sloping metal wedge, a lit glass lantern set back over a cornice, or
+// stepped setbacks.
 
 import { intRange, lerpRange, weighted } from '../buildingFamilies.ts';
 import {
@@ -85,9 +87,30 @@ export function planCorporate(ctx: PlanContext): BuildingPlan {
     office++;
     untilBelt--;
   }
-  const levels = plan.floors.length;
-  const topA = levels;
-  let topB = shaftStart + Math.round((levels - shaftStart) * (0.6 + 0.22 * h('blade-b-height')));
+  // the crown on blade A: extra floors over its last office floor
+  const crownRoll = h('crown-kind');
+  const crownKind = crownRoll < 0.34 ? 'wedge' : crownRoll < 0.68 ? 'lantern' : 'stepped';
+  const crownStart = plan.floors.length;
+  // crown steps, each set back from the one below, while they keep a usable floor
+  const crownSteps: { rect: Rect; floors: number }[] = [];
+  if (crownKind === 'lantern') {
+    crownSteps.push({
+      rect: inset(bladeA, 2.2 + 1.2 * h('lantern-back')),
+      floors: 2 + Math.floor(h('lantern-floors') * 2),
+    });
+  } else if (crownKind === 'stepped') {
+    const steps = h('steps') < 0.5 ? 2 : 3;
+    const back = 2.6 + 1.4 * h('step-back');
+    for (let k = 0; k < steps; k++) {
+      const rect = inset(bladeA, (k + 1) * back);
+      if (rect.x1 - rect.x0 < 12 || rect.z1 - rect.z0 < 10) break;
+      crownSteps.push({ rect, floors: 2 + Math.floor(h('step-floors', k) * 3) });
+    }
+  }
+  for (const step of crownSteps)
+    for (let i = 0; i < step.floors; i++) level(round(fh * 1.08, 0.05), 'executive');
+  const topA = crownStart;
+  let topB = shaftStart + Math.round((topA - shaftStart) * (0.6 + 0.22 * h('blade-b-height')));
   while (topB < topA - 2 && plan.floors[topB - 1].use === 'mechanical') topB++;
   const topCore = Math.min(topA - 3, topB + 2);
 
@@ -121,6 +144,9 @@ export function planCorporate(ctx: PlanContext): BuildingPlan {
   const innerA: Face = aLeft ? 1 : 3;
   const innerB: Face = aLeft ? 3 : 1;
   const stackA = bladeTiers(bladeA, topA, 1, innerA);
+  const crownTiers: Tier[] = [];
+  for (let k = 0, first = crownStart; k < crownSteps.length; first += crownSteps[k].floors, k++)
+    crownTiers.push(addTier('terrace', crownSteps[k].rect, first, first + crownSteps[k].floors, 1));
   const stackB = bladeTiers(bladeB, topB, 2, innerB);
   const core = addTier(
     'core',
@@ -166,18 +192,18 @@ export function planCorporate(ctx: PlanContext): BuildingPlan {
   {
     const executive = 3 + Math.floor(h('exec') * 3);
     let f = shaftStart;
-    while (f < levels) {
+    while (f < crownStart) {
       const use = plan.floors[f].use;
       if (use === 'mechanical') {
         let j = f;
-        while (j < levels && plan.floors[j].use === 'mechanical') j++;
+        while (j < crownStart && plan.floors[j].use === 'mechanical') j++;
         zoneFor(f, j - f, 'mechanical', 0, 0);
         f = j;
         continue;
       }
       let end = f;
-      while (end < levels && plan.floors[end].use !== 'mechanical') end++;
-      const execStart = Math.max(f, levels - executive);
+      while (end < crownStart && plan.floors[end].use !== 'mechanical') end++;
+      const execStart = Math.max(f, crownStart - executive);
       const n = Math.min(Math.min(end, execStart) - f, intRange(occupancy.groupFloors, h('group', f)));
       if (n <= 0) {
         // the crown stays mostly dark
@@ -195,6 +221,15 @@ export function planCorporate(ctx: PlanContext): BuildingPlan {
       f += n;
     }
   }
+  // a lantern burns bright and warm; stepped crowns are busy executive floors
+  for (const t of crownTiers)
+    zoneFor(
+      t.firstFloor,
+      t.floors,
+      'executive',
+      crownKind === 'lantern' ? 0.92 : 0.45 + 0.3 * h('step-busy'),
+      crownKind === 'lantern' ? 0.62 + 0.2 * h('lantern-warmth') : 0.55,
+    );
   for (const zone of plan.zones) {
     for (let i = 0; i < zone.floors; i++) plan.floors[zone.firstFloor + i].use = zone.use;
   }
@@ -234,6 +269,20 @@ export function planCorporate(ctx: PlanContext): BuildingPlan {
     for (const face of FACES)
       if (!addRun(tier, face, 'office', pitch, sill, head)) addWall(tier, face, 'metal');
   for (const tier of belts) for (const face of FACES) addWall(tier, face, 'louver');
+  for (const tier of crownTiers)
+    for (const face of FACES)
+      if (
+        !addRun(
+          tier,
+          face,
+          crownKind === 'lantern' ? 'lobby' : 'office', // a lantern is one open, always lit hall
+          pitch,
+          crownKind === 'lantern' ? 0.15 : sill,
+          crownKind === 'lantern' ? 0.35 : head,
+          1,
+        )
+      )
+        addWall(tier, face, 'metal');
   for (const face of core.faces) addWall(core, face, 'metal');
   for (const bridge of bridges) {
     if (!addRun(bridge, 0, 'office', pitch * 0.75, 0.15, head, 0.5)) addWall(bridge, 0, 'metal');
@@ -478,24 +527,97 @@ export function planCorporate(ctx: PlanContext): BuildingPlan {
   railing(bladeB, roofB);
   parapet(core.rect, core.y1, 1.0, [true, false, true, false]);
 
-  // the sloping crown on blade A: rises toward the front or the outer side
-  const crownH = lerpRange(spec.crown, h('crown-h')) * (narrow ? 1.2 : 1);
-  const crownHigh: Face = h('crown-side') < 0.6 ? 0 : aLeft ? 3 : 1;
-  plan.wedges.push({
-    role: 'frame',
-    rect: inset(bladeA, -0.2),
-    y0: roofA,
-    yLow: roofA + 2.5,
-    yHigh: roofA + crownH,
-    high: crownHigh,
-  });
-  plan.colliders.push({ ...bladeA, y0: roofA, y1: roofA + crownH });
-  {
-    // beacon at the crown's tip
-    const r = bladeA;
-    const tip: [number, number] =
-      crownHigh === 0 ? [aLeft ? r.x0 : r.x1, r.z1] : [crownHigh === 1 ? r.x1 : r.x0, r.z1];
-    plan.beacons.push({ x: tip[0], y: roofA + crownH + 0.6, z: tip[1], phase: h('beacon', 0) });
+  if (crownTiers.length === 0) {
+    // the sloping crown on blade A: rises toward the front or the outer side
+    const crownH = lerpRange(spec.crown, h('crown-h')) * (narrow ? 1.2 : 1);
+    const crownHigh: Face = h('crown-side') < 0.6 ? 0 : aLeft ? 3 : 1;
+    plan.wedges.push({
+      role: 'frame',
+      rect: inset(bladeA, -0.2),
+      y0: roofA,
+      yLow: roofA + 2.5,
+      yHigh: roofA + crownH,
+      high: crownHigh,
+    });
+    plan.colliders.push({ ...bladeA, y0: roofA, y1: roofA + crownH });
+    {
+      // beacon at the crown's tip
+      const r = bladeA;
+      const tip: [number, number] =
+        crownHigh === 0 ? [aLeft ? r.x0 : r.x1, r.z1] : [crownHigh === 1 ? r.x1 : r.x0, r.z1];
+      plan.beacons.push({ x: tip[0], y: roofA + crownH + 0.6, z: tip[1], phase: h('beacon', 0) });
+    }
+  } else {
+    // a slim mast on a plinth with a beacon on top
+    const mast = (x: number, z: number, y: number, height: number, key: number) => {
+      solid({
+        role: 'metal',
+        tag: 'mast-plinth',
+        x0: x - 0.9,
+        x1: x + 0.9,
+        y0: y,
+        y1: y + 1.6,
+        z0: z - 0.9,
+        z1: z + 0.9,
+      });
+      solid({
+        role: 'frame',
+        tag: 'mast',
+        x0: x - 0.22,
+        x1: x + 0.22,
+        y0: y + 1.6,
+        y1: y + height,
+        z0: z - 0.22,
+        z1: z + 0.22,
+      });
+      plan.beacons.push({ x, y: y + height + 0.4, z, phase: h('beacon', key) });
+    };
+    let below: Rect = bladeA;
+    let y = roofA;
+    for (const [k, t] of crownTiers.entries()) {
+      // the terrace a step leaves on the one below
+      plan.decks.push({ tier: k === 0 ? topTierA.id : crownTiers[k - 1].id, rect: below, y });
+      if (crownKind === 'lantern') {
+        // a heavy cornice the lantern sits on
+        solid({
+          role: 'metal',
+          tag: 'cornice',
+          ...inset(below, -0.7),
+          y0: y - 0.8,
+          y1: y + 0.9,
+          top: 'roof',
+          bottom: true,
+        });
+      } else {
+        parapet(below, y, 1.1, [true, true, true, true]);
+        railing(below, y);
+      }
+      below = t.rect;
+      y = t.y1;
+    }
+    const top = below;
+    plan.decks.push({ tier: crownTiers[crownTiers.length - 1].id, rect: top, y });
+    const cx = (top.x0 + top.x1) / 2;
+    const cz = (top.z0 + top.z1) / 2;
+    if (crownKind === 'lantern') {
+      // an overhanging lid and two masts
+      solid({
+        role: 'frame',
+        tag: 'crown-lid',
+        ...inset(top, -1.6),
+        y0: y - 0.1,
+        y1: y + 1.4,
+        top: 'roof',
+        bottom: true,
+      });
+      const dx = (top.x1 - top.x0) * 0.28;
+      mast(cx - dx, cz, y + 1.4, 10 + 8 * h('mast-a'), 10);
+      mast(cx + dx, cz + 1.5, y + 1.4, 6 + 6 * h('mast-b'), 11);
+    } else {
+      parapet(top, y, 1.1, [true, true, true, true]);
+      mast(cx, cz, y, 14 + 14 * h('mast-a'), 10);
+      placePlant(inset(top, 1.8), y, 6, 2, [{ x0: cx - 2, x1: cx + 2, z0: cz - 2, z1: cz + 2 }]);
+    }
   }
 
   // plant, access room and mast on blade B; corner beacons

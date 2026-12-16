@@ -7,6 +7,7 @@
 // values on the clipboard (and the console) to carry over into the code.
 
 import GUI from 'lil-gui';
+import { FAMILY_NAMES } from '../generation/buildingFamilies.ts';
 import {
   ACESFilmicToneMapping,
   CineonToneMapping,
@@ -308,7 +309,7 @@ function createLabFolder(gui: GUI, game: Game): GUI {
   };
   const rebuild = () =>
     lab.rebuild({ floors: state.floors, bayPitch: state.bay, recess: state.recess, silhouette: state.shape });
-  folder.add(state, 'family', ['corporate', 'industrial', 'residential']).name('family (relaunch)');
+  folder.add(state, 'family', [...FAMILY_NAMES]).name('family (relaunch)');
   folder.add(state, 'seed').name('seed (relaunch)');
   folder.add(state, 'relaunch').name('relaunch with family + seed');
   folder

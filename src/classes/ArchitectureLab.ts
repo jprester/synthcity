@@ -193,9 +193,12 @@ export class ArchitectureLab {
   buildTrio(): void {
     const { seed, settings } = this.lab;
     const order: FamilyName[] = ['industrial', 'corporate', 'residential'];
-    const others = order.filter((f) => f !== settings.family);
+    // a newer family as hero stands between corporate and residential
+    const others = order.includes(settings.family)
+      ? order.filter((f) => f !== settings.family)
+      : (['corporate', 'residential'] as FamilyName[]);
     const slots =
-      settings.family === 'corporate' ? [-1, 1] : settings.family === 'industrial' ? [1, 2] : [-2, -1];
+      settings.family === 'industrial' ? [1, 2] : settings.family === 'residential' ? [-2, -1] : [-1, 1];
     others.forEach((family, k) => {
       const x = slots[k] * CELL_SIZE + CITY_BLOCK_SIZE / 2;
       const plan = generateBuildingPlan({

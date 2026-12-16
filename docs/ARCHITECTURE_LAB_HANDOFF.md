@@ -15,7 +15,7 @@ Branch `synthcity-2.0`. Brief: [ARCHITECTURE_LAB.md](ARCHITECTURE_LAB.md). Conce
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/generation/buildingFamilies.ts`     | Family ranges, surface roles (0–15), window kinds (office, lobby, podium, apartment, workshop, stair), palettes, occupancy profiles                                                                                                                  |
 | `src/generation/planContext.ts`          | Plan types and the helpers each family builds with: floor levels, tiers, facade runs with whole bays, walls, solids, wedges, cylinders, prisms, plant placement, bounds                                                                              |
-| `src/generation/buildingPlan.ts`         | `generateBuildingPlan` dispatches to `families/corporate.ts`, `industrial.ts` or `residential.ts`                                                                                                                                                    |
+| `src/generation/buildingPlan.ts`         | `generateBuildingPlan` dispatches to `families/corporate.ts`, `industrial.ts`, `residential.ts`, `office.ts` or `midrise.ts`                                                                                                                         |
 | `src/generation/cityPlan.ts`             | The city: one catalogue building per block (family by district kind, a skewed height class, 6 variants, turned to a street), sign walls from plan walls and street glazing                                                                           |
 | `src/classes/BuildingKit.ts`             | Plan → one merged indexed geometry per building and detail level (0: silhouette and structure; 1: every prop)                                                                                                                                        |
 | `src/classes/PlannedKit.ts`              | City cache: catalogue plans, their near/far geometry and BVH collision boxes, the shared facade material, the texture loader                                                                                                                         |
@@ -30,8 +30,12 @@ Branch `synthcity-2.0`. Brief: [ARCHITECTURE_LAB.md](ARCHITECTURE_LAB.md). Conce
 | Corporate   | 22 / 32 / 44 / 58 / 80 / 105 | 6 each   |
 | Industrial  | 10 / 14 / 20                 | 6 each   |
 | Residential | 16 / 24 / 34 / 46            | 6 each   |
+| Office      | 16 / 24 / 32 / 42            | 6 each   |
+| Midrise     | 7 / 10 / 13 / 17             | 6 each   |
 
-That makes 78 plans in all, built on first sight, at roughly 2–15 ms per plan and detail level.
+That makes 126 plans in all, built on first sight, at roughly 1–35 ms per plan and detail level.
+
+The office and midrise families (references in [concepts/architecture-03](concepts/architecture-03/README.md)) came after Milestone 2. Corporate towers now end in one of three crowns: the sloping wedge, a lit lantern or stepped setbacks. `FAMILY_MIX` in `cityPlan.ts` sets each district's share of every family. New families go at the end of `FAMILY_NAMES`, because a family's index keys its catalogue plans.
 
 ## Recommendation: scale, lighting, density
 

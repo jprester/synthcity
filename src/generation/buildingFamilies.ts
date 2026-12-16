@@ -3,8 +3,15 @@
 // A family is a table of ranges and rules; buildingPlan.ts turns it into a
 // concrete plan for one lot. Plain data only: no three.js.
 
-export type FamilyName = 'corporate' | 'industrial' | 'residential';
-export const FAMILY_NAMES: readonly FamilyName[] = ['corporate', 'industrial', 'residential'];
+export type FamilyName = 'corporate' | 'industrial' | 'residential' | 'office' | 'midrise';
+// new families go at the end: a family's index keys its catalogue plans
+export const FAMILY_NAMES: readonly FamilyName[] = [
+  'corporate',
+  'industrial',
+  'residential',
+  'office',
+  'midrise',
+];
 
 // What a glazed facade run looks like from outside, and which room the
 // facade shader draws behind it. The numbers are the shader's window kinds.
@@ -211,6 +218,65 @@ export const FAMILIES: Record<FamilyName, FamilySpec> = {
         [0.65, 1],
       ],
       warmth: [0.55, 1],
+      groupFloors: [1, 3],
+    },
+  },
+  office: {
+    name: 'office',
+    floorHeight: [3.9, 4.3],
+    bayPitch: [2.7, 3.3],
+    recess: [0.1, 0.22],
+    pier: [0.9, 1.4],
+    sill: [0.15, 0.3],
+    head: [0.35, 0.5],
+    lobbyHeight: [6.5, 8.5],
+    podiumFloors: [1, 2],
+    sections: [1, 1],
+    floors: [14, 40],
+    narrowShaft: [34, 46],
+    broadShaft: [48, 62],
+    setback: [2, 4],
+    structuralBays: [2, 4],
+    mechanicalFloors: [1, 2],
+    crown: [0, 0],
+    palettes: [0, 2, 3, 1],
+    occupancy: {
+      busy: [
+        [0.12, 2],
+        [0.35, 3],
+        [0.65, 2],
+        [0.9, 0.8],
+      ],
+      warmth: [0.2, 0.7],
+      groupFloors: [2, 5],
+    },
+  },
+  midrise: {
+    name: 'midrise',
+    floorHeight: [3.3, 3.6],
+    bayPitch: [2.5, 3.1],
+    recess: [0.15, 0.3],
+    pier: [1, 1.4],
+    sill: [0.9, 1],
+    head: [0.5, 0.7],
+    lobbyHeight: [4.8, 5.8], // shops
+    podiumFloors: [0, 0],
+    sections: [1, 1],
+    floors: [7, 17],
+    narrowShaft: [0, 0], // the cluster fills the lot
+    broadShaft: [0, 0],
+    setback: [0, 0],
+    structuralBays: [2, 2],
+    mechanicalFloors: [0, 0],
+    crown: [0, 0],
+    palettes: [4, 0, 1, 3],
+    occupancy: {
+      busy: [
+        [0.2, 2],
+        [0.4, 3],
+        [0.65, 1.5],
+      ],
+      warmth: [0.35, 0.95],
       groupFloors: [1, 3],
     },
   },

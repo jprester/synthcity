@@ -19,6 +19,8 @@ export const HEIGHT_CLASSES: Record<FamilyName, readonly number[]> = {
   corporate: [22, 32, 44, 58, 80, 105],
   industrial: [10, 14, 20],
   residential: [16, 24, 34, 46],
+  office: [16, 24, 32, 42],
+  midrise: [7, 10, 13, 17],
 };
 export const VARIANTS = 6;
 // the lot every catalogue plan is drawn for: a block less its sidewalks
@@ -49,13 +51,13 @@ export function cataloguePlan(seed: Seed, e: CatalogueEntry): BuildingPlan {
   });
 }
 
-// family shares by district kind: corporate, industrial, residential
-const FAMILY_MIX: Record<DistrictKind, [number, number, number]> = {
-  downtown: [0.75, 0, 0.25],
-  neon: [0.4, 0.05, 0.55],
-  industrial: [0.1, 0.7, 0.2],
-  residential: [0.15, 0, 0.85],
-  mixed: [0.35, 0.2, 0.45],
+// family shares by district kind
+const FAMILY_MIX: Record<DistrictKind, Partial<Record<FamilyName, number>>> = {
+  downtown: { corporate: 0.42, office: 0.28, residential: 0.1, midrise: 0.2 },
+  neon: { corporate: 0.2, office: 0.1, industrial: 0.05, residential: 0.3, midrise: 0.35 },
+  industrial: { corporate: 0.05, office: 0.05, industrial: 0.6, residential: 0.1, midrise: 0.2 },
+  residential: { corporate: 0.05, office: 0.05, residential: 0.55, midrise: 0.35 },
+  mixed: { corporate: 0.15, office: 0.15, industrial: 0.15, residential: 0.25, midrise: 0.3 },
 };
 // height bias by district kind, in classes
 const HEIGHT_BIAS: Record<DistrictKind, number> = {
@@ -88,8 +90,14 @@ export function plannedBuildingAt(
   const density = districtAt(noise, x, z);
   if (density < district.emptyBelow) return null;
   const mix = FAMILY_MIX[district.kind];
-  const r = h('family') * (mix[0] + mix[1] + mix[2]);
-  const family: FamilyName = r < mix[0] ? 'corporate' : r < mix[0] + mix[1] ? 'industrial' : 'residential';
+  const shares = FAMILY_NAMES.map((f) => mix[f] ?? 0);
+  let r = h('family') * shares.reduce((a, b) => a + b, 0);
+  let family: FamilyName = FAMILY_NAMES[0];
+  for (const [i, share] of shares.entries()) {
+    family = FAMILY_NAMES[i];
+    if (r < share) break;
+    r -= share;
+  }
   const classes = HEIGHT_CLASSES[family].length;
   const t = (density - district.emptyBelow) / Math.max(1e-6, 1 - district.emptyBelow);
   // skewed, so the tallest classes stand out as peaks over the district
@@ -200,14 +208,16 @@ export function signWalls(plan: BuildingPlan): SignWalls {
   if (plan.family === 'corporate') {
     // the blades' side faces above the podium, as one tall screen wall per face
     for (const face of [1, 3] as const) {
-      const runs = plan.runs.filter((r) => r.face === face && plan.tiers[r.tier].stack === 1);
+      const runs = plan.runs.filter(
+        (r) => r.face === face && plan.tiers[r.tier].stack === 1 && plan.tiers[r.tier].kind === 'section',
+      );
       if (runs.length === 0) continue;
       const y0 = Math.min(...runs.map((r) => r.y0));
       const y1 = Math.max(...runs.map((r) => r.y0 + r.floors * r.floorHeight));
       if (y1 - y0 > 60) screens.push(rectOf(runs[0], y0 + (y1 - y0) * 0.35, y1, RUN_CLEARANCE));
     }
   }
-  if (plan.family === 'residential') {
+  if (plan.family === 'residential' || plan.family === 'office') {
     // the towers' faces, one screen wall per face; placeSigns keeps only
     // those that look out over open air, not at the other tower
     for (const tier of plan.tiers) {

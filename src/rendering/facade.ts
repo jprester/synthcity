@@ -654,7 +654,11 @@ const surfaces = /* glsl */ `
       S.albedo = vec3(.8);
       S.rough = .3;
       S.metal = 0.;
-      S.emit = vec3(1., .86, .66) * 4.;
+      // Lamps are thin strips (6-25 cm). Energy-conserving: once the strip is
+      // thinner than the pixel it only lights the pixels its geometry happens
+      // to hit, so each gives the strip's share of a pixel instead of full
+      // brightness, and distant lamp lines glow steadily rather than sparkle
+      S.emit = vec3(1., .86, .66) * 4. * min(1., .15 / pix);
     } else if (role == 7) {
       float flash = .25 + 2.6 * smoothstep(.82, 1., cos(uTime * 2.4 + vStyle.z * 3.));
       S.albedo = vec3(.1, .01, .01);

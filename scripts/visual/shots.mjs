@@ -185,6 +185,18 @@ for (const labView of ['detail', 'street', 'skyline', 'roof']) {
   });
 }
 
+// The newer families from across the street: an office tower and a
+// mid-rise cluster (docs/concepts/architecture-03).
+for (const family of ['office', 'midrise']) {
+  SHOTS.push({
+    name: 'lab-' + family + '-street',
+    mode: 'freeroam',
+    seed: 9746,
+    view: { scene: 'architecture-lab', family, labView: 'street', look: 'cinematic' },
+    frames: [1],
+  });
+}
+
 // The three families side by side (industrial, corporate, residential), dry
 // and in rain.
 for (const [name, rain] of [
