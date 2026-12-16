@@ -1,4 +1,14 @@
-import { BufferGeometry, Matrix4, Mesh, Object3D, Quaternion, Vector3 } from 'three';
+import {
+  BoxGeometry,
+  BufferGeometry,
+  Euler,
+  Matrix4,
+  Mesh,
+  MeshStandardMaterial,
+  Object3D,
+  Quaternion,
+  Vector3,
+} from 'three';
 
 import { hashRandom } from '../hash.ts';
 import type { Random } from '../hash.ts';
@@ -9,6 +19,7 @@ import { generatePlannedBlock, type PlannedBuildingObject } from '../generation/
 import { windowBrightness } from '../generation/buildingDetails.ts';
 import { districtKindAt } from '../generation/districts.ts';
 import type { SmokeObject, SpotlightObject, TopperObject } from '../generation/cityBlock.ts';
+import { roofFrame } from '../generation/signs.ts';
 import type { SignObject } from '../generation/signs.ts';
 import type { HologramObject } from '../generation/holograms.ts';
 import { beamGeometry, figureGeometry } from '../rendering/hologram.ts';
@@ -36,6 +47,8 @@ class GeneratorItem_CityBlock implements GeneratorItem {
   instances: InstanceHandle[] = [];
   detailMeshes: SingleMesh[] = []; // rooftop and architectural collision proxies
   planned: PlannedInstance | null = null;
+  frames: Matrix4[] = []; // roof sign frame members, drawn while the block is near
+  frameHandles: InstanceHandle[] = [];
 
   constructor(x: number, z: number, context: WorldContext) {
     this.x = x;
@@ -179,9 +192,16 @@ class GeneratorItem_CityBlock implements GeneratorItem {
         }
         case 'sign':
           this.addSign(o);
+          for (const m of roofFrame(o)) {
+            _position.set(m.x, m.y, m.z);
+            _euler.set(m.pitch, m.yaw, m.roll, 'YXZ');
+            _scale.set(...m.size);
+            this.frames.push(new Matrix4().compose(_position, _rotation.setFromEuler(_euler), _scale));
+          }
           break;
       }
     }
+    this.showFrames();
     // the roads draw themselves; their solid parts collide
     context.roads?.add(x, z, this.instances, this.detailMeshes);
     for (const mesh of this.detailMeshes) context.collider.add(mesh);
@@ -211,8 +231,23 @@ class GeneratorItem_CityBlock implements GeneratorItem {
     }
   }
 
+  // the roof sign frames: only near (with the building's near geometry)
+  showFrames(): void {
+    const near = this.planned?.detail === 1;
+    if (near === this.frameHandles.length > 0 || this.frames.length === 0) return;
+    const { instances } = this.context;
+    if (near) {
+      const { geometry, material } = frameParts();
+      for (const m of this.frames) this.frameHandles.push(instances.add(geometry, material, m));
+    } else {
+      for (const h of this.frameHandles) instances.remove(h);
+      this.frameHandles = [];
+    }
+  }
+
   remove(): void {
     const { collider, instances } = this.context;
+    for (const h of this.frameHandles) instances.remove(h);
     for (let i = 0; i < this.instances.length; i++) {
       instances.remove(this.instances[i]);
     }
@@ -226,11 +261,23 @@ class GeneratorItem_CityBlock implements GeneratorItem {
   }
   update(k: number): void {
     this.planned?.update();
+    this.showFrames();
     for (let i = 0; i < this.updateables.length; i++) {
       this.updateables[i].update(k);
     }
   }
 }
+
+// the steel of roof sign frames: one unit box, one dark painted steel
+let frameShared: { geometry: BoxGeometry; material: MeshStandardMaterial } | null = null;
+function frameParts() {
+  frameShared ??= {
+    geometry: new BoxGeometry(1, 1, 1),
+    material: new MeshStandardMaterial({ color: 0x23272e, roughness: 0.55, metalness: 0.6 }),
+  };
+  return frameShared;
+}
+const _euler = new Euler();
 
 // A planned building: an instance of the near or far geometry of its
 // catalogue plan, switched with the camera's distance, and a collision proxy.

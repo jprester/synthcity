@@ -373,6 +373,14 @@ export function planCluster(ctx: PlanContext, anchored = false): BuildingPlan {
       const sz = r.z0 + 1.2 + (d - 5.6) * h('stair-z', k);
       const head: Rect = { x0: sx, x1: sx + 3, z0: sz, z1: sz + 3.2 };
       box('concrete', 'plant-access', head, y, y + 2.6, 0, 'roof');
+      // the lamp over its door: a warm dot on the dark roofs
+      box(
+        'lamp',
+        'door-lamp',
+        { x0: sx + 1.15, x1: sx + 1.85, z0: sz + 3.2, z1: sz + 3.38 },
+        y + 2.12,
+        y + 2.32,
+      );
       keepOut.push(head);
     }
     if (h('tank', k) < 0.45 && w > 7 && d > 7) {

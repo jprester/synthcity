@@ -216,9 +216,11 @@ export function generatePlannedBlock(
       scaleY: 1,
     };
     // a block without the district's ads roll keeps only its big screens;
-    // the shopping street always has ads, and three times the neon
+    // the shopping street always has ads, and three times the neon, and the
+    // small street buildings always have their shop signs
     const shopping = plan.family === 'arcade';
-    const bannersOnly = !shopping && hashFloat(seed, x, z, 'city:ads') >= district.bigAdChance;
+    const bannersOnly =
+      !shopping && !FABRIC.has(plan.family) && hashFloat(seed, x, z, 'city:ads') >= district.bigAdChance;
     const style = shopping
       ? {
           ...district,
@@ -239,11 +241,18 @@ export function generatePlannedBlock(
   return objects;
 }
 
+// the families of small street buildings, whose windowed upper floors also
+// carry neon (signWalls)
+const FABRIC = new Set<FamilyName>(['cluster', 'hybrid', 'walkup']);
+
 // How far signs stand clear of a plan's surfaces: glazed runs carry fins (up
 // to 1.2 m), piers and slab edges in front of the glass; solid walls only
 // shallow trim. Signs then hang SIGN_LAYOUT.offset beyond this.
 const RUN_CLEARANCE = 1.6;
 const WALL_CLEARANCE = 0.4;
+// how far a roof sign stands back from the roof's edge (behind the parapet;
+// the sign hangs SIGN_LAYOUT.offset in front of its rect)
+const ROOF_SETBACK = 2;
 
 // A wall or glazed run as a sign rectangle (plan space), pushed out by clear.
 function rectOf(
@@ -290,9 +299,13 @@ export function signWalls(plan: BuildingPlan): SignWalls {
     rects.push(rect);
     if (height > 40 && wall.length > 12) banners.push(rect);
   }
+  const neon: FacadeRect[] = [];
+  const fabric = FABRIC.has(plan.family);
   for (const run of plan.runs as FacadeRun[]) {
-    if (!ground.has(run.tier)) continue;
-    rects.push(rectOf(run, run.y0, run.y0 + run.floors * run.floorHeight, RUN_CLEARANCE));
+    const rect = rectOf(run, run.y0, run.y0 + run.floors * run.floorHeight, RUN_CLEARANCE);
+    if (ground.has(run.tier)) rects.push(rect);
+    // the small street buildings' upper floors: neon and blades over the windows
+    else if (fabric && run.kind !== 'stair') neon.push(rect);
   }
   if (plan.family === 'corporate') {
     // the blades' side faces above the podium, as one tall screen wall per face
@@ -318,5 +331,17 @@ export function signWalls(plan: BuildingPlan): SignWalls {
     }
   }
   const volumes = plan.tiers.map((t) => ({ ...t.rect, y0: t.y0, y1: t.y1 }));
-  return { height: plan.bounds.y1, rects, banners, screens, volumes };
+  // the small street buildings' roof edges, for a sign standing on the roof:
+  // each stack's top tier, on its windowed faces, set back behind the parapet
+  const roofs: FacadeRect[] = [];
+  if (fabric) {
+    for (const tier of plan.tiers) {
+      if (plan.tiers.some((t) => t.stack === tier.stack && t.y1 > tier.y1)) continue;
+      for (const run of plan.runs as FacadeRun[]) {
+        if (run.tier !== tier.id || run.kind === 'stair' || run.length < 8) continue;
+        roofs.push(rectOf(run, tier.y1, tier.y1 + 12, -ROOF_SETBACK));
+      }
+    }
+  }
+  return { height: plan.bounds.y1, rects, banners, screens, volumes, neon, roofs };
 }

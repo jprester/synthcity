@@ -27,7 +27,7 @@ export type SignAtlas = 'neon' | 'posters' | 'screens' | 'videos';
 
 // wall: flat against the wall. blade: sticks out perpendicular to it (neon
 // shop signs over a street). banner: a tall billboard down a skyscraper.
-export type SignMount = 'wall' | 'blade' | 'banner';
+export type SignMount = 'wall' | 'blade' | 'banner' | 'roof'; // roof: on a steel frame over a roof (roofFrame)
 
 // how a sign moves (drawn by the sign shader, src/rendering/adArt.ts)
 // video: picture ads slowly zoom and pan, like a looping video ad
@@ -49,6 +49,7 @@ export interface SignObject {
   counter: number; // initial frame counter
   switches: boolean; // screens cycle their art; neon signs don't
   effect: SignEffect;
+  base?: number; // roof signs: the height of the roof the frame stands on
 }
 
 // An axis-aligned box of a building (model or plan space).
@@ -88,6 +89,12 @@ export interface SignWalls {
   volumes?: Volume[];
   banners: FacadeRect[];
   screens: FacadeRect[];
+  // walls for neon and blade signs only, never posters (the windowed upper
+  // floors of small street buildings); placed after the others
+  neon?: FacadeRect[];
+  // roof edges for a neon sign standing on the roof, facing out (its bottom
+  // at y0, the rect set back onto the roof); placed last
+  roofs?: FacadeRect[];
 }
 export const FACADES = facadeData as unknown as Record<string, SignWalls>;
 // normals are stored rounded; make them unit length again
@@ -110,6 +117,14 @@ export const SIGN_LAYOUT = {
     skyscraper: { density: 0.3, zoneCap: 120 }, // on 250+ unit buildings: fewer, lower
     perWallMax: 14,
     attempts: 4,
+  },
+  // a sign standing on a small building's roof edge: wide art only
+  roof: {
+    chance: 0.012, // per edge, times the district's neonSigns
+    minAspect: 1.6,
+    size: [9, 22] as [number, number], // width
+    minHeight: 2.5,
+    lift: [1.2, 2.4] as [number, number], // the board's bottom over the roof
   },
   blade: {
     maxAspect: 0.6, // only upright art sticks out
@@ -166,6 +181,7 @@ function scaledLayout(k: number): typeof SIGN_LAYOUT {
       skyscraper: { ...L.neon.skyscraper, zoneCap: L.neon.skyscraper.zoneCap * k },
     },
     blade: { ...L.blade, footprint: L.blade.footprint * k, street: L.blade.street * k },
+    roof: { ...L.roof, size: r(L.roof.size), minHeight: L.roof.minHeight * k },
     poster: {
       ...L.poster,
       height: r(L.poster.height),
@@ -439,7 +455,11 @@ function placeOnWalls(
   }
   if (bannersOnly) return;
 
-  for (const rect of facades.rects) {
+  const targets = [
+    ...facades.rects.map((rect) => ({ rect, posters: true })),
+    ...(facades.neon ?? []).map((rect) => ({ rect, posters: false })),
+  ];
+  for (const { rect, posters } of targets) {
     if (facesAway(rect)) continue;
     const wall: Box = [rect.s0, rect.s1, rect.y0 * building.scaleY, rect.y1 * building.scaleY];
     const wallWidth = wall[1] - wall[0];
@@ -458,7 +478,7 @@ function placeOnWalls(
     const p = L.poster;
     const py0 = Math.max(wall[2], height * p.zone[0]);
     const py1 = Math.min(wall[3], height * p.zone[1]);
-    const chances = Math.max(1, Math.floor((py1 - py0) / p.spacing));
+    const chances = posters ? Math.max(1, Math.floor((py1 - py0) / p.spacing)) : 0;
     for (let i = 0; i < chances; i++) {
       if (random() >= district.posterChance) continue;
       const art = Math.floor(random() * ART.posters.entries.length);
@@ -495,8 +515,9 @@ function placeOnWalls(
         const box: Box = [s - onWall / 2, s + onWall / 2, y - h / 2, y + h / 2];
         if (!free(box)) continue;
         if (blade && bladeHitsBanner(rect, s, y - h / 2, y + h / 2, bl.gap + w)) continue;
-        // blade signs only over a street, never towards a neighbour on the block
-        if (blade && !outsideBlock(wallPoint(building, rect, s, bl.street))) continue;
+        // blade signs only over a street, never towards a neighbour on the
+        // block (a plan's own parts are its volumes, checked by free())
+        if (blade && !facades.volumes && !outsideBlock(wallPoint(building, rect, s, bl.street))) continue;
         taken.push(box);
         out.push(
           blade
@@ -506,6 +527,25 @@ function placeOnWalls(
         break;
       }
     }
+  }
+
+  // now and then a wide neon sign on a roof edge, over the street
+  const ro = L.roof;
+  const wide = ART.neon.entries.flatMap((e, i) => (e.aspect >= ro.minAspect ? [i] : []));
+  for (const rect of facades.roofs ?? []) {
+    if (facesAway(rect) || wide.length === 0 || random() >= district.neonSigns * ro.chance) continue;
+    const art = wide[Math.floor(random() * wide.length)];
+    const aspect = ART.neon.entries[art].aspect;
+    const room = rect.s1 - rect.s0 - 2 * margin;
+    const w = Math.min(ro.size[0] + random() * (ro.size[1] - ro.size[0]), room);
+    const h = w / aspect;
+    if (h < ro.minHeight) continue;
+    const s = (rect.s0 + rect.s1) / 2 + (random() - 0.5) * (room - w);
+    const base = rect.y0 * building.scaleY;
+    const y = base + ro.lift[0] + random() * (ro.lift[1] - ro.lift[0]) + h / 2;
+    const box: Box = [s - w / 2, s + w / 2, base, y + h / 2];
+    if (hemmedIn(rect, box, VIEW_CLEAR.wall)) continue;
+    out.push({ ...flat(building, rect, 'roof', 'neon', art, w, h, s, y, random), base });
   }
 }
 
@@ -575,4 +615,62 @@ function bladeSign(
     yaw: Math.atan2(tx, tz),
     ...common(random, 'neon'),
   };
+}
+
+// A member of a roof sign's steel frame: a box, world centre and size along
+// the sign's own axes (x along the board, y up, z out of its face), tilted by
+// pitch about its x axis and roll about its z axis.
+export interface FrameMember {
+  x: number;
+  y: number;
+  z: number;
+  size: [number, number, number];
+  yaw: number;
+  pitch: number;
+  roll: number;
+}
+
+// The exposed steel a roof sign stands on: a back plate, columns from the
+// roof to the board's top, girts along it, X-bracing between the legs,
+// raking struts back to the roof and a catwalk under the board's front.
+export function roofFrame(sign: SignObject): FrameMember[] {
+  if (sign.mount !== 'roof' || sign.base === undefined) return [];
+  const { width: w, height: h, yaw } = sign;
+  const bottom = sign.y - h / 2;
+  const top = sign.y + h / 2;
+  const base = sign.base;
+  const lift = bottom - base;
+  const ux = Math.cos(yaw);
+  const uz = -Math.sin(yaw);
+  const nx = Math.sin(yaw);
+  const nz = Math.cos(yaw);
+  const out: FrameMember[] = [];
+  // a member centred at (u along the board, y, n out of its face)
+  const at = (u: number, y: number, n: number, size: [number, number, number], pitch = 0, roll = 0) =>
+    out.push({ x: sign.x + ux * u + nx * n, y, z: sign.z + uz * u + nz * n, size, yaw, pitch, roll });
+  const back = -0.45; // the frame's plane behind the board
+  at(0, sign.y, -0.12, [w, h, 0.12]); // back plate: the board reads solid from behind
+  const bays = Math.max(1, Math.round(w / 4));
+  const step = (w - 0.4) / bays;
+  for (let i = 0; i <= bays; i++) {
+    const u = -w / 2 + 0.2 + i * step;
+    at(u, (base + top) / 2, back, [0.2, top - base, 0.2]); // column
+    // raking strut from half way up the board back down to the roof
+    const rise = (bottom + h / 2 - base) * 0.9;
+    const run = Math.min(rise * 0.6, 3);
+    const length = Math.hypot(rise, run);
+    at(u, base + rise / 2, back - run / 2, [0.14, length, 0.14], Math.atan2(run, rise));
+  }
+  for (const y of [bottom + 0.1, sign.y, top - 0.1]) at(0, y, back, [w, 0.14, 0.14]); // girts
+  // X-bracing in each bay of the legs, under the board
+  const bay = step;
+  const diagonal = Math.hypot(bay, lift);
+  const angle = Math.atan2(lift, bay);
+  for (let i = 0; i < bays; i++) {
+    const u = -w / 2 + 0.2 + (i + 0.5) * step;
+    at(u, base + lift / 2, back, [diagonal, 0.1, 0.1], 0, angle);
+    at(u, base + lift / 2, back, [diagonal, 0.1, 0.1], 0, -angle);
+  }
+  at(0, bottom - 0.08, 0.2, [w, 0.08, 1.3]); // catwalk under the board's front
+  return out;
 }

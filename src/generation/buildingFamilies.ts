@@ -368,9 +368,9 @@ export const FAMILIES: Record<FamilyName, FamilySpec> = {
     palettes: [4, 1, 3, 0, 2],
     occupancy: {
       busy: [
-        [0.25, 2],
-        [0.45, 3],
-        [0.7, 1.5],
+        [0.45, 2],
+        [0.65, 3],
+        [0.85, 1.5],
       ],
       warmth: [0.45, 1],
       groupFloors: [1, 2],
@@ -397,9 +397,9 @@ export const FAMILIES: Record<FamilyName, FamilySpec> = {
     palettes: [4, 1, 3, 0, 2],
     occupancy: {
       busy: [
-        [0.25, 2],
-        [0.45, 3],
-        [0.7, 1.5],
+        [0.45, 2],
+        [0.65, 3],
+        [0.85, 1.5],
       ],
       warmth: [0.45, 1],
       groupFloors: [1, 2],
@@ -426,9 +426,9 @@ export const FAMILIES: Record<FamilyName, FamilySpec> = {
     palettes: [4, 1, 3, 0],
     occupancy: {
       busy: [
-        [0.25, 2],
-        [0.45, 3],
-        [0.7, 1.5],
+        [0.45, 2],
+        [0.65, 3],
+        [0.85, 1.5],
       ],
       warmth: [0.55, 1],
       groupFloors: [1, 2],

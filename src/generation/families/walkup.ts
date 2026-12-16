@@ -338,6 +338,14 @@ export function planWalkup(ctx: PlanContext): BuildingPlan {
       const sx = r.x0 + 1.2 + (r.x1 - r.x0 - 6.2) * h('stair-x', k);
       const head: Rect = { x0: sx, x1: sx + 3.6, z0: r.z0 + 1.2, z1: r.z0 + 4.4 };
       box('concrete', 'plant-access', head, y, y + 2.6, 0, 'roof');
+      // the lamp over its door: a warm dot on the dark roofs
+      box(
+        'lamp',
+        'door-lamp',
+        { x0: sx + 1.45, x1: sx + 2.15, z0: r.z0 + 4.4, z1: r.z0 + 4.58 },
+        y + 2.12,
+        y + 2.32,
+      );
       keepOut.push(head);
     }
     // a water tank on legs
