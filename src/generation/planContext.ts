@@ -378,6 +378,15 @@ export interface PlanContext {
     tag?: string,
     role?: SurfaceRole,
   ): void;
+  band(
+    r: Rect,
+    out: number,
+    y0: number,
+    y1: number,
+    tag: string,
+    role?: SurfaceRole,
+    sides?: readonly boolean[],
+  ): void;
   railing(r: Rect, y0: number): void;
   placePlant(
     area: Rect,
@@ -539,6 +548,30 @@ export function createPlanContext(input: PlanInput): PlanContext {
       if (sides[side]) solid({ role, tag, x0, x1, y0, y1: y0 + height, z0, z1, top: 'frame' });
     });
   };
+  // a band round the outside of r, out metres proud, from y0 to y1. Only a
+  // ring: the roof inside stays clear, so the band's top never lies a
+  // hair above a roof (coplanar faces fight in the depth buffer at range).
+  // sides: z1, x1, z0, x0, as for parapet.
+  const band = (
+    r: Rect,
+    out: number,
+    y0: number,
+    y1: number,
+    tag: string,
+    role: SurfaceRole = 'metal',
+    sides: readonly boolean[] = [true, true, true, true],
+  ) => {
+    const o = inset(r, -out);
+    const boxes: [number, number, number, number][] = [
+      [o.x0, o.x1, r.z1, o.z1],
+      [r.x1, o.x1, r.z0, r.z1],
+      [o.x0, o.x1, o.z0, r.z0],
+      [o.x0, r.x0, r.z0, r.z1],
+    ];
+    boxes.forEach(([x0, x1, z0, z1], side) => {
+      if (sides[side]) solid({ role, tag, x0, x1, y0, y1, z0, z1, top: 'frame', bottom: true });
+    });
+  };
   // posts and a top rail inside a low parapet
   const railing = (r: Rect, y0: number) => {
     const rr = inset(r, 0.5);
@@ -638,6 +671,7 @@ export function createPlanContext(input: PlanInput): PlanContext {
     addWall,
     zoneFor,
     parapet,
+    band,
     railing,
     placePlant,
   };

@@ -29,7 +29,7 @@ interface Shaft {
 export function planMegatower(ctx: PlanContext): BuildingPlan {
   const { plan, spec, h, fh, pitch, pier, pierProud, sill, head, structural, finDepth, overrides } = ctx;
   const { width, depth } = ctx;
-  const { solid, level, levelY, addTier, zoneFor, addRun, addWall, parapet, railing, placePlant } = ctx;
+  const { solid, level, levelY, addTier, zoneFor, addRun, addWall, parapet, band, railing, placePlant } = ctx;
 
   /*----- massing: four shafts in a row, the slot between the two tallest -----*/
 
@@ -290,25 +290,19 @@ export function planMegatower(ctx: PlanContext): BuildingPlan {
       });
     }
   for (const belt of belts) {
-    const r = inset(belt.rect, -1);
-    solid({
-      role: 'metal',
-      tag: 'belt-band',
-      ...r,
-      y0: belt.y0 - 0.02,
-      y1: belt.y0 + 0.6,
-      top: 'frame',
-      bottom: true,
-    });
-    solid({
-      role: 'metal',
-      tag: 'belt-band',
-      ...r,
-      y0: belt.y1 - 0.6,
-      y1: belt.y1 + 0.02,
-      top: 'frame',
-      bottom: true,
-    });
+    // no band on a side that meets another shaft: the two would overlap
+    const shaft = [A, B, C, D][belt.stack - 1].rect;
+    const others = [A, B, C, D].map((o) => o.rect).filter((o) => o !== shaft);
+    const meets = (x0: number, x1: number, z0: number, z1: number) =>
+      others.some((o) => o.x0 <= x1 + 0.1 && o.x1 >= x0 - 0.1 && o.z0 <= z1 + 0.1 && o.z1 >= z0 - 0.1);
+    const sides = [
+      !meets(shaft.x0, shaft.x1, shaft.z1, shaft.z1),
+      !meets(shaft.x1, shaft.x1, shaft.z0, shaft.z1),
+      !meets(shaft.x0, shaft.x1, shaft.z0, shaft.z0),
+      !meets(shaft.x0, shaft.x0, shaft.z0, shaft.z1),
+    ];
+    band(belt.rect, 1, belt.y0 - 0.02, belt.y0 + 0.6, 'belt-band', 'metal', sides);
+    band(belt.rect, 1, belt.y1 - 0.6, belt.y1 + 0.02, 'belt-band', 'metal', sides);
   }
   // the spine's frame
   solid({

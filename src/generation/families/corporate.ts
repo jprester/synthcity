@@ -37,7 +37,7 @@ export function planCorporate(ctx: PlanContext): BuildingPlan {
     width,
     depth,
   } = ctx;
-  const { solid, level, levelY, addTier, zoneFor, addRun, addWall, parapet, railing, placePlant } = ctx;
+  const { solid, level, levelY, addTier, zoneFor, addRun, addWall, parapet, band, railing, placePlant } = ctx;
 
   /*----- massing -----*/
 
@@ -384,25 +384,8 @@ export function planCorporate(ctx: PlanContext): BuildingPlan {
   }
   // belts: a heavy slab band under and over each louver belt
   for (const belt of belts) {
-    const r = inset(belt.rect, -0.85);
-    solid({
-      role: 'metal',
-      tag: 'belt-band',
-      ...r,
-      y0: belt.y0 - 0.02,
-      y1: belt.y0 + 0.55,
-      top: 'frame',
-      bottom: true,
-    });
-    solid({
-      role: 'metal',
-      tag: 'belt-band',
-      ...r,
-      y0: belt.y1 - 0.5,
-      y1: belt.y1 + 0.02,
-      top: 'frame',
-      bottom: true,
-    });
+    band(belt.rect, 0.85, belt.y0 - 0.02, belt.y0 + 0.55, 'belt-band');
+    band(belt.rect, 0.85, belt.y1 - 0.5, belt.y1 + 0.02, 'belt-band');
   }
   // bridges: frame bands at the floor and roof of each
   for (const bridge of bridges) {

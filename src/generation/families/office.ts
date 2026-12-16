@@ -22,7 +22,7 @@ export function planOffice(ctx: PlanContext): BuildingPlan {
   const { plan, spec, h, fh, pitch, pier, pierProud, sill, head, structural, finDepth, narrow, overrides } =
     ctx;
   const { width, depth } = ctx;
-  const { solid, level, levelY, addTier, zoneFor, addRun, addWall, parapet, placePlant } = ctx;
+  const { solid, level, levelY, addTier, zoneFor, addRun, addWall, parapet, band, placePlant } = ctx;
 
   /*----- massing -----*/
 
@@ -248,25 +248,8 @@ export function planOffice(ctx: PlanContext): BuildingPlan {
       });
     }
   for (const belt of belts) {
-    const r = inset(belt.rect, -0.7);
-    solid({
-      role: 'metal',
-      tag: 'belt-band',
-      ...r,
-      y0: belt.y0 - 0.02,
-      y1: belt.y0 + 0.45,
-      top: 'frame',
-      bottom: true,
-    });
-    solid({
-      role: 'metal',
-      tag: 'belt-band',
-      ...r,
-      y0: belt.y1 - 0.45,
-      y1: belt.y1 + 0.02,
-      top: 'frame',
-      bottom: true,
-    });
+    band(belt.rect, 0.7, belt.y0 - 0.02, belt.y0 + 0.45, 'belt-band');
+    band(belt.rect, 0.7, belt.y1 - 0.45, belt.y1 + 0.02, 'belt-band');
   }
 
   /*----- entrance and plaza -----*/
