@@ -148,7 +148,7 @@ const surfaces = /* glsl */ `
 
   // Suites: per floor, bays group into suites of 2-5 (offices) sharing one
   // room, its occupancy and light.
-  struct Suite { float id; float start; float end; float lit; float warmth; float level; float cell; };
+  struct Suite { float id; float start; float end; float lit; float warmth; float level; float cell; vec3 accent; };
 
   Suite suiteAt(float floorId, float bay, int kind) {
     Suite s;
@@ -165,7 +165,11 @@ const surfaces = /* glsl */ `
     float floorBusy = .55 + .9 * hash3(vec3(floorId, seed, 3.));
     float chance = clamp(busy * floorBusy, 0., 1.);
     s.lit = kind == 1 ? 1. : step(hash3(vec3(floorId, index, seed + 7.)), kind == 5 ? .85 : chance);
-    s.warmth = clamp(vZone.z + (hash3(vec3(floorId, index, 9.)) - .5) * .35, 0., 1.);
+    s.warmth = clamp(vZone.z + (hash3(vec3(floorId, index, 9.)) - .5) * .6, 0., 1.);
+    // the odd room in coloured light: a magenta or teal LED wash, a greenish
+    // old fluorescent tube
+    float a = hash3(vec3(floorId, index, seed + 31.));
+    s.accent = a < .04 ? vec3(1.1, .42, .95) : a < .075 ? vec3(.45, 1., 1.05) : a < .12 ? vec3(.85, 1.05, .72) : vec3(1.);
     s.level = .55 + .6 * hash3(vec3(floorId, index, 13.));
     float r = hash3(vec3(floorId, index, seed + 5.));
     if (kind == 1) s.cell = 3.;
@@ -173,8 +177,11 @@ const surfaces = /* glsl */ `
     else if (kind == 4) s.cell = r < .7 ? 7. : 4.;
     else if (kind == 5) { s.cell = 2.; s.level *= .45; s.warmth = .78; }
     else s.cell = r < .4 ? 0. : r < .7 ? 1. : r < .82 ? 2. : r < .9 ? 4. : 3.;
+    if (kind == 1 || kind == 5) s.accent = vec3(1.);
     return s;
   }
+
+  vec3 suiteLight(Suite s) { return lightColor(s.warmth) * s.accent * s.level; }
 
   // a cell of the interior atlas: 8 cells stacked, 1/32 gutters
   vec3 atlas(float cell, vec2 uv, float lod) {
@@ -247,7 +254,7 @@ const surfaces = /* glsl */ `
     float depth = uInteriorDepth * (.75 + .5 * hash3(vec3(floorId, s.id, 19.))) * (kind == 1 ? 1.8 : kind == 5 ? .35 : 1.);
     float xA = (s.start - bay) * pitch + .05;
     float xB = (s.end - bay) * pitch - .05;
-    vec3 L = lightColor(s.warmth) * s.level;
+    vec3 L = suiteLight(s);
     vec3 dark = vec3(.006, .009, .015) * (.6 + .8 * hash3(vec3(floorId, s.id, 23.)));
     vec3 light = s.lit > .5 ? L : dark;
 
@@ -329,7 +336,7 @@ const surfaces = /* glsl */ `
     float bottom = vWin.x;
     vec2 pb = g + d.xy * (.07 / -d.z);
     float edge = top - drop * (top - bottom);
-    vec3 L = lightColor(s.warmth) * s.level;
+    vec3 L = suiteLight(s);
     if (kind == 5) return room;
     if (kind == 3 && hash3(vec3(floorId, bay, 57.)) < .72) {
       // apartments: curtains drawn in from the sides, folds catching the light
@@ -356,6 +363,60 @@ const surfaces = /* glsl */ `
     gap = mix(gap, open, fine);
     vec3 v = mix(glowing * (1. + .4 * (1. - slat)), room, gap);
     return mix(room, v, cover);
+  }
+
+  // A lit room seen from mid distance, where the ray-traced interior has
+  // faded out but a window still covers many pixels: a flat sketch of what
+  // the interior shows (ceiling luminaires, furniture and screens against
+  // the back wall, darker corners, the blind or curtains from blinds()),
+  // antialiased over the pixel footprint w. Relative to the bay's mean
+  // radiance (mean about 1), so it fades into the far means without a jump.
+  vec3 midRoom(float lx, float ly, float x0, float x1, float y0, float y1, float bay, Suite s, int kind, float floorId, float w) {
+    float pitch = vGrid.x;
+    float sx = lx + bay * pitch; // run metres, shared by the bays of the suite
+    float v = clamp((ly - y0) / (y1 - y0), 0., 1.);
+    // back wall brighter toward the ceiling, partitions darker
+    vec3 c = vec3(.42 + .85 * v * v);
+    float e = min(sx - s.start * pitch, s.end * pitch - sx);
+    c *= .45 + .55 * smoothstep(0., 1.6, e);
+    // luminaires along the top of the opening; homes a pendant per room
+    if (kind == 3 || kind == 5) {
+      vec2 lp = vec2(sx - (s.start + s.end) * .5 * pitch, ly - (y1 - .45));
+      c += 1.6 * exp(-dot(lp, lp) / (.35 + w * w));
+    } else {
+      float off = 2.4 * hash3(vec3(floorId, s.id, 103.));
+      float strip = band(mod(sx + off, 2.4), .35, 1.55, w) * band(ly, y1 - .32, y1 - .08, w);
+      c += (kind == 1 ? 1.4 : 2.6) * strip;
+      // and the pools they throw on the back wall
+      c *= .75 + .5 * band(mod(sx + off, 2.4), .1, 1.8, .5 + w);
+    }
+    // furniture tops against the back wall: desks, shelves, chairs, sofas
+    float col = floor(sx / .55);
+    float hf = hash3(vec3(floorId, col, 107.));
+    float top = y0 + (kind == 1 ? .2 + 1.4 * hf : .1 + .75 * hf);
+    float has = step(.32, hash3(vec3(floorId, col, 109.)));
+    float stuff = has * (1. - smoothstep(top - w, top + w, ly));
+    c = mix(c, c * vec3(.1, .095, .11), stuff);
+    // screens on the desks: offices and homes
+    if (kind != 1 && kind != 5) {
+      float scr = has * step(.62, hf) * band(ly, top, top + .32, w) * band(fract(sx / .55) * .55, .12, .43, w);
+      c += scr * vec3(.25, .55, 1.1) * (kind == 3 ? .7 : 1.);
+    }
+    // the blind or curtains (the same hashes as blinds())
+    float hb = hash3(vec3(floorId, bay, vZone.w + 21.));
+    float drop = kind == 1 ? 0. : hb < .42 ? 0. : (hb - .42) / .58;
+    if (kind == 5) return c;
+    if (kind == 3 && hash3(vec3(floorId, bay, 57.)) < .72) {
+      float c1 = hash3(vec3(floorId, bay, 58.)), c2 = hash3(vec3(floorId, bay, 59.));
+      float xa = pitch * .5 * c1 * c1 + .1, xb = pitch - pitch * .5 * c2 * c2 - .1;
+      float cov = 1. - band(lx, xa, xb, w);
+      vec3 fab = mix(vec3(.95, .78, .58), vec3(.72, .76, .8), hash3(vec3(floorId, bay, 60.)));
+      return mix(c, fab * 1.9 * (.85 + .15 * sin(lx * 9. + floorId)), cov * .93);
+    }
+    float edge = y1 - drop * (y1 - y0);
+    float cover = smoothstep(edge - w, edge + w, ly);
+    vec3 fabric = kind == 3 ? mix(vec3(.9, .55, .3), vec3(.6, .65, .7), hash3(vec3(floorId, bay, 49.))) : vec3(.75, .72, .66);
+    return mix(c, fabric * 1.5, cover * .94);
   }
 
   Surface glazing(vec3 eye, float pix) {
@@ -393,7 +454,7 @@ const surfaces = /* glsl */ `
 
     // Means for distant windows. Inside a lit suite each bay still varies:
     // blinds, a dimmer perimeter, the odd switched-off room.
-    vec3 L = lightColor(s.warmth) * s.level;
+    vec3 L = suiteLight(s);
     float busy = kind == 5 ? .4 : clamp(vZone.y * uOccupancy, 0., 1.);
     float hb = hash3(vec3(floorId, bay, vZone.w + 21.));
     float blindMean = hb < .42 ? 0. : (hb - .42) / .58;
@@ -401,6 +462,14 @@ const surfaces = /* glsl */ `
     bayLevel *= step(.12, hash3(vec3(floorId, bay, 93.)));
     vec3 darkRoom = vec3(.003, .0045, .008);
     vec3 bayRadiance = s.lit > .5 ? L * .2 * bayLevel : darkRoom;
+    // mid distance: the room's sketch inside the opening, until a bay is a
+    // few pixels wide (blinds are drawn, so the bay keeps its full level)
+    float mid = (1. - smoothstep(pitch * .12, pitch * .4, pix)) * step(.5, s.lit);
+    if (mid > 0.) {
+      float level = (.55 + .6 * hash3(vec3(floorId, bay, 91.))) * step(.12, hash3(vec3(floorId, bay, 93.)));
+      vec3 sketch = L * .2 * level * midRoom(lx, ly, x0, x1, y0, y1, bay, s, kind, floorId, pix);
+      bayRadiance = mix(bayRadiance, sketch, mid);
+    }
     vec3 floorRadiance = lightColor(vZone.z) * .2 * .62 * busy * (.55 + .9 * hash3(vec3(floorId, vZone.w, 3.))) + darkRoom;
     vec3 zoneRadiance = lightColor(vZone.z) * .2 * .62 * busy + darkRoom;
     // aperture box-filtered over the pixel footprint: floor lines and
