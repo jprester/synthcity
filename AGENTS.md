@@ -64,7 +64,7 @@ src/generation/         pure world generation: plain data from (seed, position),
   world.ts              world constants, district noise
   cityPlan.ts           the default city: one catalogue building per block (family by district), its signs
   buildingPlan.ts       building planner: plan data (tiers, facade runs, walls, solids, roofs) per family in families/
-                        (corporate, industrial, residential, office, midrise)
+                        (corporate, industrial, residential, office, midrise, megatower)
   cityBlock.ts          generateBlock (architecture=legacy): buildings, ads, toppers, smoke, spotlights, ground, storefronts
   districts.ts          district kinds (mixed/downtown/neon/industrial/residential): a data table of how each shapes its blocks
   signs.ts              wall signs: neon low, posters in the middle band, on the exposed walls from facades.json; their animation effect

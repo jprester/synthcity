@@ -197,6 +197,25 @@ for (const family of ['office', 'midrise']) {
   });
 }
 
+// The megatower landmark (docs/concepts/architecture-04) from across the
+// district, among office blocks: its furnace slot, spine screen and deck.
+SHOTS.push({
+  name: 'lab-megatower-skyline',
+  mode: 'freeroam',
+  seed: 2,
+  view: {
+    scene: 'architecture-lab',
+    family: 'megatower',
+    look: 'cinematic',
+    at: '70,620',
+    alt: '200',
+    yaw: '180',
+    pitch: '12',
+    fov: '50',
+  },
+  frames: [1],
+});
+
 // The three families side by side (industrial, corporate, residential), dry
 // and in rain.
 for (const [name, rain] of [

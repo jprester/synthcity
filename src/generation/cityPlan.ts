@@ -12,7 +12,7 @@ import { generateBuildingPlan, type BuildingPlan, type FacadeRun, type Wall } fr
 import type { GroundObject } from './cityBlock.ts';
 import { districtStyleAt, type DistrictKind, type DistrictStyle } from './districts.ts';
 import { placeSigns, type FacadeRect, type SignObject, type SignWalls } from './signs.ts';
-import { CITY_BLOCK_SIZE, districtAt, pick } from './world.ts';
+import { CELL_SIZE, CITY_BLOCK_SIZE, districtAt, pick } from './world.ts';
 
 // floors per height class, lowest first
 export const HEIGHT_CLASSES: Record<FamilyName, readonly number[]> = {
@@ -21,6 +21,7 @@ export const HEIGHT_CLASSES: Record<FamilyName, readonly number[]> = {
   residential: [16, 24, 34, 46],
   office: [16, 24, 32, 42],
   midrise: [7, 10, 13, 17],
+  megatower: [70, 90, 115],
 };
 export const VARIANTS = 6;
 // the lot every catalogue plan is drawn for: a block less its sidewalks
@@ -79,6 +80,21 @@ export interface PlannedBuildingObject extends CatalogueEntry {
 export type PlannedBlockObject = PlannedBuildingObject | GroundObject | SignObject;
 
 // What stands on the block at corner (x, z), or null for an open plaza.
+// Megatowers are landmarks, kept apart: each 3×3 group of blocks has one
+// candidate block, which becomes a megatower by its district's chance.
+const LANDMARK_CHANCE: Partial<Record<DistrictKind, number>> = { downtown: 0.4, neon: 0.15 };
+function isLandmark(seed: Seed, x: number, z: number, kind: DistrictKind): boolean {
+  const chance = LANDMARK_CHANCE[kind] ?? 0;
+  if (chance === 0) return false;
+  const i = Math.round(x / CELL_SIZE);
+  const j = Math.round(z / CELL_SIZE);
+  const gi = Math.floor(i / 3);
+  const gj = Math.floor(j / 3);
+  const slot = Math.floor(hashFloat(seed, gi, gj, 'city:landmark-slot') * 9);
+  if ((i - gi * 3) * 3 + (j - gj * 3) !== slot) return false;
+  return hashFloat(seed, gi, gj, 'city:landmark') < chance;
+}
+
 export function plannedBuildingAt(
   seed: Seed,
   noise: Perlin,
@@ -89,7 +105,8 @@ export function plannedBuildingAt(
   const district = districtStyleAt(noise, x, z);
   const density = districtAt(noise, x, z);
   if (density < district.emptyBelow) return null;
-  const mix = FAMILY_MIX[district.kind];
+  const landmark = isLandmark(seed, x, z, district.kind);
+  const mix = landmark ? { megatower: 1 } : FAMILY_MIX[district.kind];
   const shares = FAMILY_NAMES.map((f) => mix[f] ?? 0);
   let r = h('family') * shares.reduce((a, b) => a + b, 0);
   let family: FamilyName = FAMILY_NAMES[0];
@@ -196,6 +213,12 @@ export function signWalls(plan: BuildingPlan): SignWalls {
   );
   for (const wall of plan.walls as Wall[]) {
     const height = wall.height;
+    if (wall.role === 'furnace') continue; // a glowing seam, never covered
+    if (plan.family === 'megatower' && plan.tiers[wall.tier].kind === 'core' && height > 40) {
+      // the megatower's spine: one tall screen
+      screens.push(rectOf(wall, wall.y0, wall.y0 + height, WALL_CLEARANCE));
+      continue;
+    }
     if (wall.length < 6 || height < 3) continue;
     const rect = rectOf(wall, wall.y0, wall.y0 + height, WALL_CLEARANCE);
     rects.push(rect);
@@ -217,7 +240,7 @@ export function signWalls(plan: BuildingPlan): SignWalls {
       if (y1 - y0 > 60) screens.push(rectOf(runs[0], y0 + (y1 - y0) * 0.35, y1, RUN_CLEARANCE));
     }
   }
-  if (plan.family === 'residential' || plan.family === 'office') {
+  if (plan.family === 'residential' || plan.family === 'office' || plan.family === 'megatower') {
     // the towers' faces, one screen wall per face; placeSigns keeps only
     // those that look out over open air, not at the other tower
     for (const tier of plan.tiers) {

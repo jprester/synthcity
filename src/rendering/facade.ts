@@ -707,6 +707,20 @@ const surfaces = /* glsl */ `
       S.rough = .2 + .35 * jt + .15 * streak;
       S.metal = 0.;
       S.n = normalize(vec3((tv - .5) * .06, (fract(tv * 5.) - .5) * .06, 1.));
+    } else if (role == 16) {
+      // the megatower's slot: glass lit from deep inside, a warm seam up the
+      // tower. Slabs and mullions darken it up close and fade into the mean
+      // glow before they get thin enough to alias.
+      vec2 cell = fract(p.xy / vec2(2.2, 4.2));
+      float slab = smoothstep(.0, .06, cell.y) * (1. - smoothstep(.86, .92, cell.y));
+      float mull = smoothstep(.0, .04, cell.x) * (1. - smoothstep(.96, 1., cell.x));
+      float fineS = smoothstep(.03, .2, pix);
+      float frame = mix(slab * mull, .78, fineS);
+      float tone = .8 + .35 * hash3(vec3(floor(p.xy / vec2(2.2, 4.2)), 7.));
+      S.albedo = vec3(.05, .03, .02);
+      S.rough = .25;
+      S.metal = 0.;
+      S.emit = vec3(1., .36, .09) * .8 * frame * mix(tone, 1., fineS);
     } else if (role == 15) {
       // ochre timber louvres
       float sl = fract(p.y / .07);

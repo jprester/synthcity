@@ -10,6 +10,7 @@
 
 import { planCorporate } from './families/corporate.ts';
 import { planIndustrial } from './families/industrial.ts';
+import { planMegatower } from './families/megatower.ts';
 import { planMidrise } from './families/midrise.ts';
 import { planOffice } from './families/office.ts';
 import { planResidential } from './families/residential.ts';
@@ -30,5 +31,7 @@ export function generateBuildingPlan(input: PlanInput): BuildingPlan {
       return planOffice(ctx);
     case 'midrise':
       return planMidrise(ctx);
+    case 'megatower':
+      return planMegatower(ctx);
   }
 }

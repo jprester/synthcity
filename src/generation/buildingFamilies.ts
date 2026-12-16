@@ -3,7 +3,7 @@
 // A family is a table of ranges and rules; buildingPlan.ts turns it into a
 // concrete plan for one lot. Plain data only: no three.js.
 
-export type FamilyName = 'corporate' | 'industrial' | 'residential' | 'office' | 'midrise';
+export type FamilyName = 'corporate' | 'industrial' | 'residential' | 'office' | 'midrise' | 'megatower';
 // new families go at the end: a family's index keys its catalogue plans
 export const FAMILY_NAMES: readonly FamilyName[] = [
   'corporate',
@@ -11,6 +11,7 @@ export const FAMILY_NAMES: readonly FamilyName[] = [
   'residential',
   'office',
   'midrise',
+  'megatower',
 ];
 
 // What a glazed facade run looks like from outside, and which room the
@@ -48,6 +49,7 @@ export const ROLES = {
   plant: 13, // foliage
   tile: 14, // dark glazed mosaic (residential stair cores)
   timber: 15, // ochre folding shutters
+  furnace: 16, // warm glass lit from deep inside (the megatower's slot): a broad, steady glow
 } as const;
 export type SurfaceRole = keyof typeof ROLES;
 
@@ -278,6 +280,35 @@ export const FAMILIES: Record<FamilyName, FamilySpec> = {
       ],
       warmth: [0.35, 0.95],
       groupFloors: [1, 3],
+    },
+  },
+  megatower: {
+    name: 'megatower',
+    floorHeight: [4, 4.4],
+    bayPitch: [2.8, 3.4],
+    recess: [0.2, 0.35],
+    pier: [1.2, 1.8],
+    sill: [0.3, 0.5],
+    head: [0.5, 0.7],
+    lobbyHeight: [8, 10],
+    podiumFloors: [0, 0], // the base is planned by the family
+    sections: [1, 1],
+    floors: [70, 115],
+    narrowShaft: [0, 0], // four shafts, sized by the family
+    broadShaft: [0, 0],
+    setback: [0, 0],
+    structuralBays: [3, 4],
+    mechanicalFloors: [1, 2],
+    crown: [0, 0],
+    palettes: [0, 2, 4],
+    occupancy: {
+      busy: [
+        [0.1, 2],
+        [0.35, 3],
+        [0.7, 2],
+      ],
+      warmth: [0.6, 0.95],
+      groupFloors: [2, 5],
     },
   },
 };

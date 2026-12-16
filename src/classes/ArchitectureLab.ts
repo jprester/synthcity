@@ -171,7 +171,8 @@ export class ArchitectureLab {
           lotZ: z,
           width: LAB_LOT.width,
           depth: LAB_LOT.depth,
-          family: settings.family,
+          // a landmark among ordinary blocks, not among its own kind
+          family: settings.family === 'megatower' ? 'office' : settings.family,
           overrides: {
             floors: 8 + Math.floor(hashFloat(seed, x, z, 'lab-context-floors') * (ring === 1 ? 18 : 26)),
           },

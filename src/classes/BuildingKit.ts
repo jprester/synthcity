@@ -32,6 +32,7 @@ export const BUILDING_ATTRIBUTES = ['aRole', 'aUv', 'aGrid', 'aZone', 'aWin', 'a
 // Panel sizes of opaque roles (width, height), metres.
 const PANELS: Record<SurfaceRole, [number, number]> = {
   glass: [1, 1],
+  furnace: [2.2, 4.2],
   metal: [1.5, 1.4],
   concrete: [3, 1.5],
   louver: [1.2, 0.3],
