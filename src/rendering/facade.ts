@@ -135,6 +135,7 @@ const surfaces = /* glsl */ `
     vec3 albedo;
     float rough;
     float metal;
+    float envSpec; // share of the environment's specular reflection this material keeps
     vec3 n;      // facade-local normal (along, up, out)
     vec3 emit;
     float aperture;
@@ -615,10 +616,11 @@ const surfaces = /* glsl */ `
       vec3 base = role == 1 ? metalC : frameC;
       float m = luma(metalTex) / .2;
       S.albedo = base * (.75 + .35 * m) * (.9 + .2 * ph) * (1. - .55 * joint) * (1. - .25 * streak);
-      S.rough = .32 + .25 * clamp(m * .5, 0., 1.) + .15 * streak;
-      S.metal = .7;
+      // Painted or weathered architectural cladding: satin, not polished.
+      S.rough = .55 + .22 * clamp(m * .5, 0., 1.) + .15 * streak;
+      S.metal = .35;
       S.n = normalize(vec3((ph - .5) * .03, (fract(ph * 7.) - .5) * .03, 1.));
-      if (role == 9) { S.albedo = frameC * (.9 + .2 * m); S.rough = .3; S.n = vec3(0., 0., 1.); }
+      if (role == 9) { S.albedo = frameC * (.9 + .2 * m); S.rough = .42; S.metal = .55; S.n = vec3(0., 0., 1.); }
     } else if (role == 2) {
       vec3 c = textureLod(tConcrete, p / 4., lod).rgb;
       // cast panels: formwork tie holes, and rain wash darkening each storey from its ledge down
@@ -626,7 +628,7 @@ const surfaces = /* glsl */ `
       float holes = (1. - smoothstep(.025, .025 + pix, length(tie))) * (1. - smoothstep(.02, .06, pix));
       float wash = smoothstep(.3, 1., hash3(vec3(floor(p.x * 1.3), floor(p.y / 6.), 85.))) * smoothstep(0., 6., mod(-p.y, 6.)) * (.3 + .7 * vStyle.y);
       S.albedo = concreteC * c * 2.2 * (.9 + .2 * ph) * (1. - .35 * joint) * (1. - .3 * streak) * (1. - .7 * holes) * (1. - .45 * wash);
-      S.rough = .88;
+      S.rough = .92;
       S.metal = 0.;
     } else if (role == 3) {
       // louvers: blades tilted down, dark plenum between them
@@ -635,19 +637,19 @@ const surfaces = /* glsl */ `
       float fine = smoothstep(.04, .12, pix);
       S.albedo = mix(vec3(.004), frameC * 1.1, mix(blade, .7, fine));
       S.n = normalize(mix(vec3(0., -.55, .83), vec3(0., 0., 1.), fine));
-      S.rough = .45;
-      S.metal = .6;
+      S.rough = .55;
+      S.metal = .4;
       float mullion = 1. - band(fract(p.x / 1.8) * 1.8, .06, 1.74, pix * .5);
       S.albedo = mix(S.albedo, frameC, mullion);
     } else if (role == 4) {
       vec3 c = textureLod(tRoof, p / 6., lod).rgb;
       S.albedo = concreteC * c * 1.8 * (1. - .4 * joint);
-      S.rough = .8;
+      S.rough = .88;
       S.metal = 0.;
     } else if (role == 5) {
       S.albedo = metalC * .7;
-      S.rough = .5;
-      S.metal = .5;
+      S.rough = .55;
+      S.metal = .45;
       // sparse recessed downlights (9 cm), some off. Energy-conserving: once
       // a spot is smaller than the pixel it spreads over it and dims, then
       // fades to the grid's mean, so distant soffits never sparkle
@@ -684,8 +686,8 @@ const surfaces = /* glsl */ `
       vec3 paint = mix(vec3(.15, .028, .016), vec3(.19, .085, .018), step(.6, fract(vStyle.z * 3.7)));
       float rust = smoothstep(.55, 1., hash3(vec3(floor(p * vec2(1.6, .5)), 7.))) * (.4 + .6 * vStyle.y);
       S.albedo = mix(paint, vec3(.05, .03, .018), rust * .7) * (1. - .35 * streak);
-      S.rough = .42 + .35 * rust;
-      S.metal = .3;
+      S.rough = .5 + .35 * rust;
+      S.metal = .25;
     } else if (role == 12) {
       // perforated panel: 9 cm hole grid, cut out up close, a darker mean beyond
       vec3 paint = mix(vec3(.045, .07, .055), vec3(.07, .068, .062), step(.5, fract(vStyle.z * 5.3)));
@@ -694,8 +696,8 @@ const surfaces = /* glsl */ `
       float fine = smoothstep(.012, .03, pix);
       if (fine < .5 && hole > .5) gCut = 1.;
       S.albedo = paint * (1. - .55 * mix(hole, .23, fine)) * (1. - .5 * joint) * (1. - .3 * streak);
-      S.rough = .55;
-      S.metal = .3;
+      S.rough = .62;
+      S.metal = .25;
     } else if (role == 13) {
       // foliage: clumped leaves, dark and slightly varied
       float n1 = hash3(vec3(floor(p * 3.), 13.));
@@ -735,15 +737,15 @@ const surfaces = /* glsl */ `
       float fineS = smoothstep(.01, .04, pix);
       S.albedo = vec3(.3, .19, .05) * mix(.6 + .4 * smoothstep(.2, .8, sl), .8, fineS) * (.85 + .3 * ph) * (1. - .3 * streak);
       S.n = normalize(vec3(0., (sl - .5) * .8 * (1. - fineS), 1.));
-      S.rough = .62;
+      S.rough = .68;
       S.metal = 0.;
     } else {
       // roller shutter
       float rib = fract(p.y / .16);
       S.albedo = vec3(.05, .055, .06) * (.8 + .4 * smoothstep(.2, .8, rib));
       S.n = normalize(vec3(0., (rib - .5) * .9 * (1. - smoothstep(.02, .08, pix)), 1.));
-      S.rough = .5;
-      S.metal = .5;
+      S.rough = .6;
+      S.metal = .35;
     }
     return S;
   }
@@ -757,6 +759,13 @@ const surfaces = /* glsl */ `
     Surface S;
     if (role == 0) S = glazing(eye, pix);
     else S = opaque(role, eye, pix);
+    // Rough construction materials should read as matte concrete, roofing,
+    // painted cladding, timber or foliage, not as wet lacquer. Keep the
+    // environment's soft sky fill but remove most of its mirror-sharp
+    // indirect specular. Glazing keeps its reflection, and polished low-
+    // roughness trim such as window frames keeps most of it too.
+    float matte = smoothstep(.32, .8, S.rough);
+    S.envSpec = 1. - .9 * matte;
     // daylight: interiors and fixtures recede
     S.emit *= mix(.22, 1., uNight);
     return S;
@@ -847,6 +856,10 @@ export function createFacadeMaterial(
         '#include <normal_fragment_maps>\nnormal = normalize(vT * surf.n.x + vB * surf.n.y + vN * surf.n.z);',
       )
       .replace(
+        '#include <lights_fragment_maps>',
+        '#include <lights_fragment_maps>\n#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )\nradiance *= surf.envSpec;\n#endif',
+      )
+      .replace(
         '#include <emissivemap_fragment>',
         // the signs' coloured light on the walls round them, at night
         `totalEmissiveRadiance = surf.emit + surf.albedo * signLight(vWorldP, vWorldN, 3.) * ${SIGN_SPILL.toFixed(2)} * uNight;`,
@@ -856,6 +869,6 @@ export function createFacadeMaterial(
         'if (uDebug > .5) outgoingLight = uDebug > 2.5 && uDebug < 3.5 ? debugColor(surf) : debugColor(surf) * .09;\n#include <opaque_fragment>',
       );
   };
-  material.customProgramCacheKey = () => 'facade-v2';
+  material.customProgramCacheKey = () => 'facade-v3';
   return material;
 }

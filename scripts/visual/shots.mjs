@@ -185,6 +185,16 @@ for (const labView of ['detail', 'street', 'skyline', 'roof']) {
   });
 }
 
+// Seed 1 has the sloping corporate wedge crown, which the default seed does
+// not show. It is the regression view for the roof/frame material retune.
+SHOTS.push({
+  name: 'lab-corporate-wedge',
+  mode: 'freeroam',
+  seed: 1,
+  view: { scene: 'architecture-lab', family: 'corporate', labView: 'skyline', look: 'cinematic' },
+  frames: [1],
+});
+
 // The newer families from across the street: an office tower, a mid-rise
 // cluster (docs/concepts/architecture-03), a walk-up perimeter block and a
 // shopping arcade, a dense cluster and a tower among one (the low
@@ -198,6 +208,16 @@ for (const family of ['office', 'midrise', 'walkup', 'arcade', 'cluster', 'hybri
     frames: [1],
   });
 }
+
+// A roof-level pose on the galleria's plant deck, to keep the matte roof and
+// metal equipment surfaces covered by the visual suite.
+SHOTS.push({
+  name: 'lab-galleria-roof',
+  mode: 'freeroam',
+  seed: 9746,
+  view: { scene: 'architecture-lab', family: 'galleria', labView: 'roof', look: 'cinematic' },
+  frames: [1],
+});
 
 // The megatower landmark (docs/concepts/architecture-04) from across the
 // district, among office blocks: its furnace slot, spine screen and deck.

@@ -1,5 +1,5 @@
 // Procedural building plans (SynthCity 2.0): pure data, no stubs.
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect } from 'vitest';
 import {
   FACES,
   faceFrame,
@@ -41,12 +41,15 @@ const inside = (inner: Rect, outer: Rect, margin = 0) =>
   inner.z0 >= outer.z0 + margin - EPS &&
   inner.z1 <= outer.z1 - margin + EPS;
 
+let cachedPlans: BuildingPlan[] | undefined;
+
 function plans(): BuildingPlan[] {
+  if (cachedPlans) return cachedPlans;
   const out: BuildingPlan[] = [];
   for (const family of FAMILY_NAMES)
     for (const seed of SEEDS)
       for (const [x, z] of LOTS) out.push(generateBuildingPlan(lot(seed, x, z, family)));
-  return out;
+  return (cachedPlans = out);
 }
 
 describe('fitBays', () => {
@@ -68,7 +71,13 @@ describe('fitBays', () => {
   });
 });
 
-describe('generateBuildingPlan', () => {
+describe('generateBuildingPlan', { timeout: 30_000 }, () => {
+  // Build the 336-plan fixture once with a budget for slow CI runners; the
+  // individual sweep tests below then only inspect the cached plans.
+  beforeAll(() => {
+    plans();
+  }, 30_000);
+
   it('is repeatable whatever was generated before', () => {
     const first = generateBuildingPlan(lot(9746));
     // generate other lots in a shuffled order in between
