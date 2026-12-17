@@ -1,0 +1,3 @@
+- insert:
+    - id: synthcity-visual-shot-review
+      name: '@local/synthcity-visual-shot-review'

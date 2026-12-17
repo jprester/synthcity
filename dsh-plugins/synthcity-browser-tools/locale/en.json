@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "SynthCity browser tools",
+    "description": "Mounts the Chrome DevTools browser-use provider for per-session browser automation: open pages, inspect the DOM and console, evaluate scripts, take screenshots and record performance traces. Start a new session after enabling it; existing sessions are not adopted by a newly loaded provider."
+  }
+}

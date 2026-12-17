@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Visual shot review",
+    "description": "Review SynthCity visual-regression captures in the right sidebar. Lists shots whose baseline and current frames differ, compares baseline, current and diff with wipe, blink and zoom controls, and can replace one baseline with its current capture after confirmation. Open the right sidebar, add a tab from its guide, and choose Visual shots. Refresh re-runs the pixel comparison from screenshots/visual; it does not capture new frames."
+  }
+}

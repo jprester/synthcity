@@ -1,0 +1,29 @@
+{
+  "name": "@local/synthcity-browser-tools",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local DSH bundle that mounts the Chrome DevTools browser-use provider for SynthCity.",
+  "type": "module",
+  "engines": {
+    "dsh": "^0.3.0-rc.3"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "README.md"
+  ],
+  "dependencies": {
+    "@deepseek-ai/dsh-browser-use": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp": "0.3.0-rc.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

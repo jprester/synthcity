@@ -1,0 +1,8 @@
+- insert:
+    - id: synthcity-browser-use
+      name: '@deepseek-ai/dsh-browser-use'
+    - id: synthcity-chrome-devtools-browser
+      name: '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp'
+      config:
+        mode: launch
+        headless: true
