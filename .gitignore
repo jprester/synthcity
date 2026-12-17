@@ -6,3 +6,7 @@ screenshots/visual/diff
 .DS_Store
 *.local
 scripts/assets/__pycache__/
+
+# local secrets (API keys)
+.env
+.env.*
