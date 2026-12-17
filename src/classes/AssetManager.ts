@@ -324,6 +324,7 @@ class AssetManager {
         // an opaque panel takes the haze like the wall it hangs on
         fog: key !== 'ads_neon',
       }));
+      if (key === 'ads_neon') material.defines = { NEON_TUBES: '' };
       useInstanceArt(material, this.time);
     }
 

@@ -58,7 +58,7 @@ export interface FacadeMaterial extends MeshStandardMaterial {
 }
 
 // how strongly the walls take the signs' light (times their albedo)
-const SIGN_SPILL = 5;
+const SIGN_SPILL = 3;
 
 const common = /* glsl */ `
   uniform float uTime, uRecessScale, uInteriorDepth, uOccupancy, uGlassRoughness;
