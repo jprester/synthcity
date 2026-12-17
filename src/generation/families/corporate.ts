@@ -515,7 +515,7 @@ export function planCorporate(ctx: PlanContext): BuildingPlan {
     const crownH = lerpRange(spec.crown, h('crown-h')) * (narrow ? 1.2 : 1);
     const crownHigh: Face = h('crown-side') < 0.6 ? 0 : aLeft ? 3 : 1;
     plan.wedges.push({
-      role: 'roof',
+      role: 'frame',
       rect: inset(bladeA, -0.2),
       y0: roofA,
       yLow: roofA + 2.5,
