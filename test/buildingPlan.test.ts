@@ -71,7 +71,7 @@ describe('fitBays', () => {
   });
 });
 
-describe('generateBuildingPlan', () => {
+describe('generateBuildingPlan', { timeout: 30_000 }, () => {
   // Build the 336-plan fixture once with a budget for slow CI runners; the
   // individual sweep tests below then only inspect the cached plans.
   beforeAll(() => {
