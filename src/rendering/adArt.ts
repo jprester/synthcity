@@ -172,12 +172,6 @@ const ART_FRAGMENT = `#ifdef USE_EMISSIVEMAP
   // mip level from the unanimated mapping, so the glitch rows don't seam
   vec2 base = vRect.xy + vQuadUv * (vRect.zw - vRect.xy);
   vec4 emissiveColor = textureGrad(emissiveMap, rect.xy + q * (rect.zw - rect.xy), dFdx(base), dFdy(base));
-  #ifdef NEON_TUBES
-    // Neon art is painted on a dim ground (grime, sheen, soft halos): keep
-    // a quarter of it, a dark board; the tubes glow and bloom adds the halo.
-    float lit = max(emissiveColor.r, max(emissiveColor.g, emissiveColor.b));
-    emissiveColor.rgb *= mix(.25, 1., smoothstep(.06, .35, lit));
-  #endif
   totalEmissiveRadiance *= emissiveColor.rgb * glow;
   #ifdef USE_COLOR
     totalEmissiveRadiance *= fresh ? vColor.r : vAnim.w;

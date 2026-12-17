@@ -117,6 +117,8 @@ export const SIGN_LAYOUT = {
     skyscraper: { density: 0.3, zoneCap: 120 }, // on 250+ unit buildings: fewer, lower
     perWallMax: 14,
     attempts: 4,
+    squarish: [0.6, 1.6] as [number, number], // aspects drawn smaller
+    squarishScale: 0.65,
   },
   // a sign standing on a small building's roof edge: wide art only
   roof: {
@@ -505,7 +507,9 @@ function placeOnWalls(
     for (let i = 0; i < count; i++) {
       const art = Math.floor(random() * ART.neon.entries.length);
       const aspect = ART.neon.entries[art].aspect;
-      const long = n.size[0] + random() * (n.size[1] - n.size[0]);
+      // squarish art would hang as a huge board at full size
+      const squarish = aspect > n.squarish[0] && aspect < n.squarish[1] ? n.squarishScale : 1;
+      const long = (n.size[0] + random() * (n.size[1] - n.size[0])) * squarish;
       const [w, h] = aspect < 1 ? [long * aspect, long] : [long, long / aspect];
       const blade = aspect <= bl.maxAspect && random() < district.bladeShare;
       const onWall = blade ? bl.footprint : w; // width taken on the wall
