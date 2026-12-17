@@ -11,17 +11,66 @@ const flow = `
   uniform float worldTime;
   const float span = ${CELL_SIZE}.0;
   float wrapRoad(float s) { return mod(s + .5*span,span)-.5*span; }
-  float wave(float lane,vec4 road){
-    float express = road.y;
-    float speed = mix(span/12., 23.+4.*sign(lane),express);
-    float stagger = (abs(lane) > 3.5 ? 2.5 : -2.5) * sign(lane);
-    return wrapRoad(worldTime*speed+road.x+stagger*(1.+express));
+  // Ground lanes keep the 12 second signal cycle; on the expressway the
+  // outer lanes run slower than the inner ones.
+  float laneSpeed(float lane,vec4 road){
+    return mix(span/12.,(23.+4.*sign(lane))*(abs(lane)>3.5?.86:1.),road.y);
   }
+  // how far the lane has travelled (unwrapped)
+  float travel(float lane,vec4 road){
+    float stagger = (abs(lane) > 3.5 ? 2.5 : -2.5) * sign(lane);
+    return worldTime*laneSpeed(lane,road)+road.x+stagger*(1.+road.y);
+  }
+  float wave(float lane,vec4 road){ return wrapRoad(travel(lane,road)); }
   float variation(float slot,float lane,vec4 road){
     float id=mod(slot+4.,8.);
     return (fract(road.x*.23+id*id*.139+lane*.32)-.5)*mix(2.4,6.,road.y);
   }
   float spacing(float elevated){return mix(11.,span/8.,elevated);}
+
+  // Every car has an id that it keeps as it drives from segment to segment:
+  // a slot moves the same on every segment of a line, so the id is the
+  // segment (counted along the lane) less the slot's wraps. The car's look
+  // and its own motion come from it.
+  float carSlot; // the car mesh's slot: with the id, it names one car
+  float carHash(float id,float lane,float line,float salt){
+    vec3 p=fract(vec3(id*.1031+carSlot*.3713,lane*.1173+line*.0127,salt*.0973+.37));
+    p+=dot(p,p.yzx+33.33);
+    return fract((p.x+p.y)*p.z);
+  }
+  float carId(float segment,float lane,float s,float travelled){
+    return segment*sign(lane)+floor((s-travelled)/span+.5);
+  }
+  struct Car { float present; float len; float tall; float side; float drift; float brake; float paint; float head; };
+  Car carAt(float id,float slot,float lane,vec4 road){
+    Car c;
+    float express=road.y;
+    // busier and quieter lines
+    carSlot=0.;
+    float busy=mix(mix(.55,.95,carHash(0.,0.,road.x,9.)),mix(.72,.94,carHash(0.,1.,road.x,9.)),express);
+    carSlot=slot;
+    c.present=step(carHash(id,lane,road.x,1.),busy);
+    // compacts, sedans, vans and (mostly on the expressway) trucks
+    float k=carHash(id,lane,road.x,2.);
+    c.len=1.; c.tall=1.;
+    if(k<mix(.15,.10,express)){ c.len=.86; c.tall=.95; }
+    else if(k>mix(.95,.85,express)){ c.len=1.45; c.tall=1.5; }
+    else if(k>mix(.80,.65,express)){ c.len=1.22; c.tall=1.3; }
+    c.side=(carHash(id,lane,road.x,3.)-.5)*.36;
+    // each car slowly gains on and drops back in its platoon; its brake
+    // lights come on as it slows
+    float w=.22+.3*carHash(id,lane,road.x,4.);
+    float phase=worldTime*w+6.2831853*carHash(id,lane,road.x,5.);
+    c.drift=mix(.9,2.4,express)*sin(phase);
+    c.brake=smoothstep(.6,.9,sin(phase));
+    c.paint=carHash(id,lane,road.x,6.);
+    c.head=carHash(id,lane,road.x,7.);
+    return c;
+  }
+  // Warm headlights: yellow halogen and warm white, as in night streets
+  // seen from above; tail lights small and red, brighter when braking.
+  vec3 headLamp(float head){ return head<.55?vec3(1.,.72,.36):vec3(1.,.86,.64); }
+  vec3 tailLamp(float brake){ return vec3(1.,.001,.0005)*mix(.8,1.9,brake); }
 `;
 
 // Intersections share the same 12 second cycle as the platoons. Road
@@ -35,26 +84,33 @@ const asphalt = `
     v += dot(v,v.yzx+33.33);
     return fract((v.x+v.y)*v.z);
   }
-  vec3 footprints(vec2 p,vec4 road,float wet,float farLight){
+  vec3 footprints(vec2 p,vec4 road,float wet,float farLight,float segment){
     float x=abs(p.x),deck=road.y;
     // Nearest car in this lane, with a gap between ground platoons.
     float lane=(p.x<0.?-1.:1.)*(x<3.65?1.9:5.4);
-    float dx=x-abs(lane);
-    float dz=wrapRoad(p.y*sign(lane)-wave(lane,road));
+    float s=p.y*sign(lane);
+    float travelled=travel(lane,road);
+    float dz=wrapRoad(s-travelled);
     float pitch=spacing(deck);
     float slot=floor(dz/pitch+.5);
     if(deck<.5) slot=clamp(slot,-2.,2.);
-    dz-=slot*pitch+variation(slot,lane,road);
+    // the expressway's slot 4 is its car mesh's slot -4
+    float label=deck<.5?slot:mod(slot+4.,8.)-4.;
+    float vary=variation(slot,lane,road);
+    dz-=slot*pitch+vary;
+    Car car=carAt(carId(segment,lane,s-dz,travelled+label*pitch+vary),label,lane,road);
+    dz-=car.drift;
+    float dx=x-abs(lane+car.side);
     float front=step(0.,dz);
-    vec3 lampColor=mix(vec3(1.,.008,.002),vec3(.16,.29,.4),front);
-    float d=abs(dz)-2.15;
+    vec3 lampColor=mix(vec3(1.,.008,.002)*mix(.8,1.9,car.brake),headLamp(car.head)*.3,front);
+    float d=abs(dz)-2.15*car.len;
     float spread= .78+.065*max(0.,d);
     float pool=exp(-dx*dx/(spread*spread)-abs(d)*mix(.48,.30,front));
     float core=exp(-4.*dx*dx-2.*abs(d));
     // Above the rooftops the bulbs are subpixel. Widen their pools
     // gradually so moving red and white streams still read at a distance.
     float river=exp(-.30*dx*dx-.20*abs(d));
-    return lampColor*(wet*(.14*pool+.32*core)+farLight*.54*river);
+    return lampColor*(wet*(.07*pool+.2*core)+farLight*.2*river)*car.present;
   }
   vec3 pavement(vec2 p,vec4 road){
     float x=abs(p.x), z=abs(p.y);
@@ -86,9 +142,9 @@ const asphalt = `
     }
     c*=.115;
     float farLight=smoothstep(100.,520.,vDistance);
-    c+=footprints(p,road,wet,farLight);
+    c+=footprints(p,road,wet,farLight,vSegment.x);
     if(junction>0.){
-      c+=footprints(vec2(-p.y,p.x),vec4(vCross,0.,1.,0.),wet,farLight)*junction;
+      c+=footprints(vec2(-p.y,p.x),vec4(vCross,0.,1.,0.),wet,farLight,vSegment.y)*junction;
     }
     // Scatter the red or green stoplight across a narrow patch of asphalt.
     if(deck<.5){
@@ -106,7 +162,7 @@ export function roadMaterial(clock: { readonly value: number }, cars = false) {
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -2,
   });
-  material.customProgramCacheKey = () => (cars ? 'road-cars-2' : 'road-deck-2');
+  material.customProgramCacheKey = () => (cars ? 'road-cars-3' : 'road-deck-3');
   material.onBeforeCompile = (shader) => {
     shader.uniforms.worldTime = clock;
     Object.assign(shader.uniforms, signLightUniforms);
@@ -123,6 +179,8 @@ export function roadMaterial(clock: { readonly value: number }, cars = false) {
       flat varying float vCross;
       varying float vHeight;
       varying vec3 vSignP;
+      flat varying vec2 vSegment;
+      flat varying vec4 vCar;
     ` +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
@@ -135,12 +193,21 @@ export function roadMaterial(clock: { readonly value: number }, cars = false) {
       vLocal=position.xz;
       vHeight=position.y;
       vSignP=(modelMatrix * instanceMatrix * vec4(position,1.)).xyz;
+      // the segment's index along its line, and along the crossing (x) line
+      vec3 origin=instanceMatrix[3].xyz;
+      vSegment=floor(vec2(instanceData.z>.5?origin.x:origin.z,origin.x)/span+.5);
       ${
         cars
           ? `
         float lane=part.y;
-        float center=wrapRoad(wave(lane,instanceData)+part.z*spacing(instanceData.y)+variation(part.z,lane,instanceData));
-        transformed.z=center*sign(lane)+position.z;
+        float travelled=travel(lane,instanceData)+part.z*spacing(instanceData.y)+variation(part.z,lane,instanceData);
+        float center=wrapRoad(travelled);
+        Car car=carAt(carId(vSegment.x,lane,center,travelled),part.z,lane,instanceData);
+        // the body and cabin scale about the car's own centre
+        transformed=vec3(lane+(position.x-lane)*mix(1.,1.08,step(1.4,car.len))+car.side,
+          position.y*car.tall,(center+car.drift)*sign(lane)+position.z*car.len)*car.present;
+        vSignP=(modelMatrix * instanceMatrix * vec4(transformed,1.)).xyz;
+        vCar=vec4(car.brake,car.head,car.paint,car.len);
       `
           : ''
       }
@@ -156,6 +223,8 @@ export function roadMaterial(clock: { readonly value: number }, cars = false) {
       flat varying float vCross;
       varying float vHeight;
       varying vec3 vSignP;
+      flat varying vec2 vSegment;
+      flat varying vec4 vCar;
     ` +
       SIGN_LIGHT_GLSL +
       (cars ? '' : asphalt) +
@@ -163,12 +232,19 @@ export function roadMaterial(clock: { readonly value: number }, cars = false) {
         '#include <color_fragment>',
         cars
           ? `
-      vec3 paint=mix(vec3(.001,.002,.003),vec3(.013,.025,.038),fract(vPart.z*.32+vRoad.x+vPart.y*.21));
+      // body paint: mostly black, graphite and silver, some white, red,
+      // navy, teal and the odd cab yellow (cabs are cars, not vans or trucks)
+      float t=vCar.w>1.1?min(vCar.z,.96):vCar.z;
+      vec3 body=t<.30?vec3(.0015,.0022,.003):t<.50?vec3(.007,.009,.012):t<.66?vec3(.013,.016,.019)
+        :t<.76?vec3(.024,.025,.028):t<.84?vec3(.026,.003,.004):t<.92?vec3(.003,.008,.022)
+        :t<.97?vec3(.003,.02,.022):vec3(.032,.021,.002);
+      // the signs' light on the paint
+      body+=body*signLight(vSignP,vec3(0.,1.,0.),0.)*8.;
+      vec3 paint=body;
       if(vPart.x==1.) paint=vec3(.0007,.002,.004);
       float across=abs(vLocal.x-vPart.y);
       // roof panel on the cabin top (it rises to 1.40)
-      if(vPart.x==1. && vHeight>1.395)
-        paint=mix(vec3(.001,.002,.003),vec3(.013,.025,.038),fract(vPart.z*.32+vRoad.x+vPart.y*.21));
+      if(vPart.x==1. && vHeight>1.395) paint=body;
       if(vPart.x<1.5){
         float band=smoothstep(.68,.74,abs(vLocal.x-vPart.y));
         paint*=1.-.72*band;
@@ -186,7 +262,9 @@ export function roadMaterial(clock: { readonly value: number }, cars = false) {
         float h=ahead?.25:.31;
         float lx=clamp((min(h,across-.61+fx*.5)-max(-h,across-.61-fx*.5))/fx,0.,1.);
         float ly=clamp((min(.135,vHeight-.71+fy*.5)-max(-.135,vHeight-.71-fy*.5))/fy,0.,1.);
-        paint=mix(paint,(ahead?vec3(.54,.91,1.23):vec3(1.6,.001,.0005)),lx*ly);
+        vec3 head=headLamp(vCar.y)*.85;
+        vec3 tail=tailLamp(vCar.x);
+        paint=mix(paint,ahead?head:tail,lx*ly);
       }
       diffuseColor.rgb=paint;
     `

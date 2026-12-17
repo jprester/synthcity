@@ -101,7 +101,7 @@ function vehicles(elevated: boolean) {
   }
   const geometry = parts.merge();
   // Include all positions the vertex shader can reach during a cycle.
-  geometry.boundingSphere = new Sphere(new Vector3(), CELL_SIZE / 2 + 4);
+  geometry.boundingSphere = new Sphere(new Vector3(), CELL_SIZE / 2 + 10); // drift and long trucks
   return geometry;
 }
 
