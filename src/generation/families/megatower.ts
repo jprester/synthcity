@@ -1,7 +1,7 @@
 // Landmark megatower (docs/concepts/architecture-04): a rare giant that
 // owns the skyline. Four shafts of different heights rise from a massive
-// stepped base; the two tallest flank a deep slot of warm, always-lit glass
-// that glows like a furnace seam. The tallest carries a screen spine for a
+// stepped base; the two tallest flank a narrow, deep slot of warm lit glass
+// with a fine line of light up its centre. The tallest carries a screen spine for a
 // vertical ad, the second a lit observation deck cantilevered near its top.
 // Louvered pods cling to the lower shafts, louver belts tie the shafts
 // together at shared levels, and the roofs bristle with antennas.
@@ -37,7 +37,7 @@ export function planMegatower(ctx: PlanContext): BuildingPlan {
   let bW = 20 + 6 * h('b-w');
   let cW = 12 + 4 * h('c-w');
   let dW = 12 + 4 * h('d-w');
-  const slotW = 6 + 2 * h('slot-w');
+  const slotW = 4 + h('slot-w');
   const fit = Math.min(1, (width - 22) / (aW + bW + cW + dW + slotW));
   aW *= fit;
   bW *= fit;
@@ -134,7 +134,7 @@ export function planMegatower(ctx: PlanContext): BuildingPlan {
   [A, B, C, D].forEach((s, k) => (s.tiers = shaftTiers(s.rect, s.top, k + 1)));
 
   // the slot: warm glass deep between A and B, up to the lower of the two
-  const slotRecess = 3 + 2 * h('slot-recess');
+  const slotRecess = 1.2 + 0.8 * h('slot-recess');
   const slotRect: Rect = {
     x0: Math.min(rectA.x1, rectB.x1) === rectA.x1 ? rectA.x1 : rectB.x1,
     x1: Math.min(rectA.x1, rectB.x1) === rectA.x1 ? rectB.x0 : rectA.x0,

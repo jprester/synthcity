@@ -348,7 +348,8 @@ class Builder {
       [u0, y0],
       [len, y1 - y0],
       ROLES[role],
-      [...PANELS[role], 0, 0],
+      // the furnace seam's shading needs the face's start and width
+      [...PANELS[role], role === 'furnace' ? u0 : 0, role === 'furnace' ? len : 0],
       [0, 0, 0, 0],
       [0, 0, 0, 0],
       -1,

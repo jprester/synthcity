@@ -718,19 +718,38 @@ const surfaces = /* glsl */ `
       S.metal = 0.;
       S.n = normalize(vec3((tv - .5) * .06, (fract(tv * 5.) - .5) * .06, 1.));
     } else if (role == 16) {
-      // the megatower's slot: glass lit from deep inside, a warm seam up the
-      // tower. Slabs and mullions darken it up close and fade into the mean
-      // glow before they get thin enough to alias.
+      // the megatower's slot: warm floors behind dark glass (some dimmer,
+      // some dark), and a fine line of light up the centre. Slabs and
+      // mullions darken it up close and fade into the mean glow before they
+      // get thin enough to alias; the line keeps its share of the pixel.
       vec2 cell = fract(p.xy / vec2(2.2, 4.2));
       float slab = smoothstep(.0, .06, cell.y) * (1. - smoothstep(.86, .92, cell.y));
       float mull = smoothstep(.0, .04, cell.x) * (1. - smoothstep(.96, 1., cell.x));
       float fineS = smoothstep(.03, .2, pix);
       float frame = mix(slab * mull, .78, fineS);
-      float tone = .8 + .35 * hash3(vec3(floor(p.xy / vec2(2.2, 4.2)), 7.));
+      float floorTone = hash3(vec3(floor(p.y / 4.2), vGrid.w, 7.));
+      float tone = mix(smoothstep(.15, .5, floorTone) * (.5 + .7 * floorTone), .55, fineS);
       S.albedo = vec3(.05, .03, .02);
       S.rough = .25;
       S.metal = 0.;
-      S.emit = vec3(1., .36, .09) * .8 * frame * mix(tone, 1., fineS);
+      S.emit = vec3(1., .5, .2) * .16 * frame * tone;
+      if (vGrid.w > 0.) {
+        // Thin light tubes up the slot, ~1.3 m apart, box-filtered over the
+        // pixel: crisp lines up close that blend into a soft band, and far
+        // off (the face a couple of pixels wide) a band as bright as a
+        // landmark's seam should be. Exact at any distance, so no dashes.
+        float width = vGrid.w;
+        float u = p.x - vGrid.z;
+        float fx = max(fwidth(p.x), 1e-4);
+        float count = max(2., floor(width / 1.3));
+        float period = width / count;
+        float duty = .14 / period;
+        float a = (u - .5 * fx) / period - .5 + .5 * duty;
+        float b = (u + .5 * fx) / period - .5 + .5 * duty;
+        float cover = (floor(b) * duty + min(fract(b), duty) - floor(a) * duty - min(fract(a), duty)) / (b - a);
+        float far = smoothstep(.25, .6, fx / width);
+        S.emit += vec3(1., .62, .32) * 3. * cover * mix(1., .45 / duty, far);
+      }
     } else if (role == 15) {
       // ochre timber louvres
       float sl = fract(p.y / .07);
