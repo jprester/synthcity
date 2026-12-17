@@ -530,7 +530,11 @@ export function buildBuildingGeometry(plan: BuildingPlan, detail = 1): BufferGeo
     b.cylinder(detail < 1 && cyl.sides > 8 ? { ...cyl, sides: 8 } : cyl);
   }
   for (const beacon of plan.beacons) {
-    const s = 0.45;
+    // An obstruction light: small up close, so bloom gives it its size. Its
+    // vertices carry its centre and half-size (aGrid), so the shader can
+    // keep it from shrinking under a pixel and vanishing far off.
+    const s = 0.22;
+    const first = b.grid.length;
     b.box({
       role: 'beacon',
       tag: 'beacon',
@@ -542,6 +546,7 @@ export function buildBuildingGeometry(plan: BuildingPlan, detail = 1): BufferGeo
       z1: beacon.z + s,
       bottom: true,
     });
+    for (let i = first; i < b.grid.length; i += 4) b.grid.splice(i, 4, beacon.x, beacon.y, beacon.z, s);
   }
   return b.geometry();
 }

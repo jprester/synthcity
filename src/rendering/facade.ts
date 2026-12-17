@@ -93,12 +93,18 @@ const vertexHooks = /* glsl */ `
   #ifdef USE_INSTANCING
     toWorld = modelMatrix * instanceMatrix;
   #endif
+  // beacons grow about their centre to stay ~1.2 pixels across far off
+  if (abs(aRole - 7.) < .5) {
+    float dist = length((viewMatrix * toWorld * vec4(aGrid.xyz, 1.)).xyz);
+    float grow = max(1., dist * .0016 / (2. * aGrid.w));
+    transformed = aGrid.xyz + (position - aGrid.xyz) * grow;
+  }
   vec3 nW = normalize(mat3(toWorld) * normal);
   bool level = abs(normal.y) > .5;
   vec3 tW = level ? normalize(mat3(toWorld) * vec3(1., 0., 0.))
                   : normalize(cross(normalize(mat3(toWorld) * vec3(0., 1., 0.)), nW));
   vec3 bW = cross(nW, tW);
-  vWorldP = (toWorld * vec4(position, 1.)).xyz;
+  vWorldP = (toWorld * vec4(transformed, 1.)).xyz;
   vWorldN = nW;
   vec3 toEye = cameraPosition - vWorldP;
   vEyeLocal = vec3(dot(toEye, tW), dot(toEye, bW), dot(toEye, nW));
@@ -670,7 +676,7 @@ const surfaces = /* glsl */ `
       // brightness, and distant lamp lines glow steadily rather than sparkle
       S.emit = vec3(1., .86, .66) * 4. * min(1., .15 / pix);
     } else if (role == 7) {
-      float flash = .25 + 2.6 * smoothstep(.82, 1., cos(uTime * 2.4 + vStyle.z * 3.));
+      float flash = .25 + 1.6 * smoothstep(.82, 1., cos(uTime * 2.4 + vStyle.z * 3.));
       S.albedo = vec3(.1, .01, .01);
       S.rough = .3;
       S.metal = 0.;
