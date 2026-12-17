@@ -319,7 +319,10 @@ class Builder {
     // corners run counter-clockwise from above; the normal must point up
     const up = n[1] < 0 ? -1 : 1;
     const order = up > 0 ? p : [...p].reverse();
-    this.quad4(order, [(n[0] / l) * up, (n[1] / l) * up, (n[2] / l) * up], 'louver');
+    // The sloping top is a roof plane, not a louver bank. Drawing it with
+    // the louver metal made the crown pick up the environment like polished
+    // steel; the roof role keeps it a matte, textured surface.
+    this.quad4(order, [(n[0] / l) * up, (n[1] / l) * up, (n[2] / l) * up], 'roof');
   }
 
   // A vertical opaque face from (x0, z0) to (x1, z1) seen from outside along

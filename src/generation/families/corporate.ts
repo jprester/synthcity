@@ -2,7 +2,7 @@
 // glazed blades over a stone colonnade lobby, a recessed dark core between
 // them carrying the only red line, glazed bridges across the slot, louver
 // belts at shared levels. The taller blade ends in one of three crowns: a
-// sloping metal wedge, a lit glass lantern set back over a cornice, or
+// sloping roof wedge, a lit glass lantern set back over a cornice, or
 // stepped setbacks.
 
 import { intRange, lerpRange, weighted } from '../buildingFamilies.ts';
@@ -515,7 +515,7 @@ export function planCorporate(ctx: PlanContext): BuildingPlan {
     const crownH = lerpRange(spec.crown, h('crown-h')) * (narrow ? 1.2 : 1);
     const crownHigh: Face = h('crown-side') < 0.6 ? 0 : aLeft ? 3 : 1;
     plan.wedges.push({
-      role: 'frame',
+      role: 'roof',
       rect: inset(bladeA, -0.2),
       y0: roofA,
       yLow: roofA + 2.5,
