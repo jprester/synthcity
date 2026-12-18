@@ -309,3 +309,18 @@ for (const family of ['drum', 'galleria']) {
     frames: [1],
   });
 }
+
+// The service vehicles of the flying traffic, close by where they spawn.
+for (const [kind, at, alt, yaw] of [
+  ['police', '-27.70,-16.88', '261.82', '53.1'],
+  ['hauler', '-154.25,-198.20', '243.64', '-36.9'],
+  ['bus', '149.75,-38.20', '243.64', '-36.9'],
+]) {
+  SHOTS.push({
+    name: 'vehicle-' + kind,
+    mode: 'freeroam',
+    seed: 9746,
+    view: { look: 'cinematic', at, alt, yaw, pitch: '-10', fov: '60' },
+    frames: [1],
+  });
+}

@@ -1,6 +1,6 @@
 # SynthCity · Generated concepts I
 
-Concept ideas generated with gpt-image (fal). References for massing and construction, not for brightness or colour grading. None of them is built yet. They are prompted for shapes the generators can build: boxes, slopes, cylinders, louvres and light strips.
+Concept ideas generated with gpt-image (fal). References for massing and construction, not for brightness or colour grading. The three vehicles are built (`src/classes/VehicleKit.ts`); the rest is open. They are prompted for shapes the generators can build: boxes, slopes, cylinders, louvres and light strips.
 
 ## Buildings
 
