@@ -186,7 +186,7 @@ The repo carries about 105 MB of assets. The two biggest cuts:
 
 ### 9. Optional
 
-- **CI — done.** `.github/workflows/check.yml` runs `npm run check` on pushes to this branch and on pull requests, then `visual:compare` with Playwright's Chromium, uploading diff images when frames differ. It hasn't run yet (nothing pushed).
+- **CI — done.** `.github/workflows/check.yml` runs `npm run check` on pushes to `epic/2026-agent-rework`, `synthcity-2.0`, `synthcity-2.0-dsh` and on pull requests, then `visual:compare` with Playwright's Chromium, uploading diff images when frames differ. The visual job is pinned to Ubuntu 24.04 because Playwright 1.56.1 cannot install on 26.04.
 - **Type checking — done** (see TypeScript above).
 - **UI.** The terminal UI works but is hand-rolled; leave it unless you want to change it. If you do, keep the DOM ids the harness uses.
 
@@ -210,12 +210,14 @@ The repo carries about 105 MB of assets. The two biggest cuts:
 
 Ads are signs placed on buildings' real walls, sized by their art. They are no longer art stretched onto the old ad-wrap models.
 
-- **Art atlases:** `scripts/assets/build_ad_atlases.py <src>` packs the user's generated art into `ads_neon.webp` (141 neon shop signs) and `ads_posters.webp` (143 posters and ads-v2 designs), with rectangles in `src/assets/adAtlases.json`. Source: `~/Projects/software_dev/my_projects/future-cityscape/code/three-agent-template/art/external/textures/` (`signs/catalog.json`, `ads-v2/PROMPTS.md`, `signs-src/exclude.txt`).
+- **Art atlases (current):** `scripts/assets/build_ad_atlases.py` packs 78 generated neon signs from `assets-src/signs/` into `ads_neon.webp`; `build_ad_atlases.py --neon assets-src/signs` rebuilds only that atlas. The same file packs 143 posters, 21 screens and 5 videos, with rectangles in `src/assets/adAtlases.json`. The old external art folder was for the pre-December-2026 atlas.
 - **Walls:** `node scripts/assets/extract_facades.mjs` (~25 s) finds each building model's flat vertical walls.
   - It samples them on a 3-unit grid and keeps a cell only where the surface is really there and an outward ray leaves the building without hitting it again. That excludes courtyards, notches between wings and inner walls.
   - It covers the usable cells with the largest rectangles (at most 60 per model) and writes `src/assets/facades.json`, in model space: normal, plane offset, extent along the wall, height range.
   - Re-run it when building models change.
 - **Placement** (`src/generation/signs.ts`, pure data): per building that has ads (same district gates as before), per wall rectangle:
+  - **Planned buildings (current):** `signWalls` adds `neonSlots` from plan data (`cityPlan.ts` `neonSlots`): fascia bands over the ground-floor shop glass, spandrels between the lower floors, blades on piers and corners, and flat signs only on opaque walls. No band slot overlaps a real window opening. Shop neon is sized in metres: band signs up to 1.8 m high, blades 2.8–6 m tall, wall art 2.5–5 m long; everything stays under 16 m (blades can reach 20 m) — `SHOP_SIGNS`, `SHOP_BAND`.
+  - **Legacy models** still use the unit-scale rules below:
   - Small neon signs low on the building: 14–28 units on the long side, in the lower half of the height (capped at 200 units), up to 10 per wall, density per district (`neonSigns`).
   - Big posters and designs in the 45–85% band: 35–80 units tall, one chance per ~110 units of band, at the district's `posterChance`.
   - Each sign keeps its art's exact aspect, stays inside an exposed rectangle with 2-unit margins, and never overlaps another. Everything is hashed from (seed, building).
@@ -223,11 +225,11 @@ Ads are signs placed on buildings' real walls, sized by their art. They are no l
 - **Rendering:**
   - Every sign is one instance of a unit quad in `InstancePool`. Its art rectangle is per-instance data (`INSTANCE_DATA`, a vec4 kept on the batch's own geometry, packed through growth, removal and culling).
   - `useInstanceArt` (`src/rendering/adArt.ts`) maps the quad's UVs into it in the material's vertex shader.
-  - Materials `ads_neon` and `ads_posters`: emission only (black diffuse and specular), sRGB atlases, additive, no fog, emissive 0.3 (`signsEmissiveIntensity`).
+  - Materials `ads_neon`, `ads_posters` and `ads_screens`: emission only (black diffuse and specular), sRGB atlases, opaque normal blending and fogged, emissive 0.3 (`signsEmissiveIntensity`). `ads_neon` keeps a quarter of its painted ground (`NEON_TUBES` in `adArt.ts`), so it reads as a dark board with tubes rather than an additive overlay.
   - Screens (35% of posters) switch between art of the same aspect.
   - Result: ~240 draw calls instead of ~866, and ~800 scene objects instead of ~2,700, at ~197 fps at 1080p on the M5.
 - **Removed:** the `ads_s_*` ad-wrap models, the panel mapping, `ads_01..05`, and the flat ad-panel toppers `topper_10..12`. Rooftop holograms keep `ads_large_*`.
-- **Tests:** `test/signs.test.ts` checks the art aspect, that each sign lies inside an exposed wall rectangle (transformed back to model space), and that a ray from each sign leaves its building (against the real model). It also checks the zones (neon low, posters in the middle band), no overlaps and determinism.
+- **Tests:** `test/signs.test.ts` checks the art aspect, that each sign lies inside an exposed wall rectangle (transformed back to model space), and that a ray from each sign leaves its building (against the real model). It also checks the zones (neon low, posters in the middle band), no overlaps and determinism. `test/plannedSigns.test.ts` checks the planned-building slots and their placements: band slots avoid every window opening, sign scale stays in metres, and no two signs in a block overlap. Generation snapshots record stable art IDs rather than atlas indices, so rebuilding an atlas no longer rewrites every sign snapshot.
 - **Step 2 — done: banners, blade signs, density.**
   - **Banners:** tall billboards down skyscrapers (buildings of 250+ units). They use tall art from both atlases, 90–360 units high, in 25–97% of the building's height.
     - They hang on a second, coarser wall scan (`banners` in `facades.json`) that treats ribbed facades (surfaces within 4 units) as one wall at their front, so towers whose walls are broken into strips still get them.
