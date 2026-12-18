@@ -34,7 +34,7 @@ The dev tweak panel (`src/ui/devPanel.ts`, lil-gui) is on under `npm run dev` (`
 ## Verifying a change
 
 1. Always: `npm run check`.
-2. Visual comparison is opt-in, not a routine gate. For a look change, run the affected shots with `npm run visual:compare -- --only <shot>`; run the full 58-shot set only when you need it. CI's `visual` workflow is manual or PR-label opt-in.
+2. Visual comparison is opt-in, not a routine gate. For a look change, run the affected shots with `npm run visual:compare -- --only <shot>`; run the full 59-shot set only when you need it. CI's `visual` workflow is manual or PR-label opt-in.
    - It builds the app, serves it, and renders the shot list (`scripts/visual/shots.mjs`) in headless Chromium with SwiftShader. Time is frozen, `Math.random` is seeded and frames are stepped manually, so the output is identical on every machine.
    - It reports the share of differing pixels per frame. Diff images go to `screenshots/visual/diff/`, the new frames to `screenshots/visual/current/`.
    - It needs Playwright's Chromium once: `npx playwright install chromium`.

@@ -50,7 +50,7 @@ The office and midrise families (references in [concepts/architecture-03](concep
 
 - Keep the darker night: occupancy around 0.35 lit for offices, warm amber in housing, and nearly dark industrial halls with lit clerestories and soffit downlights.
 - The bright accents should stay where they are now: the district lights, the signs and the beacons.
-- Raising window gain flattens the facades into beige grids at mid distance. If anything, lower occupancy in mixed districts (it is a per-material uniform, `uOccupancy`).
+- Window gain defaults to 0.6 (raised from 0.45 for a brighter window glow). Pushing it much higher flattens the facades into beige grids at mid distance; adjust occupancy per district instead if more variety is needed (`uOccupancy`).
 
 **Density.**
 

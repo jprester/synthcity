@@ -16,7 +16,7 @@ SynthCity 2.0 is the default city: planned buildings from the generated families
 - **Checks:**
   - ESLint and Prettier. The one-time reformat commit is listed in `.git-blame-ignore-revs`; enable it locally with `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
   - Vitest: 20 test files and 198 tests (198 as of 2026-12-18), including planned-building plans, shop-sign slots, signs, streaming and golden layout snapshots.
-  - Deterministic visual regression: `npm run visual:compare`, currently 58 reference frames.
+  - Deterministic visual regression: `npm run visual:compare`, currently 59 reference frames.
 - **Docs:** `AGENTS.md` is the guide shared by all agents, and `CLAUDE.md` imports it.
 
 ### Local setup
@@ -26,7 +26,7 @@ git checkout synthcity-2.0 && git pull
 npm ci
 npx playwright install chromium   # once; Playwright is pinned to 1.56.1
 npm run check                     # lint, format, tests, build (~15 s)
-npm run visual:compare            # optional full 58-frame regression
+npm run visual:compare            # optional full 59-frame regression
 npm run dev                       # http://localhost:5173
 ```
 
@@ -186,7 +186,7 @@ The repo carries about 105 MB of assets. The two biggest cuts:
 
 ### 9. Optional
 
-- **CI — fast and opt-in.** `.github/workflows/check.yml` runs only `npm run check` on pushes and PRs targeting `synthcity-2.0`, ignoring docs/markdown/screenshot/DSH-only changes; concurrent runs cancel the older one. The 58-frame `visual` workflow is separate and runs only by manual dispatch or when a PR carries the `visual` label (on a label or the next push). It is pinned to Ubuntu 24.04 (Playwright 1.56.1 cannot install on 26.04) and has a 30-minute timeout for slow runners. For iteration, use `--only <shot>` locally instead of waiting for the full set.
+- **CI — fast and opt-in.** `.github/workflows/check.yml` runs only `npm run check` on pushes and PRs targeting `synthcity-2.0`, ignoring docs/markdown/screenshot/DSH-only changes; concurrent runs cancel the older one. The 59-frame `visual` workflow is separate and runs only by manual dispatch or when a PR carries the `visual` label (on a label or the next push). It is pinned to Ubuntu 24.04 (Playwright 1.56.1 cannot install on 26.04) and has a 30-minute timeout for slow runners. For iteration, use `--only <shot>` locally instead of waiting for the full set.
 - **Type checking — done** (see TypeScript above).
 - **UI.** The terminal UI works but is hand-rolled; leave it unless you want to change it. If you do, keep the DOM ids the harness uses.
 
