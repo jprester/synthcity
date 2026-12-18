@@ -5,7 +5,7 @@ name: check
 
 on:
   push:
-    branches: [epic/2026-agent-rework]
+    branches: [epic/2026-agent-rework, synthcity-2.0, synthcity-2.0-dsh]
   pull_request:
 
 jobs:
