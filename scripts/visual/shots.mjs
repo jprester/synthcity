@@ -195,6 +195,21 @@ SHOTS.push({
   frames: [1],
 });
 
+// The forced far-window LOD, to keep the far-mean suite variation covered.
+SHOTS.push({
+  name: 'lab-corporate-far',
+  mode: 'freeroam',
+  seed: 9746,
+  view: {
+    scene: 'architecture-lab',
+    family: 'corporate',
+    labView: 'skyline',
+    look: 'cinematic',
+    detail: '0',
+  },
+  frames: [1],
+});
+
 // The newer families from across the street: an office tower, a mid-rise
 // cluster (docs/concepts/architecture-03), a walk-up perimeter block and a
 // shopping arcade, a dense cluster and a tower among one (the low

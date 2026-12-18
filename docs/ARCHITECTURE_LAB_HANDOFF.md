@@ -76,7 +76,7 @@ The office and midrise families (references in [concepts/architecture-03](concep
 - `npm run visual:compare`:
   - The default-city frames were rebaselined after inspection.
   - Every shot pinned to `architecture=legacy` (landmarks, materials, classic) still matches its old baseline exactly, as do the four lab corporate shots.
-  - Shots added since the first handoff include `city-avenue`, `city-industrial`, `lab-trio`, `lab-trio-rain`, `lab-corporate-wedge` and `lab-galleria-roof`.
+  - Shots added since the first handoff include `city-avenue`, `city-industrial`, `lab-trio`, `lab-trio-rain`, `lab-corporate-wedge`, `lab-galleria-roof` and `lab-corporate-far` (the forced detail-0 view).
 - Planner determinism: the city plan test generates a block, then unrelated blocks, clears the cache and gets the same block back.
 - `npm run perf` was run for both the default and `architecture=legacy`; the figures are under Performance above.
 
@@ -85,5 +85,5 @@ The office and midrise families (references in [concepts/architecture-03](concep
 1. The roof pose is too dark to read the plant and the wedge slope.
 2. Interior back walls still look slightly flat close up, with one atlas cell repeated per suite.
 3. `metal.webp` is almost uniform; the metal reads through the per-panel tilt, not the texture.
-4. **Fixed:** window occupancy now varies per building around the plan's zone value (`buildingOccupancy` in `facade.ts`), so repeated catalogue copies are not identical at distance.
+4. **Fixed:** window occupancy now varies per building around the plan's zone value (`buildingOccupancy` in `facade.ts`), so repeated catalogue copies are not identical at distance. The far mean also keeps a portion of the suite's lit state while suites are still several pixels wide, so detail-0 grids do not collapse to uniform bands.
 5. Planned buildings have no rooftop holograms or spotlights yet, so the skyline has fewer accents than legacy.

@@ -513,7 +513,13 @@ const surfaces = /* glsl */ `
       near = uDetail > 1.5 ? 1. : 0.;
       far = uDetail < .5 ? 1. : 0.;
     }
-    vec3 emitMean = mix(bayMean, floorMean, far) * tint * (1. - F) * uWindowGain;
+    // At the far mean, keep a little of the suite's actual lit state. It
+    // varies at suite scale (2–5 bays), which is still several pixels wide at
+    // 300–800 m, even after individual bays and floors have blended away.
+    float suiteDetail = far * .6 * (1. - smoothstep(pitch * 2., pitch * 4., pix));
+    vec3 mean = mix(bayMean, floorMean, far);
+    mean = mix(mean, bayRadiance * openFrac, suiteDetail);
+    vec3 emitMean = mean * tint * (1. - F) * uWindowGain;
 
     S.albedo = meanAlbedo;
     S.rough = mix(.35, uGlassRoughness, apertureA);
