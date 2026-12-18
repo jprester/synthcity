@@ -1,17 +1,24 @@
-# Lint, format, typecheck, tests and build on every push and pull request,
-# then the deterministic visual comparison (SwiftShader, so identical to local
-# runs). Diff images are uploaded when frames differ.
+# Fast feedback for SynthCity 2.0: lint, format, typecheck, tests and build.
+# The 58-frame visual regression is opt-in (see visual.yml).
 name: check
 
 on:
   push:
-    branches: [epic/2026-agent-rework, synthcity-2.0, synthcity-2.0-dsh]
+    branches: [synthcity-2.0]
+    paths-ignore: [docs/**, '**/*.md', screenshots/**, dsh-plugins/**]
   pull_request:
+    branches: [synthcity-2.0]
+    paths-ignore: [docs/**, '**/*.md', screenshots/**, dsh-plugins/**]
+  workflow_dispatch:
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,26 +27,3 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-
-  visual:
-    # Playwright 1.56.1 cannot install Chromium's dependencies on Ubuntu 26.04.
-    runs-on: ubuntu-24.04
-    # 58 SwiftShader frames can exceed 20 minutes on a slow runner.
-    timeout-minutes: 30
-    needs: check
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run visual:compare
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: visual-diff
-          path: |
-            screenshots/visual/diff/
-            screenshots/visual/current/

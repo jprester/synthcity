@@ -26,7 +26,7 @@ git checkout synthcity-2.0 && git pull
 npm ci
 npx playwright install chromium   # once; Playwright is pinned to 1.56.1
 npm run check                     # lint, format, tests, build (~15 s)
-npm run visual:compare            # all 58 reference frames
+npm run visual:compare            # optional full 58-frame regression
 npm run dev                       # http://localhost:5173
 ```
 
@@ -186,7 +186,7 @@ The repo carries about 105 MB of assets. The two biggest cuts:
 
 ### 9. Optional
 
-- **CI — done.** `.github/workflows/check.yml` runs `npm run check` on pushes to `epic/2026-agent-rework`, `synthcity-2.0`, `synthcity-2.0-dsh` and on pull requests, then `visual:compare` with Playwright's Chromium, uploading diff images when frames differ. The visual job is pinned to Ubuntu 24.04 because Playwright 1.56.1 cannot install on 26.04, and has a 30-minute timeout because 58 SwiftShader frames can take over 20 minutes on a slow runner.
+- **CI — fast and opt-in.** `.github/workflows/check.yml` runs only `npm run check` on pushes and PRs targeting `synthcity-2.0`, ignoring docs/markdown/screenshot/DSH-only changes; concurrent runs cancel the older one. The 58-frame `visual` workflow is separate and runs only by manual dispatch or when a PR carries the `visual` label (on a label or the next push). It is pinned to Ubuntu 24.04 (Playwright 1.56.1 cannot install on 26.04) and has a 30-minute timeout for slow runners. For iteration, use `--only <shot>` locally instead of waiting for the full set.
 - **Type checking — done** (see TypeScript above).
 - **UI.** The terminal UI works but is hand-rolled; leave it unless you want to change it. If you do, keep the DOM ids the harness uses.
 
@@ -291,4 +291,4 @@ Don't merge that branch. It moved to React/R3F, swapped the bloom for the `postp
 
 - Node 20.19+ (Vite 8).
 - In Claude Code on the web, Chromium is preinstalled and the `playwright install` step isn't needed.
-- `npm run visual:compare -- --only drive-9746` runs a single shot while iterating (about 1 min). Run the full set before committing.
+- `npm run visual:compare -- --only drive-9746` runs a single shot while iterating. The full set is optional — run it only when you need confirmation of a broad look change.

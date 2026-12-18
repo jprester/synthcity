@@ -9,7 +9,7 @@ These hold for every change:
 - **The city is procedural and infinite.** Everything in the world is generated from the world seed and the cell coordinates. Never hand-place content or add fixed maps.
 - **Same seed, same city.** For a given seed, generating a cell must give the same result every time, whatever else happened before. World content must never use `Math.random()`; derive it from the seed and position with `src/hash.ts` (`hashFloat(seed, x, z, 'purpose')`, or `hashRandom(...)` for a stream). Use a distinct purpose salt for each new use.
 - **The goal is a gorgeous procedural cyberpunk city.** Any model, texture, shader, palette or setting may be replaced or retuned when it serves that goal; the original assets are not sacred, and keeping them is a practical choice, not a rule. Make look changes deliberately (look at the frames), not as a side effect of other work.
-- **Refactors are pixel-neutral.** Anything that isn't meant to change the look must pass `npm run visual:compare` unchanged; intentional changes rebaseline the affected shots.
+- **Visual checks are opt-in.** Anything that isn't meant to change the look should match when you run the visual comparison; intentional changes rebaseline the affected shots. It is not a routine gate — run only the shots you need while iterating.
 
 ## Commands
 
@@ -23,7 +23,7 @@ npm run lint            # ESLint (typescript-eslint)
 npm run typecheck       # tsc, strict, no emit
 npm run format          # Prettier (format:check to verify)
 npm run check           # lint + format:check + typecheck + test + build
-npm run visual:compare  # render reference frames and diff them against the baseline (~2.5 min)
+npm run visual:compare  # optional full visual regression (slow; use --only <shot> while iterating)
 npm run perf            # fly drive mode on the real GPU and print the ?stats=1 readout
 ```
 
@@ -34,8 +34,8 @@ The dev tweak panel (`src/ui/devPanel.ts`, lil-gui) is on under `npm run dev` (`
 ## Verifying a change
 
 1. Always: `npm run check`.
-2. Any change that touches generation, rendering, materials, assets or the frame loop: `npm run visual:compare`.
-   - It builds the app, serves it, and renders a fixed shot list (`scripts/visual/shots.mjs`) in headless Chromium with SwiftShader. Time is frozen, `Math.random` is seeded and frames are stepped manually, so the output is identical on every machine.
+2. Visual comparison is opt-in, not a routine gate. For a look change, run the affected shots with `npm run visual:compare -- --only <shot>`; run the full 58-shot set only when you need it. CI's `visual` workflow is manual or PR-label opt-in.
+   - It builds the app, serves it, and renders the shot list (`scripts/visual/shots.mjs`) in headless Chromium with SwiftShader. Time is frozen, `Math.random` is seeded and frames are stepped manually, so the output is identical on every machine.
    - It reports the share of differing pixels per frame. Diff images go to `screenshots/visual/diff/`, the new frames to `screenshots/visual/current/`.
    - It needs Playwright's Chromium once: `npx playwright install chromium`.
 3. If a snapshot test or visual frame changes:

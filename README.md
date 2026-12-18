@@ -21,7 +21,7 @@ Launch settings can be preset with query params, e.g. `?seed=9746&mode=freeroam`
 
 - The current SynthCity 2.0 work is on the `synthcity-2.0` branch.
 - `npm run check` runs lint, format check, tests and a production build.
-- `npm run visual:compare` renders a fixed set of frames and diffs them against `screenshots/visual/baseline`. The first time, run `npx playwright install chromium`.
+- `npm run visual:compare` is the optional full visual regression: it renders a fixed set of frames and diffs them against `screenshots/visual/baseline` (use `-- --only <shot>` while iterating). The first time, run `npx playwright install chromium`. CI runs this only manually or when a PR is labelled `visual`.
 - See [AGENTS.md](AGENTS.md) for architecture, project rules and the verification workflow (it is also the guide for coding agents).
 
 ## Credits
