@@ -19,6 +19,55 @@ const translation = (x: number, z = 0) => new Matrix4().makeTranslation(x, 0, z)
 const xs = (batch: Batch) => batch.handles.map((h, i) => batch.matrices[i * 16 + 12]);
 
 describe('InstancePool', () => {
+  it('skips unchanged uploads but refreshes edits and swapped visible slots', () => {
+    const pool = new InstancePool(new Scene());
+    const camera = new PerspectiveCamera(60, 1, 1, 100);
+    const g = new BoxGeometry();
+    const m = new MeshBasicMaterial();
+    const a = pool.add(g, m, translation(-1, -10), 1, [2]);
+    const b = pool.add(g, m, translation(1, -10), 1, [3]);
+    const mesh = a.batch!.mesh;
+    const data = (g.getAttribute(INSTANCE_DATA[0]) as InterleavedBufferAttribute).data;
+    pool.cull(camera);
+    const versions = () => [mesh.instanceMatrix.version, mesh.instanceColor!.version, data.version];
+    const first = versions();
+    pool.cull(camera);
+    expect(versions()).toEqual(first);
+    pool.setBrightness(b, 0.5);
+    pool.cull(camera);
+    expect(mesh.instanceColor!.array[3]).toBe(0.5);
+    pool.setData(b, [7]);
+    pool.cull(camera);
+    expect(data.array[DATA_SIZE]).toBe(7);
+    pool.remove(a);
+    pool.cull(camera);
+    expect(mesh.count).toBe(1);
+    expect(mesh.instanceMatrix.array[12]).toBe(1);
+    expect(data.array[0]).toBe(7);
+    expect(mesh.instanceColor!.array[0]).toBe(0.5);
+    camera.position.x = 100;
+    pool.cull(camera);
+    expect(mesh.count).toBe(0);
+    camera.position.x = 0;
+    pool.cull(camera);
+    expect(mesh.count).toBe(1);
+  });
+
+  it('rejects offscreen towers even when their large spheres intersect', () => {
+    const pool = new InstancePool(new Scene());
+    const g = new BoxGeometry(2, 100, 2);
+    g.computeBoundingBox();
+    g.userData.cullBox = g.boundingBox;
+    const m = new MeshBasicMaterial();
+    const tower = pool.add(g, m, translation(25, -10), 1);
+    const camera = new PerspectiveCamera(60, 1, 1, 100);
+    pool.cull(camera);
+    expect(tower.batch!.mesh.count).toBe(0);
+    camera.position.x = 25;
+    pool.cull(camera);
+    expect(tower.batch!.mesh.count).toBe(1);
+  });
+
   it('keeps emission attached to its transform through growth, removal and culling', () => {
     const pool = new InstancePool(new Scene());
     const geometry = new BoxGeometry(1, 1, 1);

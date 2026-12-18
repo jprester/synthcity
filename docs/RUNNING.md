@@ -95,3 +95,12 @@ npm run check                           # lint, format, types, tests, build
 npm run visual:compare                  # reference frames vs baseline (~2.5 min)
 npm run perf -- --look cinematic --rain 1 --seconds 10   # real GPU frame times
 ```
+
+For renderer diagnostics, run these separately from the normal FPS benchmark.
+
+```bash
+npm run perf -- --query gpuProfile=1 --rain 1 --seconds 15
+npm run perf -- --uploads 1 --seconds 10
+```
+
+The first rotates GPU timer queries over enabled composer passes and the whole composer after 90 warm-up frames. It prints median milliseconds every 300 frames. Some drivers (including ANGLE Metal) can charge work outside a pass to its query. Disregard timings marked unreliable when the pass medians disagree with the whole composer by over 30%. The second counts WebGL bufferSubData calls per animation frame after the first second, including non-building uploads. Keep the default uncapped frame rate for this measurement.

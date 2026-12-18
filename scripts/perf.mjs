@@ -51,6 +51,9 @@ try {
     args: [...(gl || []), '--ignore-gpu-blocklist', '--disable-frame-rate-limit', '--mute-audio'],
   });
   const page = await browser.newPage({ viewport, deviceScaleFactor: Number(args.device || 1) });
+  page.on('console', (m) => {
+    if (m.text().startsWith('GPU profile:')) console.log(m.text());
+  });
   page.on('pageerror', (e) => {
     if (!e.message.includes('pointer lock')) console.log('page error:', e.message);
   });
@@ -58,6 +61,29 @@ try {
   const dpr = args.dpr ? `&dpr=${args.dpr}` : '';
   const rain = args.rain ? `&rain=${args.rain}` : '';
   const extra = args.query ? `&${args.query}` : '';
+  // Count dynamic buffer submissions separately from timed runs. This
+  // includes all WebGL bufferSubData calls, not texture or initial uploads.
+  if (args.uploads === '1') {
+    await page.addInitScript(() => {
+      const proto = WebGL2RenderingContext.prototype;
+      const submit = proto.bufferSubData;
+      let calls = 0;
+      let frames = 0;
+      proto.bufferSubData = function (...params) {
+        calls++;
+        return submit.apply(this, params);
+      };
+      window.measureUploads = () => {
+        calls = 0;
+        function tick() {
+          frames++;
+          requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+        window.uploadResults = () => ({ calls, frames });
+      };
+    });
+  }
   await page.goto(
     `http://localhost:${PORT}/?seed=${seed}&mode=${mode}&music=0&sfx=0&stats=1&fps=0&hold=1&look=${args.look || 'cinematic'}${dpr}${rain}${extra}`,
   );
@@ -76,8 +102,13 @@ try {
 
   for (let s = 1; s <= seconds; s++) {
     await page.waitForTimeout(1000);
+    if (s === 1 && args.uploads === '1') await page.evaluate(() => window.measureUploads());
     const text = await page.evaluate(() => document.getElementById('stats')?.textContent || '');
     console.log(`t=${String(s).padStart(3)}s  ${text.replaceAll('\n', '  |  ')}`);
+  }
+  if (args.uploads === '1' && seconds > 1) {
+    const { calls, frames } = await page.evaluate(() => window.uploadResults());
+    console.log('bufferSubData calls per animation frame:', (calls / frames).toFixed(1));
   }
   await browser.close();
 } finally {

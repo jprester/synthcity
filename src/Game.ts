@@ -26,6 +26,7 @@ import type { MeshPhongMaterial } from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { profileComposer } from './rendering/gpuProfile.ts';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './lib/three-r159/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
@@ -447,6 +448,22 @@ export class Game {
       bloomPass.radius = 1;
     }
     this.composer.addPass(bloomPass);
+    if (new URLSearchParams(location.search).get('gpuProfile') === '1') {
+      profileComposer(
+        this.composer,
+        this.composer.passes.map((pass) => {
+          if (pass instanceof RenderPass) return 'scene';
+          if (pass instanceof GlassMaskPass) return 'glass';
+          if (pass === this.wet) return 'wet';
+          if (pass === this.rain) return 'rain';
+          if (pass === this.heightFog) return 'fog';
+          if (pass === this.grade) return 'grade';
+          if (pass === this.windshield) return 'windshield';
+          if (pass === this.fxaa) return 'fxaa';
+          return 'bloom';
+        }),
+      );
+    }
 
     /*----- environment -----*/
 

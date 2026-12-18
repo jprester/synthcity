@@ -71,7 +71,15 @@ export class PlannedKit {
   geometry(e: CatalogueEntry, detail: 0 | 1): BufferGeometry {
     const key = catalogueKey(e) + '/' + detail;
     let g = this.geometries.get(key);
-    if (!g) this.geometries.set(key, (g = buildBuildingGeometry(this.plan(e), detail)));
+    if (!g) {
+      g = buildBuildingGeometry(this.plan(e), detail);
+      // A tall tower's sphere can extend several blocks sideways. Keep
+      // the camera-facing edges conservative for beacons that grow in
+      // facade.ts (0.0008 units per unit of distance, plus headroom).
+      g.computeBoundingBox();
+      g.userData.cullBox = g.boundingBox!.clone().expandByScalar(8);
+      this.geometries.set(key, g);
+    }
     return g;
   }
 
