@@ -95,6 +95,24 @@ export interface SignWalls {
   // roof edges for a neon sign standing on the roof, facing out (its bottom
   // at y0, the rect set back onto the roof); placed last
   roofs?: FacadeRect[];
+  // building plans: exactly where neon shop signs may go (cityPlan.ts);
+  // when given, they replace the neon on rects and neon
+  neonSlots?: NeonSlot[];
+}
+
+// A place for a neon shop sign on a planned building, its rect's plane on
+// the surface the sign sits on:
+//   band: a horizontal strip (the solid band over the shop glass, fascia, or
+//     a spandrel between floors); a wide sign fits inside it
+//   blade: a point on a pier (s0 = s1) and the heights it may span; the sign
+//     sticks out from there
+//   wall: a wall without windows; a flat sign of any shape within it
+// Slots on one facade share a surface id, so their signs keep apart.
+export interface NeonSlot {
+  kind: 'band' | 'blade' | 'wall';
+  fascia: boolean;
+  surface: number;
+  rect: FacadeRect;
 }
 export const FACADES = facadeData as unknown as Record<string, SignWalls>;
 // normals are stored rounded; make them unit length again
@@ -117,6 +135,8 @@ export const SIGN_LAYOUT = {
     skyscraper: { density: 0.3, zoneCap: 120 }, // on 250+ unit buildings: fewer, lower
     perWallMax: 14,
     attempts: 4,
+    squarish: [0.6, 1.6] as [number, number], // aspects drawn smaller
+    squarishScale: 0.65,
   },
   // a sign standing on a small building's roof edge: wide art only
   roof: {
@@ -459,7 +479,9 @@ function placeOnWalls(
     ...facades.rects.map((rect) => ({ rect, posters: true })),
     ...(facades.neon ?? []).map((rect) => ({ rect, posters: false })),
   ];
+  const planned = facades.neonSlots !== undefined;
   for (const { rect, posters } of targets) {
+    if (planned && !posters) continue;
     if (facesAway(rect)) continue;
     const wall: Box = [rect.s0, rect.s1, rect.y0 * building.scaleY, rect.y1 * building.scaleY];
     const wallWidth = wall[1] - wall[0];
@@ -495,6 +517,7 @@ function placeOnWalls(
       out.push(flat(building, rect, 'wall', 'posters', art, w, h, s, y, random));
     }
 
+    if (planned) continue;
     // small neon shop signs low on the building; on street walls some stick out
     const n = L.neon;
     const bl = L.blade;
@@ -505,7 +528,9 @@ function placeOnWalls(
     for (let i = 0; i < count; i++) {
       const art = Math.floor(random() * ART.neon.entries.length);
       const aspect = ART.neon.entries[art].aspect;
-      const long = n.size[0] + random() * (n.size[1] - n.size[0]);
+      // squarish art would hang as a huge board at full size
+      const squarish = aspect > n.squarish[0] && aspect < n.squarish[1] ? n.squarishScale : 1;
+      const long = (n.size[0] + random() * (n.size[1] - n.size[0])) * squarish;
       const [w, h] = aspect < 1 ? [long * aspect, long] : [long, long / aspect];
       const blade = aspect <= bl.maxAspect && random() < district.bladeShare;
       const onWall = blade ? bl.footprint : w; // width taken on the wall
@@ -529,6 +554,8 @@ function placeOnWalls(
     }
   }
 
+  if (facades.neonSlots) placeShopSigns(out, building, facades.neonSlots, district, random, hemmedIn);
+
   // now and then a wide neon sign on a roof edge, over the street
   const ro = L.roof;
   const wide = ART.neon.entries.flatMap((e, i) => (e.aspect >= ro.minAspect ? [i] : []));
@@ -546,6 +573,108 @@ function placeOnWalls(
     const box: Box = [s - w / 2, s + w / 2, base, y + h / 2];
     if (hemmedIn(rect, box, VIEW_CLEAR.wall)) continue;
     out.push({ ...flat(building, rect, 'roof', 'neon', art, w, h, s, y, random), base });
+  }
+}
+
+// Neon shop signs on a planned building's slots, at real sizes (metres).
+export const SHOP_SIGNS = {
+  // a sign in a band: wide art, most of the band's height
+  band: {
+    minAspect: 2,
+    fill: [0.7, 0.9] as [number, number],
+    maxHeight: 1.8,
+    minHeight: 0.5,
+    maxWidth: [4, 9] as [number, number],
+  },
+  // chance per stretch of fascia (times the district's neonSigns), and per spandrel
+  fascia: 0.13,
+  spandrel: 0.03,
+  blade: { maxAspect: 0.6, height: [2.8, 6] as [number, number], chance: 0.006, gap: 0.12, clear: 1.2 },
+  wall: { long: [2.5, 5] as [number, number], chance: 0.025, per: 12, margin: 0.6 },
+  margin: 0.5, // between signs
+  offset: 0.06, // flat signs in front of their surface
+};
+const WIDE = ART.neon.entries.flatMap((e, i) => (e.aspect >= SHOP_SIGNS.band.minAspect ? [i] : []));
+const UPRIGHT = ART.neon.entries.flatMap((e, i) => (e.aspect <= SHOP_SIGNS.blade.maxAspect ? [i] : []));
+
+function placeShopSigns(
+  out: SignObject[],
+  building: Building,
+  slots: NeonSlot[],
+  district: DistrictStyle,
+  random: Random,
+  hemmedIn: (rect: FacadeRect, box: Box, reach: number) => boolean,
+) {
+  const S = SHOP_SIGNS;
+  const taken = new Map<number, Box[]>();
+  const free = (surface: number, box: Box) =>
+    !(taken.get(surface) ?? []).some((t) => overlaps(t, box, S.margin));
+  const take = (surface: number, box: Box) => taken.set(surface, [...(taken.get(surface) ?? []), box]);
+  // flat signs sit just in front of their surface (flat() adds SIGN_LAYOUT.offset)
+  const flatRect = (r: FacadeRect): FacadeRect => ({ ...r, d: r.d - SIGN_LAYOUT.offset + S.offset });
+  const pickArt = (pool: number[]) => pool[Math.floor(random() * pool.length)];
+  const k = district.neonSigns;
+  for (const slot of slots) {
+    const r = slot.rect;
+    const width = r.s1 - r.s0;
+    if (slot.kind === 'band') {
+      if (random() >= (slot.fascia ? S.fascia : S.spandrel) * k || WIDE.length === 0) continue;
+      const art = pickArt(WIDE);
+      const aspect = ART.neon.entries[art].aspect;
+      const B = S.band;
+      const bandH = r.y1 - r.y0;
+      const maxW = Math.min(width - 2 * S.margin, B.maxWidth[0] + random() * (B.maxWidth[1] - B.maxWidth[0]));
+      const h = Math.min(
+        bandH * (B.fill[0] + random() * (B.fill[1] - B.fill[0])),
+        B.maxHeight,
+        maxW / aspect,
+      );
+      if (h < B.minHeight) continue;
+      const w = h * aspect;
+      const s = r.s0 + S.margin + w / 2 + random() * (width - 2 * S.margin - w);
+      const y = (r.y0 + r.y1) / 2;
+      const box: Box = [s - w / 2, s + w / 2, y - h / 2, y + h / 2];
+      if (!free(slot.surface, box) || hemmedIn(r, box, VIEW_CLEAR.wall)) continue;
+      take(slot.surface, box);
+      out.push(flat(building, flatRect(r), 'wall', 'neon', art, w, h, s, y, random));
+    } else if (slot.kind === 'blade') {
+      const B = S.blade;
+      if (random() >= B.chance * k * district.bladeShare * 4 || UPRIGHT.length === 0) continue;
+      const art = pickArt(UPRIGHT);
+      const aspect = ART.neon.entries[art].aspect;
+      const h = Math.min(B.height[0] + random() * (B.height[1] - B.height[0]), r.y1 - r.y0);
+      if (h < B.height[0]) continue;
+      const w = h * aspect;
+      // hangs from the top of its span down, or sits low on it
+      const y = r.y0 + h / 2 + random() * (r.y1 - r.y0 - h);
+      const box: Box = [r.s0 - B.clear, r.s0 + B.clear, y - h / 2, y + h / 2];
+      if (!free(slot.surface, box)) continue;
+      // only out over open air, never into another part of the building
+      if (hemmedIn(r, box, VIEW_CLEAR.wall)) continue;
+      take(slot.surface, box);
+      out.push(
+        bladeSign(building, { ...r, d: r.d - SIGN_LAYOUT.blade.gap + B.gap }, art, w, h, r.s0, y, random),
+      );
+    } else {
+      const W = S.wall;
+      const chances = Math.max(1, Math.floor(width / W.per));
+      for (let i = 0; i < chances; i++) {
+        if (random() >= W.chance * k) continue;
+        const art = Math.floor(random() * ART.neon.entries.length);
+        const aspect = ART.neon.entries[art].aspect;
+        const long = W.long[0] + random() * (W.long[1] - W.long[0]);
+        let [w, h] = aspect < 1 ? [long * aspect, long] : [long, long / aspect];
+        const fit = Math.min(1, (width - 2 * W.margin) / w, (r.y1 - r.y0 - 2 * W.margin) / h);
+        [w, h] = [w * fit, h * fit];
+        if (Math.max(w, h) < W.long[0] * 0.7) continue;
+        const s = r.s0 + W.margin + w / 2 + random() * (width - 2 * W.margin - w);
+        const y = r.y0 + W.margin + h / 2 + random() * (r.y1 - r.y0 - 2 * W.margin - h);
+        const box: Box = [s - w / 2, s + w / 2, y - h / 2, y + h / 2];
+        if (!free(slot.surface, box) || hemmedIn(r, box, VIEW_CLEAR.wall)) continue;
+        take(slot.surface, box);
+        out.push(flat(building, flatRect(r), 'wall', 'neon', art, w, h, s, y, random));
+      }
+    }
   }
 }
 

@@ -305,9 +305,10 @@ class AssetManager {
 
     // wall signs: one material per art atlas; each sign instance samples its
     // own art rectangle (src/rendering/adArt.ts). Emission only: a black diffuse colour keeps the
-    // district lights from washing every panel in their colour. Neon is
-    // additive (tubes on a black ground); picture ads are opaque panels, so
-    // glass facades and lit rooms behind them never show through. A depth
+    // district lights from washing every panel in their colour. Every sign
+    // is an opaque board, neon too: drawn additively, a neon sign let the
+    // wall, its windows or the skyline behind show through its dark ground,
+    // which read as a reflection. A depth
     // bias keeps every sign in front of its wall at any distance (the wall is
     // within the depth buffer's error far away, and the two flickered).
     for (const key of ['ads_neon', 'ads_posters', 'ads_screens']) {
@@ -317,14 +318,13 @@ class AssetManager {
         emissive: 0xffffff,
         emissiveMap: this.getTexture(key),
         emissiveIntensity: this.signsEmissiveIntensity,
-        blending: key === 'ads_neon' ? AdditiveBlending : NormalBlending,
+        blending: NormalBlending,
         polygonOffset: true,
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -4,
         // an opaque panel takes the haze like the wall it hangs on
-        fog: key !== 'ads_neon',
+        fog: true,
       }));
-      if (key === 'ads_neon') material.defines = { NEON_TUBES: '' };
       useInstanceArt(material, this.time);
     }
 

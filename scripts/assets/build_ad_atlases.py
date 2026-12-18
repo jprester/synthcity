@@ -30,6 +30,9 @@ entries of an atlas fit (shelf packing with black gutters; black is invisible
 under the additive ad material).
 
   python3 scripts/assets/build_ad_atlases.py <src>
+  python3 scripts/assets/build_ad_atlases.py --neon assets-src/signs
+      rebuild only the neon atlas, from the images in a folder (each trimmed
+      to its lit part plus a margin); the other atlases stay as they are
   python3 scripts/assets/build_ad_atlases.py --lights
       measure light from the atlases already built (no sources needed) and
       write it into adAtlases.json
@@ -299,9 +302,67 @@ def measure_lights():
     print(f'-> {path.relative_to(REPO)} (run Prettier on it)')
 
 
+def trim(image, margin=0.04):
+    """The lit part of a neon image plus a margin: generated art often leaves
+    wide black borders, which would shrink the sign on its wall."""
+    lum = np.asarray(image.convert('L'), dtype=np.float32)
+    # some generations come framed in a light border: peel it off first
+    t, b, l, r = 0, lum.shape[0], 0, lum.shape[1]
+    while b - t > 8 and r - l > 8:
+        if lum[t, l:r].mean() > 120:
+            t += 1
+        elif lum[b - 1, l:r].mean() > 120:
+            b -= 1
+        elif lum[t:b, l].mean() > 120:
+            l += 1
+        elif lum[t:b, r - 1].mean() > 120:
+            r -= 1
+        else:
+            break
+    # and the dark-to-light ramp just inside it
+    pad = 6 if (t, b, l, r) != (0, lum.shape[0], 0, lum.shape[1]) else 0
+    t, b, l, r = t + pad, b - pad, l + pad, r - pad
+    image, lum = image.crop((l, t, r, b)), lum[t:b, l:r]
+    ys, xs = np.nonzero(lum > 40)
+    if len(xs) == 0:
+        return image
+    m = round(margin * max(xs.max() - xs.min(), ys.max() - ys.min()))
+    box = (max(xs.min() - m, 0), max(ys.min() - m, 0), min(xs.max() + m + 1, image.width), min(ys.max() + m + 1, image.height))
+    return image.crop(box)
+
+
+def glow(image, radius=0.012, strength=0.7):
+    """A soft halo round the tubes: thin tubes average away with the black
+    round them in the distant mip levels, and the halo keeps a sign lit."""
+    from PIL import ImageChops, ImageFilter
+    halo = image.filter(ImageFilter.GaussianBlur(radius * max(image.size)))
+    halo = halo.point(lambda v: round(v * strength))
+    return ImageChops.screen(image, halo)
+
+
+def build_neon(folder: Path):
+    """Rebuild the neon atlas from a folder of images, keeping the others."""
+    path = REPO / 'src' / 'assets' / 'adAtlases.json'
+    data = json.loads(path.read_text())
+    images = [(f.stem, 'neon', glow(trim(Image.open(f).convert('RGB')))) for f in sorted(folder.glob('*.webp'))]
+    out = {}
+    build('neon', images, out)
+    # the same brightness target as a full build: the median of all still art
+    still = out['neon']['entries'] + data['posters']['entries'] + data['screens']['entries']
+    target = float(np.median([e['brightness'] for e in still]))
+    for e in out['neon']['entries']:
+        e['gain'] = round(min(max(target / e['brightness'], GAIN_RANGE[0]), GAIN_RANGE[1]), 4)
+    data['neon'] = out['neon']
+    path.write_text(json.dumps(data, indent=1) + '\n')
+    print(f'-> {path.relative_to(REPO)} (run Prettier on it)')
+
+
 def main():
     if sys.argv[1] == '--lights':
         measure_lights()
+        return
+    if sys.argv[1] == '--neon':
+        build_neon(Path(sys.argv[2]))
         return
     src = Path(sys.argv[1]).expanduser()
     groups = load_entries(src)

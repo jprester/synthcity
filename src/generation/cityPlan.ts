@@ -11,7 +11,7 @@ import { FAMILY_NAMES, type FamilyName } from './buildingFamilies.ts';
 import { generateBuildingPlan, type BuildingPlan, type FacadeRun, type Wall } from './buildingPlan.ts';
 import type { GroundObject } from './cityBlock.ts';
 import { districtStyleAt, type DistrictKind, type DistrictStyle } from './districts.ts';
-import { placeSigns, type FacadeRect, type SignObject, type SignWalls } from './signs.ts';
+import { placeSigns, type FacadeRect, type NeonSlot, type SignObject, type SignWalls } from './signs.ts';
 import { CELL_SIZE, CITY_BLOCK_SIZE, districtAt, pick } from './world.ts';
 
 // floors per height class, lowest first
@@ -228,7 +228,7 @@ export function generatePlannedBlock(
           posterChance: Math.min(1, district.posterChance * 1.5),
         }
       : district;
-    placeSigns(signs, host, seed, style, bannersOnly, null, signWalls(plan), SIGN_SCALE);
+    placeSigns(signs, host, seed, style, bannersOnly, null, cachedSignWalls(plan), SIGN_SCALE);
     objects.push(...signs);
   }
   objects.push({
@@ -239,6 +239,15 @@ export function generatePlannedBlock(
     z: z + CITY_BLOCK_SIZE / 2,
   });
   return objects;
+}
+
+// A plan's sign walls are worked out once: plans repeat across the city
+// (a finite catalogue) and finding the neon slots walks all of a plan's solids.
+const SIGN_WALLS = new WeakMap<BuildingPlan, SignWalls>();
+function cachedSignWalls(plan: BuildingPlan): SignWalls {
+  let walls = SIGN_WALLS.get(plan);
+  if (!walls) SIGN_WALLS.set(plan, (walls = signWalls(plan)));
+  return walls;
 }
 
 // the families of small street buildings, whose windowed upper floors also
@@ -343,5 +352,171 @@ export function signWalls(plan: BuildingPlan): SignWalls {
       }
     }
   }
-  return { height: plan.bounds.y1, rects, banners, screens, volumes, neon, roofs };
+  return {
+    height: plan.bounds.y1,
+    rects,
+    banners,
+    screens,
+    volumes,
+    neon,
+    roofs,
+    neonSlots: neonSlots(plan, ground),
+  };
+}
+
+// Shop signs keep to the street: nothing above this height (metres).
+const SHOP_BAND = 16;
+// a sign over a part that sticks out further than this would float: skip
+const MAX_REACH = 1.2;
+
+// The plan's solids standing on a face (plane offset d along n) up to
+// SHOP_BAND, in the face's frame: how far out (o), along it (t0, t1), and
+// their heights. reach() then tells how far they stand out over a stretch of
+// the face: the surface a sign there must sit on.
+interface FacePart {
+  o: number;
+  t0: number;
+  t1: number;
+  y0: number;
+  y1: number;
+}
+function faceParts(plan: BuildingPlan, [nx, nz]: [number, number], d: number): FacePart[] {
+  const parts: FacePart[] = [];
+  for (const b of plan.solids) {
+    if (b.y0 >= SHOP_BAND + 4) continue;
+    let oMin = Infinity,
+      oMax = -Infinity,
+      tMin = Infinity,
+      tMax = -Infinity;
+    for (const x of [b.x0, b.x1])
+      for (const z of [b.z0, b.z1]) {
+        const o = nx * x + nz * z - d;
+        const t = -nz * x + nx * z;
+        oMin = Math.min(oMin, o);
+        oMax = Math.max(oMax, o);
+        tMin = Math.min(tMin, t);
+        tMax = Math.max(tMax, t);
+      }
+    // only parts on this face: from just behind it to a few metres out
+    if (oMax <= 0.01 || oMin > 3) continue;
+    parts.push({ o: oMax, t0: tMin, t1: tMax, y0: b.y0, y1: b.y1 });
+  }
+  return parts;
+}
+function reach(parts: FacePart[], s0: number, s1: number, y0: number, y1: number) {
+  let out = 0;
+  for (const p of parts) if (p.y1 > y0 && p.y0 < y1 && p.t1 > s0 && p.t0 < s1) out = Math.max(out, p.o);
+  return out;
+}
+
+// Where neon shop signs may go on a plan, the way they sit on real streets
+// (see NeonSlot): the solid band over the ground floor's shop glass, the
+// spandrels between the lower floors, blades on the piers between window
+// bays, and walls without windows; all low on the building, never over glass.
+function neonSlots(plan: BuildingPlan, ground: Set<number>): NeonSlot[] {
+  const slots: NeonSlot[] = [];
+  let surface = 0;
+  // the parts on each face, found once per face plane
+  const faces = new Map<string, FacePart[]>();
+  const partsOn = (n: [number, number], d: number) => {
+    const key = `${n[0].toFixed(4)},${n[1].toFixed(4)},${d.toFixed(2)}`;
+    let parts = faces.get(key);
+    if (!parts) faces.set(key, (parts = faceParts(plan, n, d)));
+    return parts;
+  };
+  // the face's tangent coordinate of a point u along a run or wall
+  const along = (
+    f: { origin: [number, number, number]; along: [number, number]; normal: [number, number] },
+    u: number,
+  ) => -f.normal[1] * (f.origin[0] + f.along[0] * u) + f.normal[0] * (f.origin[2] + f.along[1] * u);
+  const plane = (f: { origin: [number, number, number]; normal: [number, number] }) =>
+    f.normal[0] * f.origin[0] + f.normal[1] * f.origin[2];
+  const rect = (
+    n: [number, number],
+    d: number,
+    s0: number,
+    s1: number,
+    y0: number,
+    y1: number,
+  ): FacadeRect => ({
+    n,
+    d,
+    s0: Math.min(s0, s1),
+    s1: Math.max(s0, s1),
+    y0,
+    y1,
+  });
+  // a horizontal band over a stretch of a face, on whatever stands out most
+  const band = (
+    n: [number, number],
+    d: number,
+    s0: number,
+    s1: number,
+    y0: number,
+    y1: number,
+    id: number,
+    fascia: boolean,
+  ) => {
+    const lo = Math.min(s0, s1);
+    const hi = Math.max(s0, s1);
+    const r = reach(partsOn(n, d), lo, hi, y0 + 0.05, y1 - 0.05);
+    if (r > MAX_REACH) return;
+    slots.push({ kind: 'band', fascia, surface: id, rect: rect(n, d + r, lo, hi, y0, y1) });
+  };
+  for (const run of plan.runs as FacadeRun[]) {
+    if (run.kind === 'stair' || run.y0 >= SHOP_BAND) continue;
+    const id = surface++;
+    const d = plane(run);
+    const n = run.normal;
+    const u0 = run.margin;
+    const u1 = run.margin + run.bays * run.pitch;
+    // the solid band over the shop glass, in shop-wide stretches (on the
+    // entrance's face, one stretch is centred over the entrance)
+    if (ground.has(run.tier) && run.y0 < 1 && run.head >= 0.7) {
+      const top = run.y0 + run.floorHeight;
+      const shop = Math.max(1, Math.round(6 / run.pitch)) * run.pitch;
+      for (let u = u0; u + 0.5 * shop <= u1; u += shop)
+        band(n, d, along(run, u), along(run, Math.min(u + shop, u1)), top - run.head, top, id, true);
+    }
+    // the spandrels between the lower floors
+    for (let k = 1; k <= run.floors; k++) {
+      const y = run.y0 + k * run.floorHeight;
+      if (y + run.sill > SHOP_BAND) break;
+      if (run.head + run.sill < 0.7 || k === run.floors) continue; // the top one is the roof's edge
+      band(n, d, along(run, u0), along(run, u1), y - run.head, y + run.sill, id, false);
+    }
+    // blades on the piers between bays (and the corners), from the first
+    // floor up, standing on whatever is out front there
+    const y0 = run.y0 + (ground.has(run.tier) && run.y0 < 1 ? run.floorHeight : 0);
+    const y1 = Math.min(run.y0 + run.floors * run.floorHeight, SHOP_BAND + 4);
+    if (y1 - y0 < 3) continue;
+    for (let i = 0; i <= run.bays; i++) {
+      const s = along(
+        run,
+        i === 0 ? run.margin / 2 : i === run.bays ? u1 + (run.length - u1) / 2 : run.margin + i * run.pitch,
+      );
+      const r = reach(partsOn(n, d), s - 0.4, s + 0.4, y0, y1);
+      if (r > MAX_REACH + 0.6) continue;
+      slots.push({ kind: 'blade', fascia: false, surface: id, rect: rect(n, d + r, s, s, y0, y1) });
+    }
+  }
+  // walls without windows: flat signs of any shape
+  for (const wall of plan.walls as Wall[]) {
+    if (wall.role === 'furnace' || plan.tiers[wall.tier].radius || wall.length < 3) continue;
+    const y0 = Math.max(wall.y0, 2.5);
+    const y1 = Math.min(wall.y0 + wall.height, SHOP_BAND);
+    if (y1 - y0 < 2) continue;
+    const d = plane(wall);
+    const s0 = along(wall, 0);
+    const s1 = along(wall, wall.length);
+    const r = reach(partsOn(wall.normal, d), Math.min(s0, s1), Math.max(s0, s1), y0, y1);
+    if (r > MAX_REACH) continue;
+    slots.push({
+      kind: 'wall',
+      fascia: false,
+      surface: surface++,
+      rect: rect(wall.normal, d + r, s0, s1, y0, y1),
+    });
+  }
+  return slots;
 }
