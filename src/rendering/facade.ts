@@ -850,7 +850,7 @@ export function createFacadeMaterial(
     interiorDepth: { value: 6.5 },
     occupancy: { value: 1 },
     glassRoughness: { value: 0.06 },
-    windowGain: { value: 0.6 },
+    windowGain: { value: 0.55 },
     night: { value: night ? 1 : 0 },
     debug: { value: 0 },
     detail: { value: -1 },
