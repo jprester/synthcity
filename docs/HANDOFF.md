@@ -1,12 +1,12 @@
-# Handoff: epic/2026-agent-rework
+# Handoff: SynthCity
 
-Status and next steps for continuing this rework in a local Claude Code session. Read [AGENTS.md](../AGENTS.md) first for the project rules, commands and architecture. This document covers what's done, what's left, and what I learned along the way that isn't obvious from the code.
+Current state and working notes for continuing SynthCity. Read [AGENTS.md](../AGENTS.md) first for the project rules, commands and architecture. [ARCHITECTURE_LAB_HANDOFF.md](ARCHITECTURE_LAB_HANDOFF.md) is the current planned-building handoff; this document started as the `epic/2026-agent-rework` handoff and keeps those earlier notes as history. Sections about the original models, classic look or legacy builders still apply when `architecture=legacy` or `look=classic` is selected.
 
-`main` keeps the legacy state. All rework happens on `epic/2026-agent-rework`, with no pull requests.
+The active development branch is `synthcity-2.0`; `synthcity-2.0-dsh` carries the local DeepSeek Harness tooling on top. Changes arrive through pull requests (the `check` and `visual` workflows), while the original `main` line is older.
 
 ## Where things stand
 
-The tooling pass is complete, and tasks 1a (seed-driven decorations, traffic and building hues) and 1b (hashed per-lot choices) are done. Before those two deliberate visual changes, the game rendered pixel-for-pixel the same as the original webpack build at `5a4ee0d`.
+SynthCity 2.0 is the default city: planned buildings from the generated families, with signs, traffic and lights driven by the world seed. Its architecture and current trade-offs are in [ARCHITECTURE_LAB_HANDOFF.md](ARCHITECTURE_LAB_HANDOFF.md). The legacy city remains available at `architecture=legacy` and `look=classic`.
 
 - **Build:**
   - Vite replaces webpack; built output is no longer committed.
@@ -15,18 +15,18 @@ The tooling pass is complete, and tasks 1a (seed-driven decorations, traffic and
   - Launch settings can be preset with query params (`src/settings.ts`).
 - **Checks:**
   - ESLint and Prettier. The one-time reformat commit is listed in `.git-blame-ignore-revs`; enable it locally with `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
-  - Vitest: noise, the streaming grid, and golden layout snapshots.
-  - Deterministic visual regression: `npm run visual:compare`.
+  - Vitest: 20 test files and 198 tests (198 as of 2026-12-18), including planned-building plans, shop-sign slots, signs, streaming and golden layout snapshots.
+  - Deterministic visual regression: `npm run visual:compare`, currently 58 reference frames.
 - **Docs:** `AGENTS.md` is the guide shared by all agents, and `CLAUDE.md` imports it.
 
 ### Local setup
 
 ```bash
-git checkout epic/2026-agent-rework && git pull
-npm install
+git checkout synthcity-2.0 && git pull
+npm ci
 npx playwright install chromium   # once; Playwright is pinned to 1.56.1
 npm run check                     # lint, format, tests, build (~15 s)
-npm run visual:compare            # ~2.5 min; should report 0.000% on all 7 frames
+npm run visual:compare            # all 58 reference frames
 npm run dev                       # http://localhost:5173
 ```
 

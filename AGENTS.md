@@ -44,9 +44,10 @@ The dev tweak panel (`src/ui/devPanel.ts`, lil-gui) is on under `npm run dev` (`
 
 Test layout:
 
-- `test/generation.test.ts` covers the pure generators (`src/generation/`): a data snapshot of a 13×13 block area, determinism, and distribution checks. No stubs.
+- `test/generation.test.ts` covers the pure generators (`src/generation/`): a data snapshot of a 13×13 block area, determinism, and distribution checks. No stubs. Sign art is recorded by stable atlas ID, so atlas order changes do not churn the snapshot.
 - `test/cityLayout.test.ts` runs the three.js builders over that data and snapshots every mesh for two seeds. It is the main safety net for builder and rendering refactors.
 - `test/generator.test.ts` covers the streaming grid, including teleports and disc coverage after moving.
+- `test/plannedSigns.test.ts` checks the planned-building neon slots: valid geometry, no overlap with real window openings, shop-scale bounds, and no overlapping signs in a block.
 - Tests marked `it.fails` document known bugs. When you fix one, change it to `it`.
 
 ## Architecture
@@ -68,7 +69,7 @@ src/generation/         pure world generation: plain data from (seed, position),
                         walkup, arcade, drum, galleria, cluster, hybrid)
   cityBlock.ts          generateBlock (architecture=legacy): buildings, ads, toppers, smoke, spotlights, ground, storefronts
   districts.ts          district kinds (mixed/downtown/neon/industrial/residential): a data table of how each shapes its blocks
-  signs.ts              wall signs: neon low, posters in the middle band, on the exposed walls from facades.json; their animation effect
+  signs.ts              wall signs: shop neon on planned-building slots (cityPlan.ts neonSlots); posters, banners and legacy signs from facades.json; their animation effect
   holograms.ts          hologram projections over roofs: dark-background picture art in a projector beam
   traffic.ts            generateTrafficCell: starting state of the cars in a cell
   cityLight.ts          cityLightHue: district edge lights
