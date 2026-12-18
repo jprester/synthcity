@@ -161,6 +161,13 @@ const surfaces = /* glsl */ `
     return warmth < .5 ? mix(cool, neutral, warmth * 2.) : mix(neutral, warm, warmth * 2. - 1.);
   }
 
+  // Per-building occupancy around the plan's zone value. Catalogue copies
+  // would otherwise light their windows identically at distance; the instance
+  // seed already varies hue and blinds, and now the busy share too.
+  float buildingOccupancy() {
+    return .76 + .48 * hash3(vec3(vStyle.z, 79., 113.));
+  }
+
   // Suites: per floor, bays group into suites of 2-5 (offices) sharing one
   // room, its occupancy and light.
   struct Suite { float id; float start; float end; float lit; float warmth; float level; float cell; vec3 accent; };
@@ -176,7 +183,8 @@ const surfaces = /* glsl */ `
     s.id = index;
     s.start = max(0., index * size - offset);
     s.end = min(bays, index * size - offset + size);
-    float busy = clamp(vZone.y * uOccupancy, 0., 1.);
+    float busy = kind == 1 ? clamp(vZone.y * uOccupancy, 0., 1.)
+      : clamp(vZone.y * uOccupancy * buildingOccupancy(), 0., 1.);
     float floorBusy = .55 + .9 * hash3(vec3(floorId, seed, 3.));
     float chance = clamp(busy * floorBusy, 0., 1.);
     s.lit = kind == 1 ? 1. : step(hash3(vec3(floorId, index, seed + 7.)), kind == 5 ? .85 : chance);
@@ -470,7 +478,9 @@ const surfaces = /* glsl */ `
     // Means for distant windows. Inside a lit suite each bay still varies:
     // blinds, a dimmer perimeter, the odd switched-off room.
     vec3 L = suiteLight(s);
-    float busy = kind == 5 ? .4 : clamp(vZone.y * uOccupancy, 0., 1.);
+    float busy = kind == 5 ? .4
+      : kind == 1 ? clamp(vZone.y * uOccupancy, 0., 1.)
+      : clamp(vZone.y * uOccupancy * buildingOccupancy(), 0., 1.);
     float hb = hash3(vec3(floorId, bay, vZone.w + 21.));
     float blindMean = hb < .42 ? 0. : (hb - .42) / .58;
     float bayLevel = (.55 + .6 * hash3(vec3(floorId, bay, 91.))) * (1. - .55 * blindMean);
