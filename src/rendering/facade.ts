@@ -514,11 +514,13 @@ const surfaces = /* glsl */ `
       far = uDetail < .5 ? 1. : 0.;
     }
     // At the far mean, keep a little of the suite's actual lit state. It
-    // varies at suite scale (2–5 bays), which is still several pixels wide at
-    // 300–800 m, even after individual bays and floors have blended away.
+    // varies at suite scale (2–5 bays), so it outlasts the single bays. Only
+    // the suite's own light goes in: per-bay levels are below a pixel here and
+    // would shimmer as the camera moves.
     float suiteDetail = far * .6 * (1. - smoothstep(pitch * 2., pitch * 4., pix));
+    vec3 suiteRadiance = s.lit > .5 ? L * .2 * .62 : darkRoom;
     vec3 mean = mix(bayMean, floorMean, far);
-    mean = mix(mean, bayRadiance * openFrac, suiteDetail);
+    mean = mix(mean, suiteRadiance * openFrac, suiteDetail);
     vec3 emitMean = mean * tint * (1. - F) * uWindowGain;
 
     S.albedo = meanAlbedo;
