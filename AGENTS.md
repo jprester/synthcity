@@ -34,7 +34,7 @@ The dev tweak panel (`src/ui/devPanel.ts`, lil-gui) is on under `npm run dev` (`
 ## Verifying a change
 
 1. Always: `npm run check`.
-2. Only for changes that can affect the picture (generation, rendering, materials, assets, frame loop): run one to three affected shots with `npm run visual:compare -- --only <shot>`, and the full 59-shot set once, before merging (locally, or by labelling the PR `visual`). Docs, tests, tooling and UI changes need no visual run.
+2. Only for changes that can affect the picture (generation, rendering, materials, assets, frame loop): run one to three affected shots with `npm run visual:compare -- --only <shot>`, and the full 64-shot set once, before merging (locally, or by labelling the PR `visual`). Docs, tests, tooling and UI changes need no visual run.
    - It builds the app, serves it, and renders the shot list (`scripts/visual/shots.mjs`) in headless Chromium with SwiftShader. Time is frozen, `Math.random` is seeded and frames are stepped manually, so the output is identical on every machine.
    - It reports the share of differing pixels per frame. Diff images go to `screenshots/visual/diff/`, the new frames to `screenshots/visual/current/`.
    - It needs Playwright's Chromium once: `npx playwright install chromium`.
@@ -66,7 +66,8 @@ src/generation/         pure world generation: plain data from (seed, position),
   cityPlan.ts           the default city: one catalogue building per block (family by district), its signs
   buildingPlan.ts       building planner: plan data (tiers, facade runs, walls, solids, roofs) per family in families/
                         (corporate, industrial, residential, office, midrise, megatower,
-                        walkup, arcade, drum, galleria, cluster, hybrid)
+                        walkup, arcade, drum, galleria, cluster, hybrid,
+                        monolith, machine)
   cityBlock.ts          generateBlock (architecture=legacy): buildings, ads, toppers, smoke, spotlights, ground, storefronts
   districts.ts          district kinds (mixed/downtown/neon/industrial/residential): a data table of how each shapes its blocks
   signs.ts              wall signs: shop neon on planned-building slots (cityPlan.ts neonSlots); posters, banners and legacy signs from facades.json; their animation effect
@@ -90,6 +91,7 @@ src/classes/
   AssetManager.ts       loads the manifest, creates materials (in a fixed order: material ids affect render sorting)
   Generator.ts          streaming grid: spawns/removes items in a disc of cells around the camera
   GeneratorItem_CityBlock.ts   builds a block's meshes and decorations from generatePlannedBlock (or generateBlock)
+  VehicleKit.ts         built traffic vehicles (police, hauler, bus); material in src/rendering/vehicles.ts
   PlannedKit.ts / BuildingKit.ts   catalogue plans, their merged geometry and collision; the facade material (src/rendering/facade.ts)
   ArchitectureLab.ts    the ?scene=architecture-lab test scene
   GeneratorItem_CityLight.ts   assigns pooled PointLights to district edges

@@ -172,7 +172,9 @@ export class ArchitectureLab {
           width: LAB_LOT.width,
           depth: LAB_LOT.depth,
           // a landmark among ordinary blocks, not among its own kind
-          family: ['megatower', 'drum', 'galleria'].includes(settings.family) ? 'office' : settings.family,
+          family: ['megatower', 'monolith', 'machine', 'drum', 'galleria'].includes(settings.family)
+            ? 'office'
+            : settings.family,
           overrides: {
             floors:
               settings.family === 'walkup' || settings.family === 'arcade'

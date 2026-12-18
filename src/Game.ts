@@ -48,6 +48,7 @@ import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-
 import { Collider } from './classes/Collider.ts';
 import { InstancePool } from './classes/InstancePool.ts';
 import { RooftopKit } from './classes/RooftopKit.ts';
+import { VehicleKit } from './classes/VehicleKit.ts';
 import { PlannedKit, loadArchitectureTextures } from './classes/PlannedKit.ts';
 import { installFacadeLighting } from './rendering/windowLighting.ts';
 import { cinematicGrade } from './rendering/cinematicGrade.ts';
@@ -531,6 +532,8 @@ export class Game {
           )
         : undefined,
       roads: cinematic ? new RoadKit(this.settings.worldSeed, this.instances, this.assets.time) : undefined,
+      vehicles:
+        userSettings.architecture !== 'legacy' && cinematic ? new VehicleKit(this.assets.time) : undefined,
       signLights: (this.signLights = cinematic ? new SignLightMap() : null) ?? undefined,
       rooftops: new RooftopKit(
         this.settings.worldSeed,

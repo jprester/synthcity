@@ -253,6 +253,26 @@ SHOTS.push({
   frames: [1],
 });
 
+// The armoured landmarks (docs/concepts/architecture-06).
+for (const family of ['monolith', 'machine']) {
+  SHOTS.push({
+    name: `lab-${family}-street`,
+    mode: 'freeroam',
+    seed: 9746,
+    view: {
+      scene: 'architecture-lab',
+      family,
+      look: 'cinematic',
+      at: '150,190',
+      alt: '12',
+      yaw: '213',
+      pitch: '28',
+      fov: '65',
+    },
+    frames: [1],
+  });
+}
+
 // The three families side by side (industrial, corporate, residential), dry
 // and in rain.
 for (const [name, rain] of [
@@ -286,6 +306,21 @@ for (const family of ['drum', 'galleria']) {
       pitch: family === 'drum' ? '-6' : '-13',
       fov: '47',
     },
+    frames: [1],
+  });
+}
+
+// The service vehicles of the flying traffic, close by where they spawn.
+for (const [kind, at, alt, yaw] of [
+  ['police', '-27.70,-16.88', '261.82', '53.1'],
+  ['hauler', '-154.25,-198.20', '243.64', '-36.9'],
+  ['bus', '149.75,-38.20', '243.64', '-36.9'],
+]) {
+  SHOTS.push({
+    name: 'vehicle-' + kind,
+    mode: 'freeroam',
+    seed: 9746,
+    view: { look: 'cinematic', at, alt, yaw, pitch: '-10', fov: '60' },
     frames: [1],
   });
 }

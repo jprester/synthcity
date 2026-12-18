@@ -58,7 +58,10 @@ class Car {
     this.reverseDistance = c.reverseDistance;
     this.v = new Vector2(c.vx, c.vz);
 
-    this.mesh = new Mesh(context.assets.getModel(c.model), context.assets.getMaterial('cars'));
+    this.mesh =
+      c.special && context.vehicles
+        ? new Mesh(context.vehicles.geometry(c.special), context.vehicles.material)
+        : new Mesh(context.assets.getModel(c.model), context.assets.getMaterial('cars'));
     this.mesh.position.set(c.spawnX, 0, c.spawnZ + c.meshZOffset);
     context.scene.add(this.mesh);
     if (c.rotation !== null) this.mesh.rotateY(c.rotation);
@@ -76,6 +79,7 @@ class Car {
       // turn around when too far from the player
       if (this.mesh.position.distanceTo(this.context.player.body.position) > this.reverseDistance) {
         this.v.multiplyScalar(-1);
+        this.mesh.rotateY(Math.PI); // and fly nose first
       }
     }
   }

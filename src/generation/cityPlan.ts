@@ -28,6 +28,8 @@ export const HEIGHT_CLASSES: Record<FamilyName, readonly number[]> = {
   arcade: [1, 2, 3, 4],
   cluster: [7, 10, 14, 20],
   hybrid: [18, 26, 36, 48],
+  monolith: [60, 80, 105],
+  machine: [48, 66, 88],
 };
 export const VARIANTS = 6;
 // the lot every catalogue plan is drawn for: a block less its sidewalks
@@ -126,9 +128,18 @@ export type PlannedBlockObject = PlannedBuildingObject | GroundObject | SignObje
 const LOW_DISTRICTS = new Set<DistrictKind>(['residential', 'mixed']);
 const INFILL_MIX: Partial<Record<FamilyName, number>> = { cluster: 0.8, walkup: 0.1, arcade: 0.1 };
 
-// Megatowers are landmarks, kept apart: each 3×3 group of blocks has one
-// candidate block, which becomes a megatower by its district's chance.
-const LANDMARK_CHANCE: Partial<Record<DistrictKind, number>> = { downtown: 0.4, neon: 0.15 };
+// Landmarks are kept apart: each 3×3 group of blocks has one candidate block,
+// which becomes a landmark by its district's chance.
+const LANDMARK_CHANCE: Partial<Record<DistrictKind, number>> = {
+  downtown: 0.5,
+  neon: 0.22,
+  industrial: 0.12,
+};
+const LANDMARK_MIX: Partial<Record<DistrictKind, Partial<Record<FamilyName, number>>>> = {
+  downtown: { megatower: 0.36, monolith: 0.34, machine: 0.3 },
+  neon: { megatower: 0.3, monolith: 0.2, machine: 0.5 },
+  industrial: { monolith: 0.6, machine: 0.4 },
+};
 function isLandmark(seed: Seed, x: number, z: number, kind: DistrictKind): boolean {
   const chance = LANDMARK_CHANCE[kind] ?? 0;
   if (chance === 0) return false;
@@ -154,7 +165,7 @@ export function plannedBuildingAt(
   const infill = density < district.emptyBelow;
   if (infill && (!LOW_DISTRICTS.has(district.kind) || h('infill') >= 0.5)) return null;
   const landmark = !infill && isLandmark(seed, x, z, district.kind);
-  const mix = infill ? INFILL_MIX : landmark ? { megatower: 1 } : FAMILY_MIX[district.kind];
+  const mix = infill ? INFILL_MIX : landmark ? LANDMARK_MIX[district.kind]! : FAMILY_MIX[district.kind];
   const shares = FAMILY_NAMES.map((f) => mix[f] ?? 0);
   let r = h('family') * shares.reduce((a, b) => a + b, 0);
   let family: FamilyName = FAMILY_NAMES[0];
@@ -254,6 +265,9 @@ function cachedSignWalls(plan: BuildingPlan): SignWalls {
 // carry neon (signWalls)
 const FABRIC = new Set<FamilyName>(['cluster', 'hybrid', 'walkup']);
 
+// landmarks whose shafts carry armour plates instead of signs
+const ARMOURED = new Set<FamilyName>(['monolith', 'machine']);
+
 // How far signs stand clear of a plan's surfaces: glazed runs carry fins (up
 // to 1.2 m), piers and slab edges in front of the glass; solid walls only
 // shallow trim. Signs then hang SIGN_LAYOUT.offset beyond this.
@@ -298,6 +312,8 @@ export function signWalls(plan: BuildingPlan): SignWalls {
   for (const wall of plan.walls as Wall[]) {
     const height = wall.height;
     if (plan.tiers[wall.tier].radius || wall.role === 'furnace') continue; // a glowing seam, never covered
+    // armour stands in front of these walls: no signs on the landmark's shaft
+    if (ARMOURED.has(plan.family) && !ground.has(wall.tier)) continue;
     if (plan.family === 'megatower' && plan.tiers[wall.tier].kind === 'core' && height > 40) {
       // the megatower's spine: one tall screen
       screens.push(rectOf(wall, wall.y0, wall.y0 + height, WALL_CLEARANCE));
