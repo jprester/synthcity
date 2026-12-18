@@ -26,7 +26,7 @@ git checkout synthcity-2.0 && git pull
 npm ci
 npx playwright install chromium   # once; Playwright is pinned to 1.56.1
 npm run check                     # lint, format, tests, build (~15 s)
-npm run visual:compare            # optional full 59-frame regression
+npm run visual:compare            # full 59-frame regression (slow; once before merging a rendering change)
 npm run dev                       # http://localhost:5173
 ```
 
@@ -186,7 +186,7 @@ The repo carries about 105 MB of assets. The two biggest cuts:
 
 ### 9. Optional
 
-- **CI — fast and opt-in.** `.github/workflows/check.yml` runs only `npm run check` on pushes and PRs targeting `synthcity-2.0`, ignoring docs/markdown/screenshot/DSH-only changes; concurrent runs cancel the older one. The 59-frame `visual` workflow is separate and runs only by manual dispatch or when a PR carries the `visual` label (on a label or the next push). It is pinned to Ubuntu 24.04 (Playwright 1.56.1 cannot install on 26.04) and has a 30-minute timeout for slow runners. For iteration, use `--only <shot>` locally instead of waiting for the full set.
+- **CI — fast and opt-in.** `.github/workflows/check.yml` runs only `npm run check` on pushes and PRs targeting `synthcity-2.0`, ignoring docs/markdown/screenshot/DSH-only changes; concurrent runs cancel the older one. The 59-frame `visual` workflow is separate and runs when a PR carries the `visual` label (on the label event or the next push). Its manual trigger only appears in Actions once `visual.yml` is also on `main`, the default branch. It is pinned to Ubuntu 24.04 (Playwright 1.56.1 cannot install on 26.04) and has a 30-minute timeout for slow runners. For iteration, use `--only <shot>` locally instead of waiting for the full set.
 - **Type checking — done** (see TypeScript above).
 - **UI.** The terminal UI works but is hand-rolled; leave it unless you want to change it. If you do, keep the DOM ids the harness uses.
 
@@ -225,7 +225,7 @@ Ads are signs placed on buildings' real walls, sized by their art. They are no l
 - **Rendering:**
   - Every sign is one instance of a unit quad in `InstancePool`. Its art rectangle is per-instance data (`INSTANCE_DATA`, a vec4 kept on the batch's own geometry, packed through growth, removal and culling).
   - `useInstanceArt` (`src/rendering/adArt.ts`) maps the quad's UVs into it in the material's vertex shader.
-  - Materials `ads_neon`, `ads_posters` and `ads_screens`: emission only (black diffuse and specular), sRGB atlases, opaque normal blending and fogged, emissive 0.3 (`signsEmissiveIntensity`). `ads_neon` keeps a quarter of its painted ground (`NEON_TUBES` in `adArt.ts`), so it reads as a dark board with tubes rather than an additive overlay.
+  - Materials `ads_neon`, `ads_posters` and `ads_screens`: emission only (black diffuse and specular), sRGB atlases, opaque normal blending and fogged, emissive 0.3 (`signsEmissiveIntensity`). Neon art is tubes on pure black with a soft baked halo, so a sign reads as a dark board.
   - Screens (35% of posters) switch between art of the same aspect.
   - Result: ~240 draw calls instead of ~866, and ~800 scene objects instead of ~2,700, at ~197 fps at 1080p on the M5.
 - **Removed:** the `ads_s_*` ad-wrap models, the panel mapping, `ads_01..05`, and the flat ad-panel toppers `topper_10..12`. Rooftop holograms keep `ads_large_*`.
@@ -291,4 +291,4 @@ Don't merge that branch. It moved to React/R3F, swapped the bloom for the `postp
 
 - Node 20.19+ (Vite 8).
 - In Claude Code on the web, Chromium is preinstalled and the `playwright install` step isn't needed.
-- `npm run visual:compare -- --only drive-9746` runs a single shot while iterating. The full set is optional — run it only when you need confirmation of a broad look change.
+- `npm run visual:compare -- --only drive-9746` runs a single shot while iterating. Run the full set once, before merging a rendering change.
