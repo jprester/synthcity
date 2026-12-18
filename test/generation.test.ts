@@ -6,6 +6,7 @@ import type { BlockObject, BuildingObject } from '../src/generation/cityBlock.ts
 import { generateTrafficCell } from '../src/generation/traffic.ts';
 import type { CarSpawn } from '../src/generation/traffic.ts';
 import { cityLightHue } from '../src/generation/cityLight.ts';
+import { AD_ATLASES } from '../src/rendering/adArt.ts';
 import { CELL_SIZE as CELL, createDistrictNoise } from '../src/generation/world.ts';
 import { DISTRICT_STYLES, districtKindAt, districtStyleAt } from '../src/generation/districts.ts';
 import type { DistrictKind, DistrictStyle } from '../src/generation/districts.ts';
@@ -30,6 +31,17 @@ const objectsOf = (b: Record<string, BlockObject[]>, kinds: BlockObject['kind'][
 const DECORATIONS: BlockObject['kind'][] = ['sign', 'topper', 'smoke', 'spotlight'];
 const STRUCTURES: BlockObject['kind'][] = ['building', 'storefront', 'ground'];
 
+// Snapshot signs by the art's stable ID, not its atlas index: rebuilding or
+// reordering an atlas must not rewrite every generated sign in the snapshot.
+function signArtIds(blocks: Record<string, BlockObject[]>): Record<string, unknown[]> {
+  return Object.fromEntries(
+    Object.entries(blocks).map(([cell, objects]) => [
+      cell,
+      objects.map((o) => (o.kind === 'sign' ? { ...o, art: AD_ATLASES[o.atlas].entries[o.art].id } : o)),
+    ]),
+  );
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -38,11 +50,11 @@ describe('generateBlock', () => {
   // The original generator, recorded before districts existed: the 'mixed'
   // style must keep reproducing it exactly.
   it('matches the recorded data for seed 9746', () => {
-    expect(blocks(9746, DISTRICT_STYLES.mixed)).toMatchSnapshot();
+    expect(signArtIds(blocks(9746, DISTRICT_STYLES.mixed))).toMatchSnapshot();
   });
 
   it('matches the recorded district data for seed 9746', () => {
-    expect(blocks(9746)).toMatchSnapshot();
+    expect(signArtIds(blocks(9746))).toMatchSnapshot();
   });
 
   it('returns plain JSON data', () => {
