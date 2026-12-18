@@ -38,6 +38,8 @@ export const BUILDING_ATTRIBUTES = ['aRole', 'aUv', 'aGrid', 'aZone', 'aWin', 'a
 const PANELS: Record<SurfaceRole, [number, number]> = {
   glass: [1, 1],
   furnace: [2.2, 4.2],
+  plate: [11, 8.4],
+  channel: [1, 1.2],
   metal: [1.5, 1.4],
   concrete: [3, 1.5],
   louver: [1.2, 0.3],
@@ -348,8 +350,8 @@ class Builder {
       [u0, y0],
       [len, y1 - y0],
       ROLES[role],
-      // the furnace seam's shading needs the face's start and width
-      [...PANELS[role], role === 'furnace' ? u0 : 0, role === 'furnace' ? len : 0],
+      // glowing seams shade from the face's start and width
+      [...PANELS[role], ...(role === 'furnace' || role === 'channel' ? [u0, len] : [0, 0])],
       [0, 0, 0, 0],
       [0, 0, 0, 0],
       -1,

@@ -774,6 +774,67 @@ const surfaces = /* glsl */ `
         float far = smoothstep(.25, .6, fx / width);
         S.emit += vec3(1., .62, .32) * 3. * cover * mix(1., .45 / duty, far);
       }
+    } else if (role == 17) {
+      // armour: panels of about 11 x 8 m, shifted per row, some split again;
+      // a few carry a vent or a row of small lit slits
+      float row = floor(p.y / panel.y);
+      float qx = p.x + panel.x * hash3(vec3(row, vStyle.z, 41.));
+      vec2 id = vec2(floor(qx / panel.x), row);
+      vec2 q = vec2(qx - id.x * panel.x, p.y - row * panel.y);
+      float k = hash3(vec3(id, vStyle.z + 43.));
+      float k2 = hash3(vec3(id, vStyle.z + 47.));
+      float split = k < .4 ? panel.x * (.25 + .5 * k2) : 0.;
+      float splitY = k > .65 ? panel.y * (.3 + .4 * k2) : 0.;
+      float x0 = split > 0. && q.x > split ? split : 0.;
+      float x1 = split > 0. && q.x <= split ? split : panel.x;
+      float y0 = splitY > 0. && q.y > splitY ? splitY : 0.;
+      float y1 = splitY > 0. && q.y <= splitY ? splitY : panel.y;
+      float groove = 1. - boxCover(q.x, x0 + .06, x1 - .06, pix, panel.x) * boxCover(q.y, y0 + .06, y1 - .06, pix, panel.y);
+      float tone = hash3(vec3(id.x + x0, id.y + y0, 53.));
+      float away = smoothstep(2., 7., pix); // panels blend before they alias
+      vec3 c = textureLod(tConcrete, p / 4., lod).rgb;
+      S.albedo = concreteC * mix(1., luma(c) * 2.6, .5) * mix(.72 + .5 * tone, .97, away) * (1. - .8 * groove);
+      S.albedo *= 1. - .3 * streak;
+      S.rough = .62 + .2 * tone;
+      S.metal = .15;
+      S.n = normalize(vec3((tone - .5) * .05, (fract(tone * 7.) - .5) * .05, 1.));
+      float kind = fract(k2 * 13.7);
+      if (kind < .13) {
+        // a vent grille in the middle of the panel
+        float in0 = band(q.x, x0 + (x1 - x0) * .25, x0 + (x1 - x0) * .75, pix * .5)
+          * band(q.y, y0 + (y1 - y0) * .3, y0 + (y1 - y0) * .7, pix * .5);
+        float blade = boxCover(mod(q.y, .4), .0, .2, pix, .4);
+        S.albedo *= 1. - in0 * (1. - away) * (.35 + .5 * blade);
+      } else if (kind > (luma(concreteC) < .08 ? .8 : .9)) {
+        // lit slits: exact coverage, so they dim with distance and never sparkle
+        float sy = y0 + (y1 - y0) * .5;
+        float cell = floor(q.x / 1.3);
+        float on = mix(step(.45, hash3(vec3(id.x * 9. + cell, id.y, 59.))), .55, smoothstep(.5, 1.3, pix));
+        float slit = boxCover(q.x - cell * 1.3, .3, 1., pix, 1.3) * boxCover(q.y, sy, sy + .28, pix, panel.y) * on;
+        // red in the black machine tower, warm white on pale plate
+        vec3 tint = luma(concreteC) < .08 ? vec3(1., .05, .03) : vec3(1., .78, .5);
+        S.emit = tint * 2.2 * slit * (1. - away);
+      }
+    } else if (role == 18) {
+      // light channel: a column of short red tubes in a dark recess, some out,
+      // brighter and dimmer along its height. Each axis is filtered over its
+      // own footprint, so it fades into a steady line far off
+      float wx = max(fwidth(p.x), 1e-4), wy = max(fwidth(p.y), 1e-4);
+      float width = max(vGrid.w, .1);
+      float u = p.x - vGrid.z;
+      float tube = boxCover(u, width * .28, width * .72, wx, width);
+      float seg = floor(p.y / 1.2);
+      float lit = boxCover(p.y - seg * 1.2, .12, 1.02, wy, 1.2);
+      float far = smoothstep(.5, 1.8, wy);
+      float on = mix(step(.3, hash3(vec3(seg, vGrid.z, vStyle.z + 61.))), .7, far);
+      float zoneA = hash3(vec3(floor(p.y / 14.), vGrid.z, vStyle.z + 67.));
+      float zoneB = hash3(vec3(floor(p.y / 14.) + 1., vGrid.z, vStyle.z + 67.));
+      float level = .35 + .9 * mix(zoneA, zoneB, smoothstep(.0, 1., fract(p.y / 14.)));
+      float halo = 1. - abs(u / width - .5) * 1.4;
+      S.albedo = vec3(.03, .008, .008);
+      S.rough = .4;
+      S.metal = 0.;
+      S.emit = vec3(1., .03, .018) * level * (2.8 * tube * lit * on + .16 * halo);
     } else if (role == 15) {
       // ochre timber louvres
       float sl = fract(p.y / .07);
@@ -818,9 +879,10 @@ const surfaces = /* glsl */ `
     int mode = int(uDebug + .5);
     int role = int(vRole + .5);
     if (mode == 1) {
-      vec3 colors[16] = vec3[16](vec3(.1,.5,1.), vec3(.5), vec3(.7,.65,.55), vec3(.2,.8,.3), vec3(.9,.8,.1),
+      vec3 colors[19] = vec3[19](vec3(.1,.5,1.), vec3(.5), vec3(.7,.65,.55), vec3(.2,.8,.3), vec3(.9,.8,.1),
         vec3(.6,.2,.8), vec3(1.), vec3(1.,0.,0.), vec3(.9,.4,.1), vec3(.3,.3,.4), vec3(1.,.2,.5),
-        vec3(.8,.3,.1), vec3(.3,.6,.5), vec3(.1,.6,.1), vec3(.15,.15,.25), vec3(.8,.6,.1));
+        vec3(.8,.3,.1), vec3(.3,.6,.5), vec3(.1,.6,.1), vec3(.15,.15,.25), vec3(.8,.6,.1),
+        vec3(1.,.5,.2), vec3(.35,.4,.5), vec3(1.,.1,.1));
       return colors[role] * (.4 + .6 * clamp(dot(normalize(vEyeLocal), vec3(0., 0., 1.)), 0., 1.));
     }
     if (mode == 2) return vec3(S.aperture);
@@ -912,6 +974,6 @@ export function createFacadeMaterial(
         'if (uDebug > .5) outgoingLight = uDebug > 2.5 && uDebug < 3.5 ? debugColor(surf) : debugColor(surf) * .09;\n#include <opaque_fragment>',
       );
   };
-  material.customProgramCacheKey = () => 'facade-v3';
+  material.customProgramCacheKey = () => 'facade-v4';
   return material;
 }

@@ -1,5 +1,5 @@
 # Fast feedback for SynthCity 2.0: lint, format, typecheck, tests and build.
-# The 59-frame visual regression is opt-in (see visual.yml).
+# The 61-frame visual regression is opt-in (see visual.yml).
 name: check
 
 on:

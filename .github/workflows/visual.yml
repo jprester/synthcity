@@ -1,4 +1,4 @@
-# Opt-in full visual regression (59 SwiftShader frames, 16-20 minutes).
+# Opt-in full visual regression (61 SwiftShader frames, 16-20 minutes).
 # Label a PR "visual" to run it then and on each later push. The manual trigger
 # only shows in Actions once this file is also on main, the default branch.
 # Not needed for ordinary iteration.

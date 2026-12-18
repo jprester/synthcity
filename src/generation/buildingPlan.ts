@@ -12,6 +12,8 @@ import { planCurved } from './families/curved.ts';
 import { planCorporate } from './families/corporate.ts';
 import { planIndustrial } from './families/industrial.ts';
 import { planArcade } from './families/arcade.ts';
+import { planMachine } from './families/machine.ts';
+import { planMonolith } from './families/monolith.ts';
 import { planMegatower } from './families/megatower.ts';
 import { planMidrise } from './families/midrise.ts';
 import { planCluster } from './families/cluster.ts';
@@ -40,6 +42,10 @@ export function generateBuildingPlan(input: PlanInput): BuildingPlan {
       return planMidrise(ctx);
     case 'megatower':
       return planMegatower(ctx);
+    case 'monolith':
+      return planMonolith(ctx);
+    case 'machine':
+      return planMachine(ctx);
     case 'cluster':
       return planCluster(ctx);
     case 'hybrid':

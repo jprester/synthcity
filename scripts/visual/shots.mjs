@@ -253,6 +253,26 @@ SHOTS.push({
   frames: [1],
 });
 
+// The armoured landmarks (docs/concepts/architecture-06).
+for (const family of ['monolith', 'machine']) {
+  SHOTS.push({
+    name: `lab-${family}-street`,
+    mode: 'freeroam',
+    seed: 9746,
+    view: {
+      scene: 'architecture-lab',
+      family,
+      look: 'cinematic',
+      at: '150,190',
+      alt: '12',
+      yaw: '213',
+      pitch: '28',
+      fov: '65',
+    },
+    frames: [1],
+  });
+}
+
 // The three families side by side (industrial, corporate, residential), dry
 // and in rain.
 for (const [name, rain] of [
