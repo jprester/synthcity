@@ -186,7 +186,7 @@ The repo carries about 105 MB of assets. The two biggest cuts:
 
 ### 9. Optional
 
-- **CI — done.** `.github/workflows/check.yml` runs `npm run check` on pushes to `epic/2026-agent-rework`, `synthcity-2.0`, `synthcity-2.0-dsh` and on pull requests, then `visual:compare` with Playwright's Chromium, uploading diff images when frames differ. The visual job is pinned to Ubuntu 24.04 because Playwright 1.56.1 cannot install on 26.04.
+- **CI — done.** `.github/workflows/check.yml` runs `npm run check` on pushes to `epic/2026-agent-rework`, `synthcity-2.0`, `synthcity-2.0-dsh` and on pull requests, then `visual:compare` with Playwright's Chromium, uploading diff images when frames differ. The visual job is pinned to Ubuntu 24.04 because Playwright 1.56.1 cannot install on 26.04, and has a 30-minute timeout because 58 SwiftShader frames can take over 20 minutes on a slow runner.
 - **Type checking — done** (see TypeScript above).
 - **UI.** The terminal UI works but is hand-rolled; leave it unless you want to change it. If you do, keep the DOM ids the harness uses.
 
