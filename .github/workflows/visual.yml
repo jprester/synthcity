@@ -1,0 +1,38 @@
+# Opt-in full visual regression (59 SwiftShader frames, 16-20 minutes).
+# Label a PR "visual" to run it then and on each later push. The manual trigger
+# only shows in Actions once this file is also on main, the default branch.
+# Not needed for ordinary iteration.
+name: visual
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled, synchronize]
+    branches: [synthcity-2.0]
+
+concurrency:
+  group: visual-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  visual:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'visual')
+    # Playwright 1.56.1 cannot install Chromium's dependencies on Ubuntu 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run visual:compare
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-diff
+          path: |
+            screenshots/visual/diff/
+            screenshots/visual/current/

@@ -365,7 +365,7 @@ export function signWalls(plan: BuildingPlan): SignWalls {
 }
 
 // Shop signs keep to the street: nothing above this height (metres).
-const SHOP_BAND = 16;
+export const SHOP_BAND = 16;
 // a sign over a part that sticks out further than this would float: skip
 const MAX_REACH = 1.2;
 

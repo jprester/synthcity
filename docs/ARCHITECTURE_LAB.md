@@ -2,6 +2,8 @@
 
 15 December 2026 · For Claude Code · Reviewed against `jprester/synthcity`, branch `epic/2026-agent-rework`, commit `ba2dd32`.
 
+> **Historical brief.** The Architecture Lab and the planned city it describes have shipped and are now the default. For current status, measurements and the remaining work, see [ARCHITECTURE_LAB_HANDOFF.md](ARCHITECTURE_LAB_HANDOFF.md).
+
 ## Assignment for the next session
 
 Implement **Milestone 1, an opt-in Architecture Lab with one excellent corporate tower**. Start coding after inspecting the current city. A plan alone is insufficient. If time permits, continue with the industrial and residential prototypes in Milestone 2. Leave a working, reviewable build at every stopping point.

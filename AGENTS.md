@@ -9,7 +9,7 @@ These hold for every change:
 - **The city is procedural and infinite.** Everything in the world is generated from the world seed and the cell coordinates. Never hand-place content or add fixed maps.
 - **Same seed, same city.** For a given seed, generating a cell must give the same result every time, whatever else happened before. World content must never use `Math.random()`; derive it from the seed and position with `src/hash.ts` (`hashFloat(seed, x, z, 'purpose')`, or `hashRandom(...)` for a stream). Use a distinct purpose salt for each new use.
 - **The goal is a gorgeous procedural cyberpunk city.** Any model, texture, shader, palette or setting may be replaced or retuned when it serves that goal; the original assets are not sacred, and keeping them is a practical choice, not a rule. Make look changes deliberately (look at the frames), not as a side effect of other work.
-- **Refactors are pixel-neutral.** Anything that isn't meant to change the look must pass `npm run visual:compare` unchanged; intentional changes rebaseline the affected shots.
+- **Refactors are pixel-neutral.** Anything that isn't meant to change the look must leave the visual frames unchanged; intentional changes rebaseline the affected shots. Keep visual runs few: see "Verifying a change".
 
 ## Commands
 
@@ -23,7 +23,7 @@ npm run lint            # ESLint (typescript-eslint)
 npm run typecheck       # tsc, strict, no emit
 npm run format          # Prettier (format:check to verify)
 npm run check           # lint + format:check + typecheck + test + build
-npm run visual:compare  # render reference frames and diff them against the baseline (~2.5 min)
+npm run visual:compare  # full visual regression (slow; add -- --only <shot> for one shot)
 npm run perf            # fly drive mode on the real GPU and print the ?stats=1 readout
 ```
 
@@ -34,8 +34,8 @@ The dev tweak panel (`src/ui/devPanel.ts`, lil-gui) is on under `npm run dev` (`
 ## Verifying a change
 
 1. Always: `npm run check`.
-2. Any change that touches generation, rendering, materials, assets or the frame loop: `npm run visual:compare`.
-   - It builds the app, serves it, and renders a fixed shot list (`scripts/visual/shots.mjs`) in headless Chromium with SwiftShader. Time is frozen, `Math.random` is seeded and frames are stepped manually, so the output is identical on every machine.
+2. Only for changes that can affect the picture (generation, rendering, materials, assets, frame loop): run one to three affected shots with `npm run visual:compare -- --only <shot>`, and the full 59-shot set once, before merging (locally, or by labelling the PR `visual`). Docs, tests, tooling and UI changes need no visual run.
+   - It builds the app, serves it, and renders the shot list (`scripts/visual/shots.mjs`) in headless Chromium with SwiftShader. Time is frozen, `Math.random` is seeded and frames are stepped manually, so the output is identical on every machine.
    - It reports the share of differing pixels per frame. Diff images go to `screenshots/visual/diff/`, the new frames to `screenshots/visual/current/`.
    - It needs Playwright's Chromium once: `npx playwright install chromium`.
 3. If a snapshot test or visual frame changes:
@@ -44,9 +44,10 @@ The dev tweak panel (`src/ui/devPanel.ts`, lil-gui) is on under `npm run dev` (`
 
 Test layout:
 
-- `test/generation.test.ts` covers the pure generators (`src/generation/`): a data snapshot of a 13×13 block area, determinism, and distribution checks. No stubs.
+- `test/generation.test.ts` covers the pure generators (`src/generation/`): a data snapshot of a 13×13 block area, determinism, and distribution checks. No stubs. Sign art is recorded by stable atlas ID, so atlas order changes do not churn the snapshot.
 - `test/cityLayout.test.ts` runs the three.js builders over that data and snapshots every mesh for two seeds. It is the main safety net for builder and rendering refactors.
 - `test/generator.test.ts` covers the streaming grid, including teleports and disc coverage after moving.
+- `test/plannedSigns.test.ts` checks the planned-building neon slots: valid geometry, no overlap with real window openings, shop-scale bounds, and no overlapping signs in a block.
 - Tests marked `it.fails` document known bugs. When you fix one, change it to `it`.
 
 ## Architecture
@@ -68,7 +69,7 @@ src/generation/         pure world generation: plain data from (seed, position),
                         walkup, arcade, drum, galleria, cluster, hybrid)
   cityBlock.ts          generateBlock (architecture=legacy): buildings, ads, toppers, smoke, spotlights, ground, storefronts
   districts.ts          district kinds (mixed/downtown/neon/industrial/residential): a data table of how each shapes its blocks
-  signs.ts              wall signs: neon low, posters in the middle band, on the exposed walls from facades.json; their animation effect
+  signs.ts              wall signs: shop neon on planned-building slots (cityPlan.ts neonSlots); posters, banners and legacy signs from facades.json; their animation effect
   holograms.ts          hologram projections over roofs: dark-background picture art in a projector beam
   traffic.ts            generateTrafficCell: starting state of the cars in a cell
   cityLight.ts          cityLightHue: district edge lights

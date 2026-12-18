@@ -161,6 +161,13 @@ const surfaces = /* glsl */ `
     return warmth < .5 ? mix(cool, neutral, warmth * 2.) : mix(neutral, warm, warmth * 2. - 1.);
   }
 
+  // Per-building occupancy around the plan's zone value. Catalogue copies
+  // would otherwise light their windows identically at distance; the instance
+  // seed already varies hue and blinds, and now the busy share too.
+  float buildingOccupancy() {
+    return .76 + .48 * hash3(vec3(vStyle.z, 79., 113.));
+  }
+
   // Suites: per floor, bays group into suites of 2-5 (offices) sharing one
   // room, its occupancy and light.
   struct Suite { float id; float start; float end; float lit; float warmth; float level; float cell; vec3 accent; };
@@ -176,7 +183,8 @@ const surfaces = /* glsl */ `
     s.id = index;
     s.start = max(0., index * size - offset);
     s.end = min(bays, index * size - offset + size);
-    float busy = clamp(vZone.y * uOccupancy, 0., 1.);
+    float busy = kind == 1 ? clamp(vZone.y * uOccupancy, 0., 1.)
+      : clamp(vZone.y * uOccupancy * buildingOccupancy(), 0., 1.);
     float floorBusy = .55 + .9 * hash3(vec3(floorId, seed, 3.));
     float chance = clamp(busy * floorBusy, 0., 1.);
     s.lit = kind == 1 ? 1. : step(hash3(vec3(floorId, index, seed + 7.)), kind == 5 ? .85 : chance);
@@ -470,7 +478,9 @@ const surfaces = /* glsl */ `
     // Means for distant windows. Inside a lit suite each bay still varies:
     // blinds, a dimmer perimeter, the odd switched-off room.
     vec3 L = suiteLight(s);
-    float busy = kind == 5 ? .4 : clamp(vZone.y * uOccupancy, 0., 1.);
+    float busy = kind == 5 ? .4
+      : kind == 1 ? clamp(vZone.y * uOccupancy, 0., 1.)
+      : clamp(vZone.y * uOccupancy * buildingOccupancy(), 0., 1.);
     float hb = hash3(vec3(floorId, bay, vZone.w + 21.));
     float blindMean = hb < .42 ? 0. : (hb - .42) / .58;
     float bayLevel = (.55 + .6 * hash3(vec3(floorId, bay, 91.))) * (1. - .55 * blindMean);
@@ -503,7 +513,15 @@ const surfaces = /* glsl */ `
       near = uDetail > 1.5 ? 1. : 0.;
       far = uDetail < .5 ? 1. : 0.;
     }
-    vec3 emitMean = mix(bayMean, floorMean, far) * tint * (1. - F) * uWindowGain;
+    // At the far mean, keep a little of the suite's actual lit state. It
+    // varies at suite scale (2–5 bays), so it outlasts the single bays. Only
+    // the suite's own light goes in: per-bay levels are below a pixel here and
+    // would shimmer as the camera moves.
+    float suiteDetail = far * .6 * (1. - smoothstep(pitch * 2., pitch * 4., pix));
+    vec3 suiteRadiance = s.lit > .5 ? L * .2 * .62 : darkRoom;
+    vec3 mean = mix(bayMean, floorMean, far);
+    mean = mix(mean, suiteRadiance * openFrac, suiteDetail);
+    vec3 emitMean = mean * tint * (1. - F) * uWindowGain;
 
     S.albedo = meanAlbedo;
     S.rough = mix(.35, uGlassRoughness, apertureA);
@@ -834,7 +852,7 @@ export function createFacadeMaterial(
     interiorDepth: { value: 6.5 },
     occupancy: { value: 1 },
     glassRoughness: { value: 0.06 },
-    windowGain: { value: 0.45 },
+    windowGain: { value: 0.55 },
     night: { value: night ? 1 : 0 },
     debug: { value: 0 },
     detail: { value: -1 },

@@ -11,7 +11,7 @@ To try the production build instead: `npm run build && npm run preview` (http://
 
 The city launches as soon as it has loaded; there is no boot screen. Click the canvas to grab the mouse and start the audio. Press Esc to release the mouse (and pause).
 
-The default is SynthCity 2.0: planned buildings (corporate, industrial and residential families, by district) in the Cinematic look. `architecture=legacy` brings back the original tower models and `look=classic` the original night treatment.
+The default is SynthCity 2.0: planned buildings from the generated families, chosen by district, in the Cinematic look. `architecture=legacy` brings back the original tower models and `look=classic` the original night treatment.
 
 ## Ready-made links (dev server)
 

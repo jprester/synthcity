@@ -13,7 +13,7 @@ Branch `synthcity-2.0`. Brief: [ARCHITECTURE_LAB.md](ARCHITECTURE_LAB.md). Conce
 
 | File                                     | Role                                                                                                                                                                                                                                                 |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/generation/buildingFamilies.ts`     | Family ranges, surface roles (0–15), window kinds (office, lobby, podium, apartment, workshop, stair), palettes, occupancy profiles                                                                                                                  |
+| `src/generation/buildingFamilies.ts`     | Family ranges, surface roles (0–16), window kinds (office, lobby, podium, apartment, workshop, stair), palettes, occupancy profiles                                                                                                                  |
 | `src/generation/planContext.ts`          | Plan types and the helpers each family builds with: floor levels, tiers, facade runs with whole bays, walls, solids, wedges, cylinders, prisms, plant placement, bounds                                                                              |
 | `src/generation/buildingPlan.ts`         | `generateBuildingPlan` dispatches to `families/corporate.ts`, `industrial.ts`, `residential.ts`, `office.ts`, `midrise.ts`, `megatower.ts`, `walkup.ts`, `arcade.ts`, `curved.ts` or `cluster.ts`                                                    |
 | `src/generation/cityPlan.ts`             | The city: one catalogue building per block (family by district kind, a skewed height class, 6 variants, turned to a street), sign walls from plan walls and street glazing                                                                           |
@@ -50,7 +50,7 @@ The office and midrise families (references in [concepts/architecture-03](concep
 
 - Keep the darker night: occupancy around 0.35 lit for offices, warm amber in housing, and nearly dark industrial halls with lit clerestories and soffit downlights.
 - The bright accents should stay where they are now: the district lights, the signs and the beacons.
-- Raising window gain flattens the facades into beige grids at mid distance. If anything, lower occupancy in mixed districts (it is a per-material uniform, `uOccupancy`).
+- Window gain defaults to 0.55 (raised from 0.45 for a brighter window glow). Pushing it much higher flattens the facades into beige grids at mid distance; adjust occupancy per district instead if more variety is needed (`uOccupancy`).
 
 **Density.**
 
@@ -59,7 +59,7 @@ The office and midrise families (references in [concepts/architecture-03](concep
 
 **Performance.**
 
-- At 1080p on Metal the planned city costs about 7.5 ms a frame, against 5.5 ms for legacy, with a third of the draw calls and half the triangles. The difference is the facade shader.
+- Re-measured 2026-12-18 on an M5 Max at 1080p on Metal, seed 9746 in drive mode, a single 15 s pass each after the first second: the planned city averaged about 3.6 ms a frame (277 fps), legacy about 3.1 ms (327 fps). Planned drew 176–211 calls and 2.0–2.2 M triangles; legacy drew 323–368 calls and 1.2–1.3 M triangles. On this run the planned path used about 58% of legacy's draw calls but 1.7× its triangles, and was ~0.5 ms heavier — much closer than the earlier 7.5 vs 5.5 ms sample. Results vary with machine load; repeat paired runs before attributing small changes.
 - If this needs trimming: drop the room ray-cast beyond about 150 m (the fallback already exists), or merge the far detail-0 geometry per neighbourhood.
 
 ## Next concrete tasks
@@ -72,11 +72,11 @@ The office and midrise families (references in [concepts/architecture-03](concep
 
 ## Verification at handoff
 
-- `npm run check`: lint, format, typecheck, 192 tests (including `test/buildingPlan.test.ts` and `test/cityPlan.test.ts`) and the build pass.
+- `npm run check`: lint, format, typecheck, 198 tests (including `test/buildingPlan.test.ts`, `test/cityPlan.test.ts` and `test/plannedSigns.test.ts`) and the build pass.
 - `npm run visual:compare`:
   - The default-city frames were rebaselined after inspection.
   - Every shot pinned to `architecture=legacy` (landmarks, materials, classic) still matches its old baseline exactly, as do the four lab corporate shots.
-  - New shots: `city-avenue`, `city-industrial`, `lab-trio` and `lab-trio-rain`.
+  - Shots added since the first handoff include `city-avenue`, `city-industrial`, `lab-trio`, `lab-trio-rain`, `lab-corporate-wedge`, `lab-galleria-roof` and `lab-corporate-far` (the forced detail-0 view).
 - Planner determinism: the city plan test generates a block, then unrelated blocks, clears the cache and gets the same block back.
 - `npm run perf` was run for both the default and `architecture=legacy`; the figures are under Performance above.
 
@@ -85,5 +85,5 @@ The office and midrise families (references in [concepts/architecture-03](concep
 1. The roof pose is too dark to read the plant and the wedge slope.
 2. Interior back walls still look slightly flat close up, with one atlas cell repeated per suite.
 3. `metal.webp` is almost uniform; the metal reads through the per-panel tilt, not the texture.
-4. Window grids at 300–800 m flatten into an even pattern; varying `uOccupancy` per district would help.
+4. **Fixed:** window occupancy now varies per building around the plan's zone value (`buildingOccupancy` in `facade.ts`), so repeated catalogue copies are not identical at distance. The far mean also keeps a portion of the suite's lit state while suites are still several pixels wide, so detail-0 grids do not collapse to uniform bands.
 5. Planned buildings have no rooftop holograms or spotlights yet, so the skyline has fewer accents than legacy.
