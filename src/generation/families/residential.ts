@@ -147,7 +147,9 @@ export function planResidential(ctx: PlanContext): BuildingPlan {
   }
   for (const { tier, inner } of sections) {
     for (const face of FACES) {
-      if (face === inner) {
+      // the wall towards the core and the other slab: blank only where they
+      // hide it, not on the tall slab's floors above its twin
+      if (face === inner && tier.firstFloor + tier.floors <= shortTop + 1) {
         addWall(tier, face, 'concrete');
         continue;
       }

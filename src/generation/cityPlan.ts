@@ -297,6 +297,9 @@ function rectOf(
   return { n: [nx, nz], d: nx * ox + nz * oz + clear, s0: Math.min(s0, s1), s1: Math.max(s0, s1), y0, y1 };
 }
 
+// Families whose towers carry screens over their windows.
+const SCREEN_TOWERS = new Set<FamilyName>(['residential', 'office', 'megatower', 'hybrid']);
+
 // Where signs may go on a plan: posters and neon on opaque walls and on the
 // street-level glazing; big screens on tall opaque walls, on the upper side
 // faces of corporate blades and on the faces of residential towers. Signs
@@ -344,7 +347,7 @@ export function signWalls(plan: BuildingPlan): SignWalls {
       if (y1 - y0 > 60) screens.push(rectOf(runs[0], y0 + (y1 - y0) * 0.35, y1, RUN_CLEARANCE));
     }
   }
-  if (plan.family === 'residential' || plan.family === 'office' || plan.family === 'megatower') {
+  if (SCREEN_TOWERS.has(plan.family)) {
     // the towers' faces, one screen wall per face; placeSigns keeps only
     // those that look out over open air, not at the other tower
     for (const tier of plan.tiers) {

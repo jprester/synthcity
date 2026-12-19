@@ -4,11 +4,13 @@
 // parcels; each holds its own building, two to eight floors with the odd
 // slim tower among them, its own facade and its own cluttered roof. Some
 // cuts leave a narrow alley, others put the buildings wall to wall, and a few
-// inner parcels stay open as yards. Walls against a neighbour are blank
-// (and catch signs where the neighbour is lower); street edges have shops.
+// inner parcels stay open as yards. Walls have windows on every side that
+// shows; one a neighbour covers is blank, as is a low gable over a neighbour's
+// roof (it catches signs). Street edges have shops.
 
 import { intRange, lerpRange, weighted, type SurfaceRole, type WindowKind } from '../buildingFamilies.ts';
 import {
+  faceFrame,
   finishBounds,
   inset,
   round,
@@ -27,7 +29,6 @@ interface Parcel {
   floors: number;
   style: Style;
   street: Set<Face>; // faces on the block's edge
-  blank: Set<Face>; // faces against a neighbour
   setback: number; // floors in a stepped top (0: none)
   anchor: boolean; // the hybrid's tower
   ground?: Tier;
@@ -143,7 +144,6 @@ export function planCluster(ctx: PlanContext, anchored = false): BuildingPlan {
         ? towerStyles[Math.floor(h('anchor-style') * towerStyles.length)]
         : styles[Math.floor(h('style', k) * styles.length)],
       street,
-      blank: new Set(),
       setback: isAnchor
         ? 2 + Math.floor(h('anchor-setback') * 3)
         : floors >= 8 && h('setback', k) < 0.35
@@ -152,18 +152,24 @@ export function planCluster(ctx: PlanContext, anchored = false): BuildingPlan {
       anchor: isAnchor,
     });
   });
-  // a face is blank where another parcel stands against it
-  const touches = (a: Rect, b: Rect, face: Face) => {
-    const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
-    const oz = Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0);
-    if (face === 0) return Math.abs(a.z1 - b.z0) < EPS && ox > 1;
-    if (face === 2) return Math.abs(a.z0 - b.z1) < EPS && ox > 1;
-    if (face === 1) return Math.abs(a.x1 - b.x0) < EPS && oz > 1;
-    return Math.abs(a.x0 - b.x1) < EPS && oz > 1;
+  // how much of a's face b stands against, in metres
+  const contact = (a: Rect, b: Rect, face: Face) => {
+    const gap = [a.z1 - b.z0, a.x1 - b.x0, a.z0 - b.z1, a.x0 - b.x1][face];
+    if (Math.abs(gap) > EPS) return 0;
+    return face % 2 === 0
+      ? Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0))
+      : Math.max(0, Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0));
   };
-  for (const p of parcels)
-    for (const face of [0, 1, 2, 3] as Face[])
-      if (parcels.some((q) => q !== p && touches(p.rect, q.rect, face))) p.blank.add(face);
+  // Whether neighbours hide p's face up to a floor (but for a low gable over
+  // their roofs), nearly from corner to corner: only then is it blank.
+  const GABLE = 2; // floors
+  const hidden = (p: Parcel, face: Face, top: number) => {
+    const length = face % 2 === 0 ? p.rect.x1 - p.rect.x0 : p.rect.z1 - p.rect.z0;
+    let covered = 0;
+    for (const q of parcels)
+      if (q !== p && q.floors - q.setback >= top - GABLE) covered += contact(p.rect, q.rect, face);
+    return covered > 0.8 * length;
+  };
   const maxFloors = Math.max(...parcels.map((p) => p.floors));
 
   /*----- levels and tiers -----*/
@@ -253,21 +259,27 @@ export function planCluster(ctx: PlanContext, anchored = false): BuildingPlan {
       wall: 'tile',
     },
   };
+  // a face too slim for two bays of the usual width gets two narrow ones
+  const windows = (t: Tier, face: Face, L: (typeof look)[Style]) => {
+    const { length } = faceFrame(t.rect, face);
+    return (
+      addRun(t, face, L.kind, L.pitch, L.sill, L.head, L.pier) ||
+      addRun(t, face, L.kind, (length - 1.4) / 2, L.sill, L.head, 0.7)
+    );
+  };
   parcels.forEach((p, k) => {
     const L = look[p.style];
     const shop = p.street.size > 0 && h('shop', k) < 0.8;
     for (const face of [0, 1, 2, 3] as Face[]) {
-      const open = !p.blank.has(face);
       const g = p.ground!;
       const ok =
-        open &&
+        !hidden(p, face, 1) &&
         (shop && p.street.has(face)
           ? addRun(g, face, 'podium', 3.2 + 1.6 * h('shop-pitch', k), 0.15, Math.max(1, groundH - 3.3), 0.6)
           : addRun(g, face, L.kind, L.pitch, 1.1, Math.max(0.8, groundH - 2.6), L.pier));
       if (!ok) addWall(g, face, L.wall);
       for (const t of [p.body, p.top])
-        if (t && !(open && addRun(t, face, L.kind, L.pitch, L.sill, L.head, L.pier)))
-          addWall(t, face, L.wall);
+        if (t && (hidden(p, face, t.firstFloor + t.floors) || !windows(t, face, L))) addWall(t, face, L.wall);
     }
   });
 

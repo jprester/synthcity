@@ -28,7 +28,6 @@ export function planIndustrial(ctx: PlanContext): BuildingPlan {
   const side = h('spine-side') < 0.5 ? 1 : -1;
   const X = (x: number) => x * side;
   const R = (r: Rect): Rect => (side > 0 ? r : { x0: -r.x1, x1: -r.x0, z0: r.z0, z1: r.z1 });
-  const F = (f: Face): Face => (side > 0 || f === 0 || f === 2 ? f : f === 1 ? 3 : 1);
   const solid = (s: Solid) => ctx.solid({ ...s, ...R(s) });
   const box = (role: SurfaceRole, tag: string, r: Rect, y0: number, y1: number, extra: Partial<Solid> = {}) =>
     solid({ role, tag, ...r, y0, y1, ...extra });
@@ -121,13 +120,12 @@ export function planIndustrial(ctx: PlanContext): BuildingPlan {
   const dockOpen = 5.6;
   if (!addRun(hall, 0, 'workshop', dockPitch, 0.08, hallH - dockOpen, 2)) addWall(hall, 0, 'concrete');
   for (const face of [1, 3] as Face[]) {
-    if (face === F(1) || !addRun(hall, face, 'workshop', pitch * 0.8, hallH - 3.4, 0.8))
-      addWall(hall, face, 'concrete');
+    if (!addRun(hall, face, 'workshop', pitch * 0.8, hallH - 3.4, 0.8)) addWall(hall, face, 'concrete');
   }
   addWall(hall, 2, 'concrete');
   for (const { part, tier } of tiers) {
     for (const face of [0, 1, 2, 3] as Face[]) {
-      if (part.kind === 'mass' || face === F(1)) {
+      if (part.kind === 'mass') {
         addWall(tier, face, 'concrete');
         continue;
       }
@@ -140,8 +138,9 @@ export function planIndustrial(ctx: PlanContext): BuildingPlan {
   }
   for (const face of [0, 1, 2, 3] as Face[]) addWall(spineBase, face, 'concrete');
   for (const face of [0, 1, 2, 3] as Face[]) {
-    const pierS = (sd - 2 * 2.4) / 2;
-    if (face !== F(1) || !addRun(spineShaft, face, 'stair', 2.4, 1.5, 1.6, pierS))
+    // two stair windows a floor, but for the front with its outside stair
+    const pierS = ((face === 2 ? sw : sd) - 2 * 2.4) / 2;
+    if (face === 0 || !addRun(spineShaft, face, 'stair', 2.4, 1.5, 1.6, pierS))
       addWall(spineShaft, face, 'concrete');
   }
 
