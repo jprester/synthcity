@@ -504,7 +504,7 @@ const surfaces = /* glsl */ `
     vec3 bayMean = mix(bayRadiance * apertureF, floorRadiance * openFrac, smoothstep(pitch * .45, pitch * 1.2, pix));
     vec3 floorMean = mix(floorRadiance * apertureF, zoneRadiance * openFrac, floorsAway);
     vec3 spandrelC = metalC * .85;
-    float apertureA = boxCover(lx, x0, x1, pix, pitch) * boxCover(ly, y0, y1, pix, fh) * inRun;
+    float apertureA = apertureF;
     vec3 meanAlbedo = mix(mix(frameC, spandrelC, .6), tint * .02, apertureA);
 
     float near = 1. - smoothstep(.06, .3, pix);
@@ -580,9 +580,14 @@ const surfaces = /* glsl */ `
     vec3 paneN = normalize(vec3((ph - .5) * .014, (fract(ph * 9.) - .5) * .014, 1.));
     float dirt = vStyle.y * (.3 + .7 * hash3(vec3(floorId, bay, 73.))) * smoothstep(y0 + 1.2, y0, q.y);
 
-    float roomCover;
-    vec3 room = interior(q, d, bay, s, kind, pix, floorId, roomCover);
-    room = blinds(room, q, d, bay, s, floorId, pix, kind);
+    // The front panel masks both glass and reveal spill completely.
+    // Keep every fractional edge sample, including the sill.
+    vec3 room = vec3(0.);
+    if (aperture > 0.) {
+      float roomCover;
+      room = interior(q, d, bay, s, kind, pix, floorId, roomCover);
+      room = blinds(room, q, d, bay, s, floorId, pix, kind);
+    }
     vec3 glassEmit = room * tint * (1. - F) * (1. - .35 * dirt) * uWindowGain;
     vec3 glassAlbedo = tint * .02 + vec3(.03) * dirt;
     float glassRough = uGlassRoughness + .12 * dirt + .04 * ph;

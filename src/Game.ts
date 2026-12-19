@@ -560,6 +560,11 @@ export class Game {
       time: this.assets.time,
     };
 
+    // Only the local isolation benchmark can pause the world and alter passes.
+    if (import.meta.env.MODE === 'isolate') {
+      this.timeScale = 0;
+      Object.assign(window, { synthProbe: { game: this, detail: world.planned?.material.facade.detail } });
+    }
     if (this.settings.lab) this.createLab(world);
     else
       this.generatorCityBlock = new Generator({

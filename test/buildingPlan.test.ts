@@ -263,6 +263,10 @@ describe('buildBuildingGeometry', () => {
         const normal = g.getAttribute('normal');
         const role = g.getAttribute('aRole');
         const index = g.getIndex()!;
+        expect(role.array).toBeInstanceOf(Uint8Array);
+        expect(role.normalized).toBe(false);
+        expect(Math.max(...Object.values(ROLES))).toBeLessThan(256);
+        if (pos.count < 65536) expect(index.array).toBeInstanceOf(Uint16Array);
         for (const name of ['position', 'normal', 'aUv', 'aGrid', 'aZone', 'aWin', 'aStyle']) {
           const a = g.getAttribute(name).array as Float32Array;
           expect(a.every(Number.isFinite)).toBe(true);

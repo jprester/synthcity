@@ -76,7 +76,6 @@ export class PlannedKit {
       // A tall tower's sphere can extend several blocks sideways. Keep
       // the camera-facing edges conservative for beacons that grow in
       // facade.ts (0.0008 units per unit of distance, plus headroom).
-      g.computeBoundingBox();
       g.userData.cullBox = g.boundingBox!.clone().expandByScalar(8);
       this.geometries.set(key, g);
     }

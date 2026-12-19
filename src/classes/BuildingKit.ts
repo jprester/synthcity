@@ -6,7 +6,7 @@
 // grid and occupancy zone, so the shader draws windows exactly where the plan
 // put them. Opaque surfaces get world-scale panel coordinates.
 
-import { BufferGeometry, Float32BufferAttribute, Uint32BufferAttribute } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Uint8BufferAttribute } from 'three';
 import { ROLES, WINDOW_KINDS, type SurfaceRole } from '../generation/buildingFamilies.ts';
 import {
   FACES,
@@ -488,13 +488,14 @@ class Builder {
     const g = new BufferGeometry();
     g.setAttribute('position', new Float32BufferAttribute(this.positions, 3));
     g.setAttribute('normal', new Float32BufferAttribute(this.normals, 3));
-    g.setAttribute('aRole', new Float32BufferAttribute(this.role, 1));
+    g.setAttribute('aRole', new Uint8BufferAttribute(this.role, 1));
     g.setAttribute('aUv', new Float32BufferAttribute(this.uv, 2));
     g.setAttribute('aGrid', new Float32BufferAttribute(this.grid, 4));
     g.setAttribute('aZone', new Float32BufferAttribute(this.zone, 4));
     g.setAttribute('aWin', new Float32BufferAttribute(this.win, 4));
     g.setAttribute('aStyle', new Float32BufferAttribute(this.style, 4));
-    g.setIndex(new Uint32BufferAttribute(this.index, 1));
+    // Let three.js use 16-bit indices unless a vertex needs the reserved 65535 index or higher.
+    g.setIndex(this.index);
     g.computeBoundingBox();
     g.computeBoundingSphere();
     return g;

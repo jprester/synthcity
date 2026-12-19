@@ -104,3 +104,12 @@ npm run perf -- --uploads 1 --seconds 10
 ```
 
 The first rotates GPU timer queries over enabled composer passes and the whole composer after 90 warm-up frames. It prints median milliseconds every 300 frames. Some drivers (including ANGLE Metal) can charge work outside a pass to its query. Disregard timings marked unreliable when the pass medians disagree with the whole composer by over 30%. The second counts WebGL bufferSubData calls per animation frame after the first second, including non-building uploads. Keep the default uncapped frame rate for this measurement.
+
+### Isolating rendering costs
+
+```bash
+npm run perf -- --isolate 1 --rain 1
+npm run perf -- --isolate 1 --rain 1 --width 1280 --height 720
+```
+
+This separate benchmark build freezes world time and video ads at the starting view. It reports the median and four samples in milliseconds per composer render. Each sample drains the GPU once after a batch of twelve renders. The full row includes every enabled pass. Other rows bypass one effect at a time. The rain row groups streaks and windscreen drops, and rooms forces the mid-distance facade shader. Differences include downstream interactions and cannot be summed. Use ordinary drive runs for actual FPS, including simulation, streaming and presentation.
