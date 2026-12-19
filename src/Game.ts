@@ -1,3 +1,11 @@
+import {
+  AdaptiveQuality,
+  cappedRatio,
+  loadGraphics,
+  profiles,
+  saveGraphics,
+  type Quality,
+} from './graphics.ts';
 import { ArchitectureKit } from './classes/ArchitectureKit.ts';
 import { RoadKit } from './classes/RoadKit.ts';
 import {
@@ -103,11 +111,11 @@ export interface GameSettings {
 // about 3x the work of 1080p for little visible gain under the bloom, so the
 // ratio is capped. Above FXAA_MAX_PIXEL_RATIO the pixels are fine enough to
 // skip anti-aliasing.
-export const DEFAULT_MAX_PIXEL_RATIO = 1.25;
+export const DEFAULT_MAX_PIXEL_RATIO = profiles.high.dpr;
 export const FXAA_MAX_PIXEL_RATIO = 1.5;
 // Frame rate cap: on a 120 Hz display the browser would otherwise render twice
 // as often as the 60 Hz the motion was tuned for. 0: no cap.
-export const DEFAULT_MAX_FPS = 60;
+export const DEFAULT_MAX_FPS = profiles.high.fps;
 
 export class Game {
   initialized = false;
@@ -115,8 +123,11 @@ export class Game {
   devPanel: boolean;
   uiOnUnfocus: boolean;
   timeScale = 1; // world speed multiplier (dev panel; 0 pauses)
-  maxPixelRatio = userSettings.maxPixelRatio ?? DEFAULT_MAX_PIXEL_RATIO;
-  maxFps = userSettings.maxFps ?? DEFAULT_MAX_FPS;
+  graphics = loadGraphics(new URLSearchParams(location.search));
+  adaptive = new AdaptiveQuality(this.graphics.quality);
+  private planned?: PlannedKit;
+  maxPixelRatio = userSettings.maxPixelRatio ?? profiles[this.adaptive.active].dpr;
+  maxFps = userSettings.maxFps ?? profiles[this.adaptive.active].fps;
   frameClock: number | null = null; // paces frames for the cap (ms)
 
   blocker: HTMLElement;
@@ -447,6 +458,11 @@ export class Game {
       bloomPass.strength = 0.35;
       bloomPass.radius = 1;
     }
+    const sizeBloom = bloomPass.setSize.bind(bloomPass);
+    bloomPass.setSize = (w, h) => {
+      const scale = profiles[this.adaptive.active].bloom;
+      sizeBloom(Math.max(32, w * scale), Math.max(32, h * scale));
+    };
     this.composer.addPass(bloomPass);
     if (new URLSearchParams(location.search).get('gpuProfile') === '1') {
       profileComposer(
@@ -560,6 +576,9 @@ export class Game {
       time: this.assets.time,
     };
 
+    this.planned = world.planned;
+    this.updateDetail();
+    this.bindGraphics();
     // Only the local isolation benchmark can pause the world and alter passes.
     if (import.meta.env.MODE === 'isolate') {
       this.timeScale = 0;
@@ -831,6 +850,17 @@ export class Game {
     let delta = null;
     if (now !== undefined && this.lastFrameTime !== null) delta = (now - this.lastFrameTime) / 1000;
     if (now !== undefined) this.lastFrameTime = now;
+    const previousProfile = this.adaptive.active;
+    if (
+      delta !== null &&
+      this.adaptive.sample(document.hidden ? 0 : delta, this.maxFps, this.graphics.dynamic)
+    ) {
+      if (previousProfile !== this.adaptive.active) this.applyProfile();
+      else {
+        this.setMaxPixelRatio(this.maxPixelRatio);
+        this.showGraphics();
+      }
+    }
     const k = frameScale(delta);
     delta = k / 60;
     const worldK = k * this.timeScale;
@@ -961,22 +991,97 @@ export class Game {
     return environments[id];
   }
 
+  private updateDetail() {
+    if (!this.planned) return;
+    const detail = profiles[this.adaptive.active].detail;
+    this.planned.detailScale = detail;
+    this.planned.material.facade.detailScale.value = detail;
+  }
+
+  private bindGraphics() {
+    const controls = document.getElementById('graphics')!;
+    controls.addEventListener('click', (event) => event.stopPropagation());
+    controls.addEventListener('wheel', (event) => event.stopPropagation());
+    document.addEventListener('keydown', (event) => {
+      if (event.code !== 'KeyG' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.target instanceof HTMLElement && event.target.closest('.lil-gui')) return;
+      if (!this.blocker.classList.contains('hide')) {
+        hideOverlay();
+        return;
+      }
+      if (this.controls.isLocked) this.controls.unlock();
+      this.showGraphics();
+      showPaused(this.settings.mode);
+    });
+    const select = document.querySelector<HTMLSelectElement>('#quality')!;
+    const dynamic = document.querySelector<HTMLInputElement>('#dynamic')!;
+
+    select.onchange = () => this.chooseQuality(select.value as Quality);
+    dynamic.onchange = () => this.chooseDynamic(dynamic.checked);
+    this.showGraphics();
+  }
+
+  private showGraphics() {
+    document.querySelector<HTMLSelectElement>('#quality')!.value = this.graphics.quality;
+    document.querySelector<HTMLInputElement>('#dynamic')!.checked = this.graphics.dynamic;
+    document.getElementById('graphicsInfo')!.textContent =
+      this.adaptive.active +
+      ' · ' +
+      this.canvas.width +
+      ' × ' +
+      this.canvas.height +
+      ' · ' +
+      (this.maxFps ? this.maxFps + ' FPS cap' : 'uncapped');
+  }
+
+  chooseQuality(quality: Quality) {
+    this.graphics.quality = quality;
+    this.adaptive = new AdaptiveQuality(quality);
+    saveGraphics(this.graphics);
+    this.applyProfile();
+  }
+
+  chooseDynamic(enabled: boolean) {
+    this.graphics.dynamic = enabled;
+    saveGraphics(this.graphics);
+    if (!enabled) {
+      this.adaptive.scale = 1;
+      this.setMaxPixelRatio(this.maxPixelRatio);
+    }
+    this.showGraphics();
+  }
+
+  private applyProfile() {
+    const profile = profiles[this.adaptive.active];
+    this.updateDetail();
+    this.maxFps = userSettings.maxFps ?? profile.fps;
+    this.setMaxPixelRatio(userSettings.maxPixelRatio ?? profile.dpr);
+    this.showGraphics();
+  }
+
   // event listener callbacks
 
   onWindowResize(): void {
     const width = window.innerWidth;
     const height = window.innerHeight;
 
+    if (this.pixelRatio() !== this.renderer.getPixelRatio()) this.setMaxPixelRatio(this.maxPixelRatio);
     this.renderer.setSize(width, height);
     this.composer.setSize(width, height);
     this.updateFxaaResolution();
 
     this.player.onWindowResize();
+    this.showGraphics();
   }
 
   // the device pixel ratio rendered: capped (maxPixelRatio), then scaled
   pixelRatio(): number {
-    return Math.min(window.devicePixelRatio, this.maxPixelRatio) * this.settings.renderScaling;
+    const ratio = Math.min(window.devicePixelRatio, this.maxPixelRatio) * this.settings.renderScaling;
+    const manual = userSettings.maxPixelRatio !== undefined || userSettings.renderScaling !== undefined;
+    return (
+      (manual ? ratio : cappedRatio(this.adaptive.active, window.innerWidth, window.innerHeight, ratio)) *
+      this.adaptive.scale
+    );
   }
 
   // dev panel: change the pixel ratio cap while running
@@ -1016,6 +1121,9 @@ export class Game {
   }
   onControlsUnlock(): void {
     this.playerController.enabled = false;
-    if (this.uiOnUnfocus) showPaused(this.settings.mode);
+    if (this.uiOnUnfocus) {
+      this.showGraphics();
+      showPaused(this.settings.mode);
+    }
   }
 }

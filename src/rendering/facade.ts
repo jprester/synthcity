@@ -54,6 +54,7 @@ export interface FacadeMaterial extends MeshStandardMaterial {
     night: { value: number };
     debug: { value: number };
     detail: { value: number };
+    detailScale: { value: number };
   };
 }
 
@@ -62,7 +63,7 @@ const SIGN_SPILL = 3;
 
 const common = /* glsl */ `
   uniform float uTime, uRecessScale, uInteriorDepth, uOccupancy, uGlassRoughness;
-  uniform float uWindowGain, uNight, uDebug, uDetail;
+  uniform float uWindowGain, uNight, uDebug, uDetail, uDetailScale;
   uniform sampler2D tInteriors, tMetal, tConcrete, tRoof;
   uniform vec3 uPalette[${PALETTES.length * 4}];
   flat varying float vRole;
@@ -507,7 +508,7 @@ const surfaces = /* glsl */ `
     float apertureA = apertureF;
     vec3 meanAlbedo = mix(mix(frameC, spandrelC, .6), tint * .02, apertureA);
 
-    float near = 1. - smoothstep(.06, .3, pix);
+    float near = 1. - smoothstep(.06, .3, pix / uDetailScale);
     float far = smoothstep(pitch * .45, pitch * 1.2, pix);
     if (uDetail > -.5) {
       near = uDetail > 1.5 ? 1. : 0.;
@@ -923,6 +924,7 @@ export function createFacadeMaterial(
     night: { value: night ? 1 : 0 },
     debug: { value: 0 },
     detail: { value: -1 },
+    detailScale: { value: 1 },
   };
   const u = material.facade;
   material.onBeforeCompile = (shader) => {
@@ -936,6 +938,7 @@ export function createFacadeMaterial(
       uNight: u.night,
       uDebug: u.debug,
       uDetail: u.detail,
+      uDetailScale: u.detailScale,
       tInteriors: { value: textures.interiors },
       tMetal: { value: textures.metal },
       tConcrete: { value: textures.concrete },

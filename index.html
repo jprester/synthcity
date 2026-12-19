@@ -19,6 +19,20 @@
         <div id="bootBar"><div id="bootProgress"></div></div>
         <div id="bootStatus">loading the city</div>
         <div id="bootHint"></div>
+        <section id="graphics" aria-label="Graphics settings">
+          <label
+            >Graphics
+            <select id="quality">
+              <option value="auto">Auto</option>
+              <option value="performance">Performance</option>
+              <option value="balanced">Balanced</option>
+              <option value="high">High</option>
+              <option value="cinematic">Cinematic</option>
+            </select>
+          </label>
+          <label>Dynamic resolution <input type="checkbox" id="dynamic" /></label>
+          <output id="graphicsInfo"></output>
+        </section>
       </div>
     </div>
 

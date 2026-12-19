@@ -322,7 +322,7 @@ class PlannedInstance {
     _rotation.setFromAxisAngle(_up, (o.rotation * Math.PI) / 180);
     _scale.set(1, 1, 1);
     this.matrix.compose(_position, _rotation, _scale);
-    this.detail = this.distance() < NEAR ? 1 : 0;
+    this.detail = this.distance() < NEAR * kit.detailScale ? 1 : 0;
     this.handle = context.instances.add(kit.geometry(o, this.detail), kit.material, this.matrix, o.variation);
     this.proxy = new Mesh(kit.collision(o), kit.material);
     this.proxy.matrixAutoUpdate = false;
@@ -335,7 +335,7 @@ class PlannedInstance {
     return Math.hypot(p.x - this.o.x, p.z - this.o.z);
   }
   update(): void {
-    const d = this.distance();
+    const d = this.distance() / this.context.planned!.detailScale;
     const want: 0 | 1 = d < NEAR ? 1 : d > FAR ? 0 : this.detail;
     if (want === this.detail) return;
     const { instances, planned } = this.context;

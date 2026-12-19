@@ -45,6 +45,7 @@ export function loadArchitectureTextures(path: string, anisotropy = 8): Promise<
 }
 
 export class PlannedKit {
+  detailScale = 1;
   readonly material: FacadeMaterial;
   private plans = new Map<string, BuildingPlan>();
   private geometries = new Map<string, BufferGeometry>();

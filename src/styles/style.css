@@ -171,3 +171,46 @@ body {
   background-repeat: repeat;
   backdrop-filter: blur(10px);
 }
+
+#graphics {
+  display: none;
+  margin: 1.4rem auto 0;
+  max-width: 20rem;
+  padding: 1rem;
+  background: #04111be6;
+  border-top: 1px solid #65ceda66;
+  font-size: 0.85rem;
+  color: #ceebf4;
+  text-shadow: none;
+  cursor: default;
+}
+#blocker.paused #graphics {
+  display: grid;
+  gap: 0.8rem;
+}
+#graphics label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#graphics select {
+  font: inherit;
+  background: #0e2634;
+  border: 1px solid #488394;
+  padding: 0.35rem;
+  color: #90faff;
+}
+#graphics input {
+  accent-color: #00fff7;
+  width: 1rem;
+  height: 1rem;
+}
+#graphicsInfo {
+  color: #8fb4c8;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+}
+#blocker.paused {
+  overflow: auto;
+  align-items: safe center;
+}

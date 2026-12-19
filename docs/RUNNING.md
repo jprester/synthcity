@@ -13,6 +13,23 @@ The city launches as soon as it has loaded; there is no boot screen. Click the c
 
 The default is SynthCity 2.0: planned buildings from the generated families, chosen by district, in the Cinematic look. `architecture=legacy` brings back the original tower models and `look=classic` the original night treatment.
 
+## Graphics
+
+Press **G** to open or close graphics settings during autopilot. During manual flight, **Esc** opens the pause overlay in production. Click the scene to take control again. The dev panel also has a Performance folder. The browser remembers changes to the quality preset and dynamic resolution on this device when local storage is available.
+
+| Preset      | FPS cap | Rendering limit | Bloom width relative to High | Near building detail distance |
+| ----------- | ------: | --------------- | ---------------------------: | ----------------------------: |
+| Performance |      30 | 0.92 MP, DPR 1  |                          50% |                         143 m |
+| Balanced    |      60 | 1.44 MP, DPR 1  |                          75% |                         208 m |
+| High        |      60 | DPR 1.25        |                         100% |                         260 m |
+| Cinematic   |      60 | DPR 1.5         |                         100% |                         364 m |
+
+**Auto** is the initial preference. It starts at High, warms up for two seconds, then measures three seconds of rendered frames. Below 65% of target it selects Performance, below 90% it selects Balanced, otherwise it stays at High. Selecting Auto again after a manual choice repeats the measurement. Cinematic is manual only.
+
+**Dynamic resolution** is off by default. It scales width and height in 10% steps between 70% and 100% of the preset resolution. It steps down after two seconds below 85% of target and recovers after three healthy two-second windows. Target is the frame cap up to 60 FPS, or 60 for uncapped rendering. Weather, traffic, collision and city generation are unchanged.
+
+Use `?quality=performance`, `balanced`, `high`, `cinematic` or `auto` to override the saved preset. A preset link starts with dynamic resolution off unless it includes `&dynamic=1`. Explicit `fps`, `dpr` and `scale` values take precedence. Manual `dpr` or `scale` bypasses the preset pixel budget. Without an explicit preset, manually tuned URLs, held launches and the architecture lab default to fixed High for reproducibility.
+
 ## Ready-made links (dev server)
 
 Every link mutes the audio. Drop `&music=0&sfx=0` to hear the radio.
@@ -86,7 +103,7 @@ To find a spot of your own, turn on `stats=1`, fly there, and copy the position 
 - **Sky and fog → ground mist**.
 - Set **time scale** to 0 to freeze the world (rain, steam, wiper) and inspect a detail.
 - **Launch** relaunches with another seed, mode, look or rain amount.
-- Panel changes are temporary. **copy values** puts them on the clipboard.
+- Panel changes are temporary except for quality and dynamic resolution. **copy values** puts them on the clipboard.
 
 ## Checks
 
@@ -113,3 +130,7 @@ npm run perf -- --isolate 1 --rain 1 --width 1280 --height 720
 ```
 
 This separate benchmark build freezes world time and video ads at the starting view. It reports the median and four samples in milliseconds per composer render. Each sample drains the GPU once after a batch of twelve renders. The full row includes every enabled pass. Other rows bypass one effect at a time. The rain row groups streaks and windscreen drops, and rooms forces the mid-distance facade shader. Differences include downstream interactions and cannot be summed. Use ordinary drive runs for actual FPS, including simulation, streaming and presentation.
+
+### Sharing with lower-powered devices
+
+Start with [Performance](http://localhost:5173/?quality=performance&mode=drive&seed=9746&music=0&sfx=0) for integrated graphics or [Auto with dynamic resolution](http://localhost:5173/?quality=auto&dynamic=1&mode=drive&seed=9746&music=0&sfx=0) for mixed hardware. Replace the localhost origin with the deployed site when sharing. Leave rain off for more headroom.

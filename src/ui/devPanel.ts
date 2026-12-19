@@ -1,8 +1,9 @@
+import { choices, type Quality } from '../graphics.ts';
 // Dev tweak panel (lil-gui) for checking effects and environment setups by
 // hand. Loaded lazily by Game when enabled: on under `npm run dev`, forced with
 // ?gui=1 or ?gui=0.
 //
-// Changes are live and temporary. Every control starts from the value the game
+// Changes are live and temporary except for saved graphics preferences. Every control starts from the value the game
 // set, so "reset" returns to the art direction; "copy values" puts the current
 // values on the clipboard (and the console) to carry over into the code.
 
@@ -130,10 +131,21 @@ export function createDevPanel(game: Game): GUI {
 
   const perf = gui.addFolder('Performance');
   perf
+    .add(game.graphics, 'quality', choices)
+    .name('quality')
+    .listen()
+    .onChange((value: Quality) => game.chooseQuality(value));
+  perf
+    .add(game.graphics, 'dynamic')
+    .name('dynamic resolution')
+    .listen()
+    .onChange((on: boolean) => game.chooseDynamic(on));
+  perf
     .add(game, 'maxPixelRatio', 0.5, 3, 0.05)
     .name('max pixel ratio')
+    .listen()
     .onChange((v: number) => game.setMaxPixelRatio(v));
-  perf.add(game, 'maxFps', { '30': 30, '60': 60, '120': 120, unlimited: 0 }).name('max fps');
+  perf.add(game, 'maxFps', { '30': 30, '60': 60, '120': 120, unlimited: 0 }).name('max fps').listen();
 
   /*----- post-processing -----*/
 

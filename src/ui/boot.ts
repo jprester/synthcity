@@ -5,10 +5,9 @@
 import type { Mode } from '../settings.ts';
 
 const HINTS: Record<Mode, string> = {
-  drive:
-    'mouse steers · w boost · s brake · space autopilot\nwheel zoom · ] next song · p pause music · +/- volume',
+  drive: 'mouse steers · w boost · s brake · space autopilot\nwheel zoom · ] next · p pause · +/- volume',
   freeroam:
-    'w a s d move · r/f height · shift faster · mouse looks\nwheel zoom · ] next song · p pause music · +/- volume',
+    'w a s d move · r/f height · shift faster · mouse looks\nwheel zoom · ] next · p pause · +/- volume',
 };
 
 const $ = (id: string) => document.getElementById(id);
@@ -32,7 +31,7 @@ export function showPaused(mode: Mode): void {
   blocker.classList.remove('hide');
   setBootStatus('click to take control');
   const hint = $('bootHint');
-  if (hint) hint.textContent = HINTS[mode] + '\nesc releases the mouse';
+  if (hint) hint.textContent = HINTS[mode] + '\nesc releases the mouse · g toggles graphics';
 }
 
 export function hideOverlay(): void {
