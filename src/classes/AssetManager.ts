@@ -26,7 +26,7 @@ import type { Seed } from '../hash.ts';
 import type { BufferGeometry, Group, Material, Mesh, Texture } from 'three';
 import type { Environment } from '../Game.ts';
 import { CELL_SIZE } from '../generation/world.ts';
-import { MODELS, TEXTURES } from '../assets/manifest.ts';
+import type { launchAssets } from '../assets/manifest.ts';
 import { fadeTraffic } from '../rendering/vehicles.ts';
 import { useInstanceArt } from '../rendering/adArt.ts';
 import { beamMaterial, hologramMaterial, useHologramShading } from '../rendering/hologram.ts';
@@ -38,7 +38,7 @@ const NEW_BUILDING_IDS = ['11', '12', '13'];
 // the geometry of an OBJ file's first mesh
 const firstGeometry = (obj: Group): BufferGeometry => (obj.children[0] as Mesh).geometry;
 
-// Loads every texture and model and creates the materials, keyed by name.
+// Loads the selected textures and models and creates the materials, keyed by name.
 class AssetManager {
   path = '';
   environment: Environment;
@@ -72,7 +72,7 @@ class AssetManager {
     this.path = path;
   }
 
-  load(): void {
+  load({ textures, models }: ReturnType<typeof launchAssets>): void {
     console.log('AssetManager: Loading assets');
 
     /*----- loaders -----*/
@@ -92,8 +92,8 @@ class AssetManager {
     this.textureLoader = new TextureLoader(this.loadingManager);
     this.objLoader = new OBJLoader(this.loadingManager);
 
-    for (const entry of TEXTURES) this.loadTexture(entry);
-    for (const entry of MODELS) this.loadModel(entry);
+    for (const entry of textures) this.loadTexture(entry);
+    for (const entry of models) this.loadModel(entry);
 
     // generated geometry
     this.models['ground'] = new PlaneGeometry(CELL_SIZE, CELL_SIZE);
@@ -210,67 +210,78 @@ class AssetManager {
     };
     this.materials['ground'].customProgramCacheKey = () => 'ground-signs';
 
-    this.materials['spinner_interior'] = new MeshStandardMaterial({
-      map: this.getTexture('spinner_interior'),
-      normalMap: this.getTexture('spinner_interior_norm'),
-      aoMap: this.getTexture('spinner_interior_ao'),
-      aoMapIntensity: 1,
-      roughness: 0.6,
-      metalness: 0,
-      emissive: 0xffffff,
-      emissiveMap: this.getTexture('spinner_interior_em'),
-      emissiveIntensity: 0.1,
-    });
-    this.materials['spinner_exterior'] = new MeshPhongMaterial({
-      map: this.getTexture('spinner_exterior'),
-      shininess: 0,
-    });
+    if (this.textures.spinner_interior) {
+      this.materials['spinner_interior'] = new MeshStandardMaterial({
+        map: this.getTexture('spinner_interior'),
+        normalMap: this.getTexture('spinner_interior_norm'),
+        aoMap: this.getTexture('spinner_interior_ao'),
+        aoMapIntensity: 1,
+        roughness: 0.6,
+        metalness: 0,
+        emissive: 0xffffff,
+        emissiveMap: this.getTexture('spinner_interior_em'),
+        emissiveIntensity: 0.1,
+      });
+      this.materials['spinner_exterior'] = new MeshPhongMaterial({
+        map: this.getTexture('spinner_exterior'),
+        shininess: 0,
+      });
+    }
 
-    this.materials['spinner_windows_advanced'] = new MeshPhysicalMaterial({
-      color: 0xffffff,
-      transparent: false,
-      opacity: 1,
-      roughness: 0.5,
-      roughnessMap: this.getTexture('spinner_windows_rough'),
-      metalness: 0,
-      reflectivity: 1, //0.5
-      transmission: 1,
-      transmissionMap: this.getTexture('spinner_windows_trans'),
-      thickness: 0.01,
-      normalMap: this.getTexture('spinner_windows_norm'),
-    });
+    if (this.textures.spinner_windows_rough) {
+      this.materials['spinner_windows_advanced'] = new MeshPhysicalMaterial({
+        color: 0xffffff,
+        transparent: false,
+        opacity: 1,
+        roughness: 0.5,
+        roughnessMap: this.getTexture('spinner_windows_rough'),
+        metalness: 0,
+        reflectivity: 1, //0.5
+        transmission: 1,
+        transmissionMap: this.getTexture('spinner_windows_trans'),
+        thickness: 0.01,
+        normalMap: this.getTexture('spinner_windows_norm'),
+      });
+    }
 
-    this.materials['spinner_windows_simple'] = new MeshStandardMaterial({
-      color: 0x808080,
-      transparent: true,
-      opacity: 0.1,
-      envMap: this.getTexture('env_night_windshield'),
-      roughness: 0,
-      metalness: 1,
-      normalMap: this.getTexture('spinner_windows_norm'),
-      blending: AdditiveBlending,
-    });
+    if (this.textures.env_night_windshield) {
+      this.materials['spinner_windows_simple'] = new MeshStandardMaterial({
+        color: 0x808080,
+        transparent: true,
+        opacity: 0.1,
+        envMap: this.getTexture('env_night_windshield'),
+        roughness: 0,
+        metalness: 1,
+        normalMap: this.getTexture('spinner_windows_norm'),
+        blending: AdditiveBlending,
+      });
+    }
 
-    this.materials['cars'] = new MeshPhongMaterial({
-      map: this.getTexture('cars'),
-      emissive: 0xffffff,
-      emissiveMap: this.getTexture('cars_em'),
-      emissiveIntensity: 1.0,
-      side: DoubleSide,
-    });
-    this.materials['cars'].onBeforeCompile = fadeTraffic;
+    if (this.textures.cars) {
+      this.materials['cars'] = new MeshPhongMaterial({
+        map: this.getTexture('cars'),
+        emissive: 0xffffff,
+        emissiveMap: this.getTexture('cars_em'),
+        emissiveIntensity: 1.0,
+        side: DoubleSide,
+      });
+      this.materials['cars'].onBeforeCompile = fadeTraffic;
+    }
 
-    this.materials['storefronts'] = new MeshPhongMaterial({
-      map: this.getTexture('storefronts'),
-      emissive: 0xffffff,
-      emissiveMap: this.getTexture('storefronts_em'),
-      emissiveIntensity: this.storefrontsEmissiveIntensity,
-      shininess: 0,
-    });
+    if (this.textures.storefronts) {
+      this.materials['storefronts'] = new MeshPhongMaterial({
+        map: this.getTexture('storefronts'),
+        emissive: 0xffffff,
+        emissiveMap: this.getTexture('storefronts_em'),
+        emissiveIntensity: this.storefrontsEmissiveIntensity,
+        shininess: 0,
+      });
+    }
 
     // Match floor density across tiles with different numbers of source rows.
     // Only V repeats, so the two atlas halves stay separate.
     const facade = (key: string, repeats: number) => {
+      if (!this.textures[key]) return;
       for (const suffix of ['', '_em', '_surface']) {
         this.getTexture(key + suffix).repeat.y = repeats;
       }
@@ -288,100 +299,106 @@ class AssetManager {
     repeats.forEach((v, i) => facade('building_' + this.padNumber(i + 1), v));
     facade('mega_building_01', 1);
 
-    // wall signs: one material per art atlas; each sign instance samples its
-    // own art rectangle (src/rendering/adArt.ts). Emission only: a black diffuse colour keeps the
-    // district lights from washing every panel in their colour. Every sign
-    // is an opaque board, neon too: drawn additively, a neon sign let the
-    // wall, its windows or the skyline behind show through its dark ground,
-    // which read as a reflection. A depth
-    // bias keeps every sign in front of its wall at any distance (the wall is
-    // within the depth buffer's error far away, and the two flickered).
-    for (const key of ['ads_neon', 'ads_posters', 'ads_screens']) {
-      const material = (this.materials[key] = new MeshPhongMaterial({
+    if (this.textures.ads_neon) {
+      // wall signs: one material per art atlas; each sign instance samples its
+      // own art rectangle (src/rendering/adArt.ts). Emission only: a black diffuse colour keeps the
+      // district lights from washing every panel in their colour. Every sign
+      // is an opaque board, neon too: drawn additively, a neon sign let the
+      // wall, its windows or the skyline behind show through its dark ground,
+      // which read as a reflection. A depth
+      // bias keeps every sign in front of its wall at any distance (the wall is
+      // within the depth buffer's error far away, and the two flickered).
+      for (const key of ['ads_neon', 'ads_posters', 'ads_screens']) {
+        const material = (this.materials[key] = new MeshPhongMaterial({
+          color: 0x000000,
+          specular: 0x000000,
+          emissive: 0xffffff,
+          emissiveMap: this.getTexture(key),
+          emissiveIntensity: this.signsEmissiveIntensity,
+          blending: NormalBlending,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -4,
+          // an opaque panel takes the haze like the wall it hangs on
+          fog: true,
+        }));
+        useInstanceArt(material, this.time);
+      }
+    }
+
+    if (this.textures.ads_large_01) {
+      // ads large
+      for (let i = 0; i < 5; i++) {
+        const id = this.padNumber(i + 1);
+        this.materials['ads_large_' + id] = new MeshPhongMaterial({
+          // map: this.getTexture('ads_large_'+id),
+          emissive: 0xffffff,
+          emissiveMap: this.getTexture('ads_large_' + id),
+          emissiveIntensity: this.adsEmissiveIntensity,
+          blending: AdditiveBlending,
+          fog: false,
+          side: DoubleSide,
+        });
+      }
+
+      // smoke
+      for (let i = 0; i < 3; i++) {
+        const id = this.padNumber(i + 1);
+        this.materials['smoke_' + id] = new MeshPhongMaterial({
+          alphaMap: this.getTexture('smoke_' + id),
+          color: 0xffffff,
+          shininess: 0,
+          specular: 0x000000,
+          blending: AdditiveBlending,
+          depthWrite: false,
+          transparent: false,
+        });
+      }
+
+      // spotlights
+      for (let i = 0; i < 4; i++) {
+        const id = this.padNumber(i + 1);
+        this.materials['spotlight_' + id] = new MeshPhongMaterial({
+          alphaMap: this.getTexture('spotlight_' + id),
+          color: 0xffffff,
+          shininess: 0,
+          specular: 0x000000,
+          blending: AdditiveBlending,
+          depthWrite: false,
+          transparent: false,
+        });
+      }
+
+      // rooftop toppers: the large ad materials with hologram shading
+      for (let i = 0; i < 5; i++) {
+        const id = this.padNumber(i + 1);
+        const material = (this.materials['hologram_large_' + id] = this.materials['ads_large_' + id].clone());
+        useHologramShading(material, this.time);
+      }
+
+      // hologram projections (src/rendering/hologram.ts), from the picture atlases
+      for (const atlas of ['posters', 'screens']) {
+        this.materials['hologram_' + atlas] = hologramMaterial(this.getTexture('ads_' + atlas), this.time);
+      }
+      this.materials.hologram_beam = beamMaterial(this.time);
+    }
+
+    if (this.textures.ads_videos) {
+      // video ads: like the other wall signs (created last, to keep material ids)
+      const videos = (this.materials['ads_videos'] = new MeshPhongMaterial({
         color: 0x000000,
         specular: 0x000000,
         emissive: 0xffffff,
-        emissiveMap: this.getTexture(key),
+        emissiveMap: this.getTexture('ads_videos'),
         emissiveIntensity: this.signsEmissiveIntensity,
         blending: NormalBlending,
         polygonOffset: true,
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -4,
-        // an opaque panel takes the haze like the wall it hangs on
         fog: true,
       }));
-      useInstanceArt(material, this.time);
+      useInstanceArt(videos, this.time);
     }
-
-    // ads large
-    for (let i = 0; i < 5; i++) {
-      const id = this.padNumber(i + 1);
-      this.materials['ads_large_' + id] = new MeshPhongMaterial({
-        // map: this.getTexture('ads_large_'+id),
-        emissive: 0xffffff,
-        emissiveMap: this.getTexture('ads_large_' + id),
-        emissiveIntensity: this.adsEmissiveIntensity,
-        blending: AdditiveBlending,
-        fog: false,
-        side: DoubleSide,
-      });
-    }
-
-    // smoke
-    for (let i = 0; i < 3; i++) {
-      const id = this.padNumber(i + 1);
-      this.materials['smoke_' + id] = new MeshPhongMaterial({
-        alphaMap: this.getTexture('smoke_' + id),
-        color: 0xffffff,
-        shininess: 0,
-        specular: 0x000000,
-        blending: AdditiveBlending,
-        depthWrite: false,
-        transparent: false,
-      });
-    }
-
-    // spotlights
-    for (let i = 0; i < 4; i++) {
-      const id = this.padNumber(i + 1);
-      this.materials['spotlight_' + id] = new MeshPhongMaterial({
-        alphaMap: this.getTexture('spotlight_' + id),
-        color: 0xffffff,
-        shininess: 0,
-        specular: 0x000000,
-        blending: AdditiveBlending,
-        depthWrite: false,
-        transparent: false,
-      });
-    }
-
-    // rooftop toppers: the large ad materials with hologram shading
-    for (let i = 0; i < 5; i++) {
-      const id = this.padNumber(i + 1);
-      const material = (this.materials['hologram_large_' + id] = this.materials['ads_large_' + id].clone());
-      useHologramShading(material, this.time);
-    }
-
-    // hologram projections (src/rendering/hologram.ts), from the picture atlases
-    for (const atlas of ['posters', 'screens']) {
-      this.materials['hologram_' + atlas] = hologramMaterial(this.getTexture('ads_' + atlas), this.time);
-    }
-    this.materials.hologram_beam = beamMaterial(this.time);
-
-    // video ads: like the other wall signs (created last, to keep material ids)
-    const videos = (this.materials['ads_videos'] = new MeshPhongMaterial({
-      color: 0x000000,
-      specular: 0x000000,
-      emissive: 0xffffff,
-      emissiveMap: this.getTexture('ads_videos'),
-      emissiveIntensity: this.signsEmissiveIntensity,
-      blending: NormalBlending,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -4,
-      fog: true,
-    }));
-    useInstanceArt(videos, this.time);
 
     // commercial towers (after the videos, to keep material ids), and red beacons
     NEW_BUILDING_IDS.forEach((id, i) => facade('building_' + id, [2.1, 1.8, 1.9][i]));
@@ -399,6 +416,7 @@ class AssetManager {
   setBuildingHues(seed: Seed): void {
     for (let i = 0; i < 10 + NEW_BUILDING_IDS.length; i++) {
       const id = this.padNumber(i + 1);
+      if (!this.materials['building_' + id]) continue;
       // Window light per material: mostly warm white, some cool white.
       const h = hashFloat(seed, i, 'building-hue');
       const hue = h < 0.75 ? 0.06 + 0.07 * (h / 0.75) : 0.55 + 0.08 * ((h - 0.75) / 0.25);

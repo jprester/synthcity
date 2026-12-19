@@ -4,6 +4,8 @@
 // To add an asset, add an entry here; materials that use it are created in
 // AssetManager.createMaterials. Entries load in list order.
 
+import type { UserSettings } from '../settings.ts';
+
 export interface TextureEntry {
   key: string;
   file: string;
@@ -113,3 +115,33 @@ export const MODELS: ModelEntry[] = [
   ...GENERATED_BIG.map((key) => ({ key, file: `models/${key}.obj`, collides: true })),
   ...GENERATED_BIG.map((key) => ({ key: `${key}_lights`, file: `models/${key}_lights.obj` })),
 ];
+
+// A launch fixes the scene, camera and environment until the next reload.
+// Keep manifest order so the materials that survive retain their relative order.
+export function launchAssets(settings: UserSettings): { textures: TextureEntry[]; models: ModelEntry[] } {
+  const lab = settings.scene === 'architecture-lab';
+  const legacy = !lab && settings.architecture === 'legacy';
+  const reference = lab && settings.lab?.reference === 'legacy';
+  const traffic = !lab || settings.lab?.traffic === true;
+  const drive = settings.mode !== 'freeroam';
+  const advanced = settings.windshieldShader === 'advanced';
+  const sky = settings.environment === 'day' ? 'sky_day' : settings.cinematic ? null : 'sky_night';
+
+  const textures = TEXTURES.filter(({ key }) => {
+    if (key.startsWith('sky_')) return key === sky;
+    if (key === 'env_night_windshield') return drive && !advanced;
+    if (key === 'spinner_windows_trans' || key === 'spinner_windows_rough') return drive && advanced;
+    if (key.startsWith('spinner_')) return drive;
+    if (key === 'cars' || key === 'cars_em') return traffic;
+    if (key === 'ground' || key === 'ground_em' || key === 'env_night') return true;
+    if (reference && (key === 'roof_panels' || key.startsWith('building_01'))) return true;
+    if (legacy) return true;
+    return !lab && ['ads_neon', 'ads_posters', 'ads_screens', 'ads_videos'].includes(key);
+  });
+  const models = MODELS.filter(({ key }) => {
+    if (key === 'spinner' || key === 'spinner_windows') return drive;
+    if (key.startsWith('car_')) return traffic;
+    return legacy || (reference && key === 'skyscraper_01');
+  });
+  return { textures, models };
+}

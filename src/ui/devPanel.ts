@@ -225,8 +225,10 @@ export function createDevPanel(game: Game): GUI {
 
   const glow = gui.addFolder('Glow');
   const emissive = (label: string, pattern: RegExp, max: number) => {
+    const materials = materialsMatching(assets, pattern);
+    if (!materials.length) return;
     const group = groupProxy(
-      materialsMatching(assets, pattern),
+      materials,
       (m) => m.emissiveIntensity,
       (m, v) => void (m.emissiveIntensity = v),
     );
@@ -239,8 +241,10 @@ export function createDevPanel(game: Game): GUI {
   emissive('ground', /^ground$/, 2);
   emissive('traffic', /^cars$/, 3);
   const brightness = (label: string, pattern: RegExp) => {
+    const materials = materialsMatching(assets, pattern);
+    if (!materials.length) return;
     const group = groupProxy(
-      materialsMatching(assets, pattern),
+      materials,
       (m) => m.color.r,
       (m, v) => void m.color.setScalar(v),
     );

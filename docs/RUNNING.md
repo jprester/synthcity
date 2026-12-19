@@ -9,6 +9,8 @@ npm run dev          # http://localhost:5173 (with the tweak panel)
 
 To try the production build instead: `npm run build && npm run preview` (http://localhost:4173, no panel unless you add `gui=1`).
 
+Startup loads assets for the selected scene. The default city skips legacy building models and facade maps. Freeroam skips the cockpit, and Drive loads only the selected windshield. The lab skips city advertising and can skip traffic with `traffic=0`. Adding `reference=legacy` loads just the comparison tower and its maps. Changing these options requires a relaunch. Graphics presets can still change in flight.
+
 The city launches as soon as it has loaded; there is no boot screen. Click the canvas to grab the mouse and start the audio. Press Esc to release the mouse (and pause).
 
 The default is SynthCity 2.0: planned buildings from the generated families, chosen by district, in the Cinematic look. `architecture=legacy` brings back the original tower models and `look=classic` the original night treatment.

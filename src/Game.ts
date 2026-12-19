@@ -72,6 +72,7 @@ import { ease, frameScale, paceFrame } from './classes/frameRate.ts';
 import { CITY_BLOCK_SIZE, ROAD_WIDTH, CELL_SIZE, createDistrictNoise } from './generation/world.ts';
 import { districtKindAt } from './generation/districts.ts';
 import type { Perlin } from './lib/perlin.js';
+import { launchAssets } from './assets/manifest.ts';
 import { userSettings } from './settings.ts';
 import type { EnvironmentName, Mode, StartView, WindshieldShader } from './settings.ts';
 import type { Seed } from './hash.ts';
@@ -233,7 +234,7 @@ export class Game {
     };
     this.assets = new AssetManager({ environment: this.environment, onLoad: done });
     this.assets.setPath('assets/');
-    this.assets.load();
+    this.assets.load(launchAssets(userSettings));
     if (planned) {
       loadArchitectureTextures('assets/')
         .then((textures) => {
@@ -381,8 +382,9 @@ export class Game {
       }
       // Glass must not replace the city's depth with the windshield's depth.
       // It still tests against the cockpit and keeps its existing shading.
-      this.assets.getMaterial('spinner_windows_simple').depthWrite = false;
-      this.assets.getMaterial('spinner_windows_advanced').depthWrite = false;
+      if (mode === 'drive') {
+        this.assets.getMaterial('spinner_windows_' + this.settings.windshieldShader).depthWrite = false;
+      }
       if (this.settings.rain > 0) {
         // Reflections first, so they show the city without the streaks.
         this.wet = new WetPass(
@@ -573,13 +575,14 @@ export class Game {
               this.environment.name === 'night',
             )
           : undefined,
-      architecture: cinematic
-        ? new ArchitectureKit(
-            this.assets.time,
-            (id) => this.assets.getMaterial('building_' + id) as MeshPhongMaterial,
-            this.assets.getTexture('env_night'),
-          )
-        : undefined,
+      architecture:
+        cinematic && !this.labTextures
+          ? new ArchitectureKit(
+              this.assets.time,
+              (id) => this.assets.getMaterial('building_' + id) as MeshPhongMaterial,
+              this.assets.getTexture('env_night'),
+            )
+          : undefined,
       roads: cinematic ? new RoadKit(this.settings.worldSeed, this.instances, this.assets.time) : undefined,
       vehicles:
         userSettings.architecture !== 'legacy' && cinematic ? new VehicleKit(this.assets.time) : undefined,
