@@ -15,6 +15,13 @@ export const SHOTS = [
     frames: [1],
   },
   {
+    name: 'block-infill',
+    mode: 'freeroam',
+    seed: 4217,
+    view: { alt: 265, at: '-1760,-81', yaw: 0, pitch: -61, fov: 52, rain: 0 },
+    frames: [2],
+  },
+  {
     name: 'skyline-9746',
     mode: 'freeroam',
     seed: 9746,

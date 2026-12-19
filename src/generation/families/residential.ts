@@ -3,8 +3,10 @@
 // over a row of shops. Stacked, asymmetric balcony columns with perforated or
 // railed fronts, curtains, plants and ochre shutters; slab edges, AC units
 // and drainpipes; an occasional planted sky terrace; water tanks, an access
-// room and a small garden on the roofs, a mast on the core.
+// room and a small garden on the roofs, a mast on the core. In the city,
+// lower apartment buildings occupy the rear half of the podium.
 
+import { podiumWings } from './infill.ts';
 import { intRange, lerpRange, weighted, type SurfaceRole } from '../buildingFamilies.ts';
 import {
   FACES,
@@ -342,6 +344,15 @@ export function planResidential(ctx: PlanContext): BuildingPlan {
     }
   }
 
+  // The main pair stands along the shop frontage. Build the rear terrace
+  // as a lower group, leaving daylight between it and the main slabs.
+  if (overrides.denseBlock)
+    podiumWings(
+      ctx,
+      { ...podium, z1: Math.min(slabA.z0, slabB.z0) - 7 },
+      shaftStart,
+      Math.min(14, Math.round(F * 0.57)),
+    );
   /*----- roofs -----*/
 
   plan.decks.push({ tier: (podiumTier ?? shops).id, rect: podium, y: podiumTop });

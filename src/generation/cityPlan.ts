@@ -56,7 +56,7 @@ export function cataloguePlan(seed: Seed, e: CatalogueEntry): BuildingPlan {
     width: PLAN_LOT,
     depth: PLAN_LOT,
     family: e.family,
-    overrides: { floors: HEIGHT_CLASSES[e.family][e.heightClass] },
+    overrides: { denseBlock: true, floors: HEIGHT_CLASSES[e.family][e.heightClass] },
   });
 }
 
@@ -124,9 +124,13 @@ export interface PlannedBuildingObject extends CatalogueEntry {
 
 export type PlannedBlockObject = PlannedBuildingObject | GroundObject | SignObject;
 
-// What stands on the block at corner (x, z), or null for an open plaza.
-const LOW_DISTRICTS = new Set<DistrictKind>(['residential', 'mixed']);
-const INFILL_MIX: Partial<Record<FamilyName, number>> = { cluster: 0.8, walkup: 0.1, arcade: 0.1 };
+// Even the quietest streets have buildings. Keep these valleys low.
+const INFILL_MIX: Partial<Record<FamilyName, number>> = {
+  cluster: 0.6,
+  walkup: 0.18,
+  arcade: 0.1,
+  midrise: 0.12,
+};
 
 // Landmarks are kept apart: each 3×3 group of blocks has one candidate block,
 // which becomes a landmark by its district's chance.
@@ -157,13 +161,11 @@ export function plannedBuildingAt(
   noise: Perlin,
   x: number,
   z: number,
-): { building: PlannedBuildingObject; district: DistrictStyle } | null {
+): { building: PlannedBuildingObject; district: DistrictStyle } {
   const h = (purpose: string) => hashFloat(seed, x, z, 'city:' + purpose);
   const district = districtStyleAt(noise, x, z);
   const density = districtAt(noise, x, z);
-  // half the empty lots of the low districts take a low cluster, walk-up or arcade
   const infill = density < district.emptyBelow;
-  if (infill && (!LOW_DISTRICTS.has(district.kind) || h('infill') >= 0.5)) return null;
   const landmark = !infill && isLandmark(seed, x, z, district.kind);
   const mix = infill ? INFILL_MIX : landmark ? LANDMARK_MIX[district.kind]! : FAMILY_MIX[district.kind];
   const shares = FAMILY_NAMES.map((f) => mix[f] ?? 0);
@@ -213,35 +215,32 @@ export function generatePlannedBlock(
   plans: (e: CatalogueEntry) => BuildingPlan,
 ): PlannedBlockObject[] {
   const objects: PlannedBlockObject[] = [];
-  const found = plannedBuildingAt(seed, noise, x, z);
-  if (found) {
-    const { building, district } = found;
-    objects.push(building);
-    const plan = plans(building);
-    const signs: SignObject[] = [];
-    const host = {
-      model: catalogueKey(building),
-      x: building.x,
-      z: building.z,
-      rotation: building.rotation,
-      scaleY: 1,
-    };
-    // a block without the district's ads roll keeps only its big screens;
-    // the shopping street always has ads, and three times the neon, and the
-    // small street buildings always have their shop signs
-    const shopping = plan.family === 'arcade';
-    const bannersOnly =
-      !shopping && !FABRIC.has(plan.family) && hashFloat(seed, x, z, 'city:ads') >= district.bigAdChance;
-    const style = shopping
-      ? {
-          ...district,
-          neonSigns: district.neonSigns * 3,
-          posterChance: Math.min(1, district.posterChance * 1.5),
-        }
-      : district;
-    placeSigns(signs, host, seed, style, bannersOnly, null, cachedSignWalls(plan), SIGN_SCALE);
-    objects.push(...signs);
-  }
+  const { building, district } = plannedBuildingAt(seed, noise, x, z);
+  objects.push(building);
+  const plan = plans(building);
+  const signs: SignObject[] = [];
+  const host = {
+    model: catalogueKey(building),
+    x: building.x,
+    z: building.z,
+    rotation: building.rotation,
+    scaleY: 1,
+  };
+  // a block without the district's ads roll keeps only its big screens;
+  // the shopping street always has ads, and three times the neon, and the
+  // small street buildings always have their shop signs
+  const shopping = plan.family === 'arcade';
+  const bannersOnly =
+    !shopping && !FABRIC.has(plan.family) && hashFloat(seed, x, z, 'city:ads') >= district.bigAdChance;
+  const style = shopping
+    ? {
+        ...district,
+        neonSigns: district.neonSigns * 3,
+        posterChance: Math.min(1, district.posterChance * 1.5),
+      }
+    : district;
+  placeSigns(signs, host, seed, style, bannersOnly, null, cachedSignWalls(plan), SIGN_SCALE);
+  objects.push(...signs);
   objects.push({
     kind: 'ground',
     model: 'ground',

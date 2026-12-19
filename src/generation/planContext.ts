@@ -229,6 +229,7 @@ export interface Bounds {
 }
 
 export interface PlanOverrides {
+  denseBlock?: boolean; // full-size city lot, as opposed to a standalone lab model
   floors?: number; // floors above the podium
   bayPitch?: number;
   recess?: number;

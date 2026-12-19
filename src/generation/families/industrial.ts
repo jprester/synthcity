@@ -36,7 +36,7 @@ export function planIndustrial(ctx: PlanContext): BuildingPlan {
 
   const lean = 7 + 4 * h('lean');
   const W = width - 2 * (lean + 1);
-  const D = Math.min(depth - 2 * (lean + 1), 60 + 16 * h('depth'));
+  const D = Math.min(depth - 2 * (lean + 1), (overrides.denseBlock ? 82 : 60) + 16 * h('depth'));
   const sw = 11 + 4 * h('spine-w');
   const sd = 14 + 6 * h('spine-d');
   const gap = 5 + 2.5 * h('slot-w');

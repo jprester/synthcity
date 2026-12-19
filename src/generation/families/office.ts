@@ -2,8 +2,9 @@
 // on a wider stone base. Fine vertical fins every bay and heavier ones on the
 // structural grid, an occasional louver belt, and a top that is either a
 // bright executive band or a dark plant screen. Some towers notch their
-// corners. A plaza with trees in front, plant and masts on a flat roof.
+// corners. City lots have a tree-lined approach framed by smaller offices.
 
+import { wing } from './infill.ts';
 import { intRange, lerpRange, weighted } from '../buildingFamilies.ts';
 import {
   FACES,
@@ -29,8 +30,10 @@ export function planOffice(ctx: PlanContext): BuildingPlan {
   const w = Math.min(lerpRange(narrow ? spec.narrowShaft : spec.broadShaft, h('shaft-w')), width - 30);
   const d = Math.min(w * (0.72 + 0.3 * h('shaft-d')), depth - 34);
   // pushed back on the lot, leaving a plaza at the front
-  const cx = (h('shaft-x') - 0.5) * (width - w - 30) * 0.5;
-  const cz = -(0.15 + 0.35 * h('shaft-z')) * ((depth - d - 30) / 2);
+  const cx = overrides.denseBlock ? 0 : (h('shaft-x') - 0.5) * (width - w - 30) * 0.5;
+  const cz = overrides.denseBlock
+    ? -depth / 2 + 12 + d / 2
+    : -(0.15 + 0.35 * h('shaft-z')) * ((depth - d - 30) / 2);
   const shaft: Rect = { x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2 };
   const baseOut = 3 + 4 * h('base-out');
   const base: Rect = inset(shaft, -baseOut);
@@ -323,6 +326,29 @@ export function planOffice(ctx: PlanContext): BuildingPlan {
     }
   }
 
+  if (overrides.denseBlock) {
+    const edge = width / 2 - 3,
+      front = depth / 2 - 4;
+    // Keep an approach through the street frontage to the tower's doors.
+    const door = base.x0 + plan.entrance.u;
+    const split = base.z1 + 13;
+    for (const side of [0, 1]) {
+      const x0 = side ? base.x1 + 5 : -edge,
+        x1 = side ? edge : base.x0 - 5;
+      if (x1 - x0 >= 10) {
+        const cut = base.z0 + (split - base.z0 - 5) * (0.4 + 0.2 * h('annex-cut', side));
+        wing(ctx, { x0, x1, z0: -depth / 2 + 4, z1: cut - 3 }, 0, 4 + Math.floor(h('rear-height', side) * 6));
+        wing(ctx, { x0, x1, z0: cut + 3, z1: split - 5 }, 0, 3 + Math.floor(h('side-height', side) * 5));
+      }
+      if (front - split >= 10)
+        wing(
+          ctx,
+          { x0: side ? door + 8 : -edge, x1: side ? edge : door - 8, z0: split, z1: front },
+          0,
+          3 + Math.floor(h('front-height', side) * 4),
+        );
+    }
+  }
   /*----- roof -----*/
 
   const roof = plan.tiers.filter((t) => t.y1 === levelY(levels));

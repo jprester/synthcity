@@ -47,7 +47,7 @@ export function planMidrise(ctx: PlanContext): BuildingPlan {
 
   const podium: Rect = { x0: -width / 2 + 4, x1: width / 2 - 4, z0: -depth / 2 + 4, z1: depth / 2 - 5 };
   const nx = h('split-x') < 0.55 ? 2 : 3;
-  const nz = h('split-z') < 0.5 ? 1 : 2;
+  const nz = !overrides.denseBlock && h('split-z') < 0.5 ? 1 : 2;
   const alley = 3.5 + 3 * h('alley');
   // cut positions along x and z, jittered
   const cuts = (n: number, a: number, b: number, key: string) => {
