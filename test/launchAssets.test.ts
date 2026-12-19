@@ -50,6 +50,10 @@ describe('launch asset selection', () => {
         'ads_large_05',
       ]),
     );
+    expect(legacy.textures).toEqual(expect.arrayContaining(['ground', 'ground_em']));
+    for (const settings of [{}, { cinematic: false }, { environment: 'day' }] as const) {
+      expect(keys(settings).textures.filter((k) => k.startsWith('ground'))).toEqual([]);
+    }
     expect(legacy.textures).not.toContain('sky_day');
     const day = keys({ environment: 'day' }).textures;
     expect(day).toContain('sky_day');
@@ -59,7 +63,7 @@ describe('launch asset selection', () => {
   it('isolates the lab and loads only the requested comparison building', () => {
     const lab = (params: string) =>
       keys({ scene: 'architecture-lab', mode: 'freeroam', lab: labSettings(new URLSearchParams(params)) });
-    expect(lab('traffic=0')).toEqual({ models: [], textures: ['env_night', 'ground', 'ground_em'] });
+    expect(lab('traffic=0')).toEqual({ models: [], textures: ['env_night'] });
     const reference = lab('traffic=0&reference=legacy');
     expect(reference.models).toEqual(['skyscraper_01']);
     expect(reference.textures.filter((k) => k.startsWith('building'))).toEqual([

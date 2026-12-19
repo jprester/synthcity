@@ -2,7 +2,7 @@ import { BoxGeometry, Float32BufferAttribute, Matrix4, Mesh, PlaneGeometry, Sphe
 import type { BufferGeometry, Material } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshBVH } from 'three-mesh-bvh';
-import { roadsAt, type RoadSegment } from '../generation/roads.ts';
+import { ROAD_HALF, STREET_HEIGHT, roadsAt, type RoadSegment } from '../generation/roads.ts';
 import { CELL_SIZE } from '../generation/world.ts';
 import type { Seed } from '../hash.ts';
 import { roadMaterial } from '../rendering/roads.ts';
@@ -37,7 +37,7 @@ function withoutTop(box: BoxGeometry): BufferGeometry {
 
 function street(east: boolean) {
   const parts = new Parts();
-  parts.add(new PlaneGeometry(20, CELL_SIZE).rotateX(-Math.PI / 2), 0);
+  parts.add(new PlaneGeometry(2 * ROAD_HALF, CELL_SIZE).rotateX(-Math.PI / 2), 0);
   for (const side of [-1, 1]) {
     for (const z of [-38, 38]) {
       parts.box(1, side * 9.4, 3.2, z, 0.17, 6.4, 0.17);
@@ -110,7 +110,7 @@ function transform(s: RoadSegment) {
   const bend = (s.end - s.start) / CELL_SIZE;
   const matrix = new Matrix4().makeRotationY(s.east ? Math.PI / 2 : 0);
   matrix.multiply(new Matrix4().makeShear(0, 0, 0, 0, bend, 0));
-  return matrix.setPosition(s.x + (s.east ? 0 : mid), s.height || 0.08, s.z - (s.east ? mid : 0));
+  return matrix.setPosition(s.x + (s.east ? 0 : mid), s.height || STREET_HEIGHT, s.z - (s.east ? mid : 0));
 }
 
 export class RoadKit {
@@ -126,8 +126,9 @@ export class RoadKit {
     readonly seed: Seed,
     readonly pool: InstancesLike,
     time: { readonly value: number },
+    streetSeed?: number,
   ) {
-    this.asphalt = roadMaterial(time);
+    this.asphalt = roadMaterial(time, false, streetSeed);
     this.paint = roadMaterial(time, true);
   }
 

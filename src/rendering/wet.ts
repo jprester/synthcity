@@ -9,6 +9,9 @@ import {
 import type { PerspectiveCamera, WebGLRenderer } from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
+import { CELL_SIZE, ROAD_WIDTH } from '../generation/world.ts';
+import { ROAD_HALF } from '../generation/roads.ts';
+
 const quadVertex = `varying vec2 vUv;
   void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 
@@ -88,6 +91,12 @@ const traceFragment = `
     // carry a film.
     float ground = max(1. - smoothstep(.25, .6, W.y),
       max(1. - smoothstep(.1, .3, abs(W.y - 11.08)), 1. - smoothstep(.1, .3, abs(W.y - 26.08))));
+    #ifdef CITY_CURBS
+    // More standing water in the gutter, including the low points near drains.
+    vec2 block=abs(mod(W.xz+${ROAD_WIDTH / 2}.,${CELL_SIZE}.)-${CELL_SIZE / 2}.);
+    float gutter=max(block.x,block.y)-${CELL_SIZE / 2 - ROAD_HALF}.;
+    n += .19 * (1.-smoothstep(.15,.83,abs(gutter-.26))) * (1.-smoothstep(.2,.35,W.y));
+    #endif
     float puddle = smoothstep(.5, .64, n) * wetness * ground;
     vec3 Nw = vec3(0., 1., 0.);
     // Ground covered by one (half-resolution) pixel, stretched at grazing
@@ -199,6 +208,7 @@ export class WetPass extends Pass {
     time: { readonly value: number },
     wetness: number,
     skyColor: { r: number; g: number; b: number },
+    curbs = false,
   ) {
     super();
     this.needsSwap = false;
@@ -207,6 +217,7 @@ export class WetPass extends Pass {
       target.texture.minFilter = target.texture.magFilter = LinearFilter;
     }
     this.trace = new ShaderMaterial({
+      defines: curbs ? { CITY_CURBS: 1 } : {},
       uniforms: {
         tColor: { value: null },
         tDepth: { value: null },

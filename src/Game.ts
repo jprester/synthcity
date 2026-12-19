@@ -357,6 +357,12 @@ export class Game {
         z: userSettings.view?.z ?? 0,
       });
     }
+    if (userSettings.street && this.player instanceof Player) {
+      this.player.min_height = 1.65;
+      this.player.walk_speed = 0.2;
+      this.player.run_speed = 0.8;
+      this.player.camera.near = 0.2;
+    }
     const lens = userSettings.fov ?? (cinematic && mode === 'freeroam' ? 45 : this.player.camera.fov);
     this.player.camera.fov = this.player.camera_fov_to = Math.max(
       30,
@@ -392,6 +398,7 @@ export class Game {
           this.assets.time,
           this.settings.rain,
           new Color(this.environment.fog.color),
+          this.assets.streetSeed !== undefined,
         );
         this.composer.addPass(this.wet);
         // The cockpit holds the drive camera; keep rain outside its glass.
@@ -583,7 +590,9 @@ export class Game {
               this.assets.getTexture('env_night'),
             )
           : undefined,
-      roads: cinematic ? new RoadKit(this.settings.worldSeed, this.instances, this.assets.time) : undefined,
+      roads: cinematic
+        ? new RoadKit(this.settings.worldSeed, this.instances, this.assets.time, this.assets.streetSeed)
+        : undefined,
       vehicles:
         userSettings.architecture !== 'legacy' && cinematic ? new VehicleKit(this.assets.time) : undefined,
       signLights: (this.signLights = cinematic ? new SignLightMap() : null) ?? undefined,

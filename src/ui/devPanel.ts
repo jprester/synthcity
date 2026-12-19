@@ -47,7 +47,7 @@ export function createDevPanel(game: Game): GUI {
   const params = new URLSearchParams(window.location.search);
   const launch = {
     seed: String(game.settings.worldSeed),
-    mode: game.settings.mode,
+    mode: userSettings.street ? 'street' : game.settings.mode,
     env: game.environment.name,
     look: game.settings.cinematic ? 'cinematic' : 'classic',
     rain: game.settings.rain,
@@ -55,7 +55,9 @@ export function createDevPanel(game: Game): GUI {
     reload() {
       const q = new URLSearchParams(window.location.search);
       q.set('seed', launch.seed);
-      q.set('mode', launch.mode);
+      q.set('mode', launch.mode === 'street' ? 'freeroam' : launch.mode);
+      if (launch.mode === 'street') q.set('street', '1');
+      else q.delete('street');
       q.set('env', launch.env);
       q.set('look', launch.look);
       q.set('rain', String(launch.rain));
@@ -66,7 +68,11 @@ export function createDevPanel(game: Game): GUI {
   };
   const launchFolder = gui.addFolder('Launch (reloads)');
   launchFolder.add(launch, 'seed');
-  launchFolder.add(launch, 'mode', ['drive', 'freeroam']);
+  launchFolder.add(
+    launch,
+    'mode',
+    game.settings.lab ? ['drive', 'freeroam'] : ['drive', 'freeroam', 'street'],
+  );
   launchFolder.add(launch, 'env', ['night', 'day']);
   launchFolder.add(launch, 'look', ['classic', 'cinematic']).name('night look');
   launchFolder.add(launch, 'rain', 0, 1, 0.05).name('rain (cinematic)');

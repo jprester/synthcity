@@ -4,6 +4,7 @@
 // Query params (all optional):
 //   seed=<int>              world seed
 //   mode=drive|freeroam
+//   street=1                inspect the city at walking height in freeroam
 //   music=0|1  sfx=0|1
 //   scale=<float>           render scaling
 //   dpr=<float>             highest device pixel ratio rendered (default 1.25; Retina is 2)
@@ -77,6 +78,7 @@ export interface LabSettings {
 export interface UserSettings {
   worldSeed: Seed;
   mode?: Mode;
+  street?: boolean;
   music?: boolean;
   soundFx?: boolean;
   renderScaling?: number;
@@ -144,6 +146,12 @@ export function applyQueryParams(search = window.location.search): UserSettings 
     userSettings.lab = labSettings(q);
     // the lab is inspected on foot by default
     userSettings.mode ??= 'freeroam';
+  } else if (q.get('street') === '1' && mode !== 'drive') {
+    userSettings.mode = 'freeroam';
+    userSettings.street = true;
+    userSettings.fov ??= 68;
+    const view = userSettings.view ?? { x: 1, z: -64, yaw: -14, pitch: -6 };
+    userSettings.view = { ...view, alt: view.alt ?? 1.85 };
   }
   return userSettings;
 }

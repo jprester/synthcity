@@ -1,3 +1,4 @@
+import { sidewalkGeometry, sidewalkMaterial } from '../rendering/sidewalk.ts';
 import { SIGN_LIGHT_GLSL, signLightUniforms } from '../rendering/signLight.ts';
 import { markRoofFaces } from '../rendering/windowLighting.ts';
 import {
@@ -40,6 +41,7 @@ const firstGeometry = (obj: Group): BufferGeometry => (obj.children[0] as Mesh).
 
 // Loads the selected textures and models and creates the materials, keyed by name.
 class AssetManager {
+  streetSeed?: number;
   path = '';
   environment: Environment;
   onLoad: () => void;
@@ -72,7 +74,7 @@ class AssetManager {
     this.path = path;
   }
 
-  load({ textures, models }: ReturnType<typeof launchAssets>): void {
+  load({ textures, models, streetSeed, standaloneRoads }: ReturnType<typeof launchAssets>): void {
     console.log('AssetManager: Loading assets');
 
     /*----- loaders -----*/
@@ -96,7 +98,9 @@ class AssetManager {
     for (const entry of models) this.loadModel(entry);
 
     // generated geometry
-    this.models['ground'] = new PlaneGeometry(CELL_SIZE, CELL_SIZE);
+    this.streetSeed = streetSeed;
+    this.models['ground'] =
+      streetSeed === undefined ? new PlaneGeometry(CELL_SIZE, CELL_SIZE) : sidewalkGeometry(standaloneRoads);
     this.models['smoke'] = new PlaneGeometry(64, 64);
     // unit quads for wall signs, one per atlas (see SIGN_MODELS)
     this.models['sign_neon'] = new PlaneGeometry(1, 1);
@@ -104,7 +108,7 @@ class AssetManager {
     this.models['sign_screens'] = new PlaneGeometry(1, 1);
     this.models['sign_videos'] = new PlaneGeometry(1, 1);
 
-    this.createMaterials();
+    this.createMaterials(standaloneRoads);
   }
 
   loadTexture({ key, file, srgb, equirect, tiled, repeat, anisotropic, video }: TextureEntry): void {
@@ -184,31 +188,39 @@ class AssetManager {
 
   // Materials are created in a fixed order: material ids break ties in
   // three.js render sorting, so reordering them can change the image.
-  createMaterials(): void {
-    this.materials['ground'] = new MeshPhongMaterial({
-      map: this.getTexture('ground'),
-      emissive: 0x0090ff,
-      emissiveMap: this.getTexture('ground_em'),
-      emissiveIntensity: this.environment.name == 'night' ? 0.2 : 0,
-      shininess: 0,
-    });
-    // the signs' coloured light on the pavements round them (black without the map)
-    this.materials['ground'].onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, signLightUniforms);
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vSignP;')
-        .replace(
-          '#include <worldpos_vertex>',
-          '#include <worldpos_vertex>\n#ifdef USE_INSTANCING\nvSignP = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;\n#else\nvSignP = (modelMatrix * vec4(transformed, 1.)).xyz;\n#endif',
-        );
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vSignP;\n' + SIGN_LIGHT_GLSL)
-        .replace(
-          '#include <emissivemap_fragment>',
-          '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * signLight(vSignP, vec3(0., 1., 0.), 0.) * 2.;',
-        );
-    };
-    this.materials['ground'].customProgramCacheKey = () => 'ground-signs';
+  createMaterials(standaloneRoads: boolean): void {
+    if (this.streetSeed !== undefined)
+      this.materials.ground = sidewalkMaterial(
+        this.streetSeed,
+        this.environment.name === 'day',
+        standaloneRoads,
+      );
+    else {
+      this.materials['ground'] = new MeshPhongMaterial({
+        map: this.getTexture('ground'),
+        emissive: 0x0090ff,
+        emissiveMap: this.getTexture('ground_em'),
+        emissiveIntensity: this.environment.name == 'night' ? 0.2 : 0,
+        shininess: 0,
+      });
+      // the signs' coloured light on the pavements round them (black without the map)
+      this.materials['ground'].onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, signLightUniforms);
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vSignP;')
+          .replace(
+            '#include <worldpos_vertex>',
+            '#include <worldpos_vertex>\n#ifdef USE_INSTANCING\nvSignP = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;\n#else\nvSignP = (modelMatrix * vec4(transformed, 1.)).xyz;\n#endif',
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vSignP;\n' + SIGN_LIGHT_GLSL)
+          .replace(
+            '#include <emissivemap_fragment>',
+            '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * signLight(vSignP, vec3(0., 1., 0.), 0.) * 2.;',
+          );
+      };
+      this.materials['ground'].customProgramCacheKey = () => 'ground-signs';
+    }
 
     if (this.textures.spinner_interior) {
       this.materials['spinner_interior'] = new MeshStandardMaterial({

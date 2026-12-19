@@ -324,3 +324,11 @@ for (const [kind, at, alt, yaw] of [
     frames: [1],
   });
 }
+
+SHOTS.push({
+  name: 'sidewalk',
+  mode: 'freeroam',
+  seed: 4217,
+  view: { street: '1' },
+  frames: [2],
+});

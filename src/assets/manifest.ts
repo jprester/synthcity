@@ -4,6 +4,7 @@
 // To add an asset, add an entry here; materials that use it are created in
 // AssetManager.createMaterials. Entries load in list order.
 
+import { hashFloat } from '../hash.ts';
 import type { UserSettings } from '../settings.ts';
 
 export interface TextureEntry {
@@ -118,7 +119,12 @@ export const MODELS: ModelEntry[] = [
 
 // A launch fixes the scene, camera and environment until the next reload.
 // Keep manifest order so the materials that survive retain their relative order.
-export function launchAssets(settings: UserSettings): { textures: TextureEntry[]; models: ModelEntry[] } {
+export function launchAssets(settings: UserSettings): {
+  textures: TextureEntry[];
+  models: ModelEntry[];
+  streetSeed?: number;
+  standaloneRoads: boolean;
+} {
   const lab = settings.scene === 'architecture-lab';
   const legacy = !lab && settings.architecture === 'legacy';
   const reference = lab && settings.lab?.reference === 'legacy';
@@ -127,13 +133,16 @@ export function launchAssets(settings: UserSettings): { textures: TextureEntry[]
   const advanced = settings.windshieldShader === 'advanced';
   const sky = settings.environment === 'day' ? 'sky_day' : settings.cinematic ? null : 'sky_night';
 
+  const streetSeed =
+    settings.architecture !== 'legacy' ? 1000 * hashFloat(settings.worldSeed, 'street-lights') : undefined;
   const textures = TEXTURES.filter(({ key }) => {
     if (key.startsWith('sky_')) return key === sky;
     if (key === 'env_night_windshield') return drive && !advanced;
     if (key === 'spinner_windows_trans' || key === 'spinner_windows_rough') return drive && advanced;
     if (key.startsWith('spinner_')) return drive;
     if (key === 'cars' || key === 'cars_em') return traffic;
-    if (key === 'ground' || key === 'ground_em' || key === 'env_night') return true;
+    if (key === 'ground' || key === 'ground_em') return streetSeed === undefined;
+    if (key === 'env_night') return true;
     if (reference && (key === 'roof_panels' || key.startsWith('building_01'))) return true;
     if (legacy) return true;
     return !lab && ['ads_neon', 'ads_posters', 'ads_screens', 'ads_videos'].includes(key);
@@ -143,5 +152,5 @@ export function launchAssets(settings: UserSettings): { textures: TextureEntry[]
     if (key.startsWith('car_')) return traffic;
     return legacy || (reference && key === 'skyscraper_01');
   });
-  return { textures, models };
+  return { textures, models, streetSeed, standaloneRoads: sky !== null };
 }
