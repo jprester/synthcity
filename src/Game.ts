@@ -59,6 +59,7 @@ import { InstancePool } from './classes/InstancePool.ts';
 import { RooftopKit } from './classes/RooftopKit.ts';
 import { VehicleKit } from './classes/VehicleKit.ts';
 import { PlannedKit, loadArchitectureTextures } from './classes/PlannedKit.ts';
+import { StreetFurnitureKit } from './classes/StreetFurnitureKit.ts';
 import { installFacadeLighting } from './rendering/windowLighting.ts';
 import { cinematicGrade } from './rendering/cinematicGrade.ts';
 import { SignLightMap, lampLightUniforms } from './rendering/signLight.ts';
@@ -128,6 +129,7 @@ export class Game {
   graphics = loadGraphics(new URLSearchParams(location.search));
   adaptive = new AdaptiveQuality(this.graphics.quality);
   private planned?: PlannedKit;
+  private furniture?: StreetFurnitureKit;
   maxPixelRatio = userSettings.maxPixelRatio ?? profiles[this.adaptive.active].dpr;
   maxFps = userSettings.maxFps ?? profiles[this.adaptive.active].fps;
   frameClock: number | null = null; // paces frames for the cap (ms)
@@ -593,6 +595,15 @@ export class Game {
       roads: cinematic
         ? new RoadKit(this.settings.worldSeed, this.instances, this.assets.time, this.assets.streetSeed)
         : undefined,
+      furniture:
+        this.labTextures && !this.settings.lab
+          ? new StreetFurnitureKit(
+              this.assets.time,
+              this.environment.name === 'night',
+              cinematic,
+              this.assets.streetSeed,
+            )
+          : undefined,
       vehicles:
         userSettings.architecture !== 'legacy' && cinematic ? new VehicleKit(this.assets.time) : undefined,
       signLights: (this.signLights = cinematic ? new SignLightMap() : null) ?? undefined,
@@ -610,6 +621,8 @@ export class Game {
     };
 
     this.planned = world.planned;
+    this.furniture = world.furniture;
+    this.furniture?.prepare();
     this.updateDetail();
     this.bindGraphics();
     // Only the local isolation benchmark can pause the world and alter passes.
@@ -1038,6 +1051,7 @@ export class Game {
     if (!this.planned) return;
     const detail = profiles[this.adaptive.active].detail;
     this.planned.detailScale = detail;
+    this.furniture?.setDetailScale(detail);
     this.planned.material.facade.detailScale.value = detail;
   }
 

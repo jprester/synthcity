@@ -26,6 +26,7 @@ import type { SignObject } from '../generation/signs.ts';
 import type { HologramObject } from '../generation/holograms.ts';
 import { beamGeometry, figureGeometry } from '../rendering/hologram.ts';
 import type { GeneratorItem } from './Generator.ts';
+import { BlockFurniture } from './StreetFurnitureKit.ts';
 import type { InstanceHandle, WorldContext } from './WorldContext.ts';
 import type { Material } from 'three';
 
@@ -49,6 +50,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
   instances: InstanceHandle[] = [];
   detailMeshes: SingleMesh[] = []; // rooftop and architectural collision proxies
   planned: PlannedInstance | null = null;
+  furniture: BlockFurniture | null = null;
   frames: Matrix4[] = []; // roof sign frame members, drawn while the block is near
   frameHandles: InstanceHandle[] = [];
   lights: number[] = []; // the signs' spill (signLight.ts), LIGHT_FLOATS each
@@ -181,6 +183,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
   // catalogue geometry, the ground and the signs.
   buildPlanned(): void {
     const { x, z, context } = this;
+    if (context.furniture) this.furniture = new BlockFurniture(x, z, context);
     const kit = context.planned!;
     const objects = generatePlannedBlock(context.seed, context.noise, x, z, (e) => kit.plan(e));
     for (const o of objects) {
@@ -303,9 +306,11 @@ class GeneratorItem_CityBlock implements GeneratorItem {
       collider.remove(mesh.uuid);
     }
     this.planned?.remove();
+    this.furniture?.remove();
   }
   update(k: number): void {
     this.planned?.update();
+    this.furniture?.update();
     this.showFrames();
     for (let i = 0; i < this.updateables.length; i++) {
       this.updateables[i].update(k);

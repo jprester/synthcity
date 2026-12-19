@@ -1,5 +1,6 @@
 import type { SignLightMap } from '../rendering/signLight.ts';
 import type { PlumePass } from '../rendering/plumes.ts';
+import type { StreetFurnitureKit } from './StreetFurnitureKit.ts';
 import type { ArchitectureKit } from './ArchitectureKit.ts';
 import type { RoadKit } from './RoadKit.ts';
 import type { PlannedKit } from './PlannedKit.ts';
@@ -84,6 +85,7 @@ export interface WorldContext {
   signLights?: SignLightMap; // the light signs spill onto walls and streets (Cinematic)
   lampLights?: SignLightMap; // the light rooftop lamps spill (Cinematic)
   plumes?: PlumePass; // rooftop steam and smoke (Cinematic)
+  furniture?: StreetFurnitureKit; // on the pavements of the planned city
   rooftops?: RooftopSource;
   planned?: PlannedKit; // SynthCity 2.0 buildings (architecture=next); the legacy models when absent
   time: { readonly value: number }; // world time in seconds, the shaders' animation clock

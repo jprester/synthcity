@@ -95,3 +95,13 @@ Click to take control. WASD moves, Shift accelerates, R/F change height. Add `&s
 - Run `npm run check`. For visual iteration use `npm run visual:compare -- --only sidewalk,cinematic-street,rain-street`. Add one close-up fixture shot if these miss the new details. Check day, low-altitude side views, flying views, the lab and legacy for regressions. Use the full visual suite once before merging, per AGENTS.md. Inspect actual frames and diffs before updating only intentional baselines. Preserve unrelated work and never use baseline updates to hide a failure.
 - Measure before and after using the same machine and arguments, for example `npm run perf -- --seed 4217 --mode freeroam --seconds 12 --query "street=1&quality=high"`. Repeat on Performance and a rainy drive. Watch for flicker, obvious pop-in, repeated clusters, floating feet, props intersecting signs, misplaced light pools, night lights glowing in daylight and growth on a second pass along the same route.
 - Deliver matched dry and rainy comparisons, at least one close-up of the best stop or vending cluster, one industrial example, test results, measured cost and any remaining clipping or performance issues. Include direct URLs to the best seeded locations found. Keep the report concise. Stop after the furniture milestone.
+
+## Status
+
+Implemented in `src/generation/streetFurniture.ts`, `src/classes/StreetFurnitureKit.ts` and `src/rendering/streetFurniture.ts`, with tests in `test/streetFurniture.test.ts`. Seeded places to look at:
+
+- Transit stop, downtown: [dry](http://localhost:5173/?seed=4217&street=1&at=-0.8,34.2&yaw=30&pitch=-3&fov=60&gui=0) · [rain](http://localhost:5173/?seed=4217&street=1&rain=1&at=-0.8,34.2&yaw=30&pitch=-3&fov=60&gui=0)
+- Vending machines, neon: [dry](http://localhost:5173/?seed=4217&street=1&at=-0.8,-1264.3&yaw=30&pitch=-3&fov=60&gui=0) · [rain](http://localhost:5173/?seed=4217&street=1&rain=1&at=-0.8,-1264.3&yaw=30&pitch=-3&fov=60&gui=0)
+- Vending machines, residential: [close up](http://localhost:5173/?seed=4217&street=1&at=-732.6,151.2&yaw=-60&pitch=-2&fov=34&gui=0)
+- Utility cabinets, industrial: [dry](http://localhost:5173/?seed=4217&street=1&at=-0.8,1276.2&yaw=30&pitch=-3&fov=60&gui=0)
+- From the air: [downtown](http://localhost:5173/?seed=4217&mode=freeroam&at=-12,10&alt=14&yaw=8&pitch=-14&fov=58&gui=0) · [neon](http://localhost:5173/?seed=4217&mode=freeroam&at=-20,-1290&alt=9&yaw=25&pitch=-12&fov=58&gui=0)
