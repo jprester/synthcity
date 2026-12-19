@@ -295,6 +295,13 @@ class Roof {
     });
   }
 
+  // steam or smoke from some of the plant
+  plume(x: number, y: number, z: number, strength: number, chance: number, id: number): void {
+    if (this.h('plume', id) >= chance) return;
+    const k = strength * (0.8 + 0.4 * this.h('plume-size', id));
+    this.ctx.plan.plumes.push({ x, y: this.y + y, z, strength: Math.min(1, k) });
+  }
+
   // a painted door in a hut's wall, its bulkhead lamp and the pool below it
   door(r: Rect, side: Face, build: boolean, lit: boolean): void {
     const nx = side === 1 ? 1 : side === 3 ? -1 : 0;
@@ -385,13 +392,13 @@ class Roof {
     if (!r) return false;
     if (item === 'mast') this.mast(r, i, 9 + 10 * v, beacon);
     else if (item === 'tank') this.tank(r, 1.5 + 0.8 * v);
-    else if (item === 'tower') this.tower(r);
+    else if (item === 'tower') this.tower(r, i);
     else if (item === 'fans') this.fans(r);
     else if (item === 'dish') this.dish(r, i, 1.3 + 0.9 * v);
     else if (item === 'pipes') this.pipes(r);
     else if (item === 'vents') this.vents(r, i);
-    else if (item === 'stacks') this.stacks(r, 4.5 + 3 * v);
-    else this.genset(r);
+    else if (item === 'stacks') this.stacks(r, i, 4.5 + 3 * v);
+    else this.genset(r, i);
     return true;
   }
 
@@ -478,7 +485,7 @@ class Roof {
   }
 
   // a cooling tower: louvred box, one big cowled fan
-  tower(r: Rect): void {
+  tower(r: Rect, i: number): void {
     const x = (r.x0 + r.x1) / 2;
     const z = (r.z0 + r.z1) / 2;
     this.box('frame', 'tower-skid', x, 0, z, 4.6, 0.35, 4.6);
@@ -487,6 +494,7 @@ class Roof {
     this.ctx.cylinder({ ...cowl(x, this.y + 3.35, z, 1.75, 1), sides: 14 });
     this.box('frame', 'tower-hub', x, 4.12, z, 3.4, 0.08, 0.3, 1);
     this.box('frame', 'tower-hub', x, 4.12, z, 0.3, 0.08, 3.4, 1);
+    this.plume(x, 4.3, z, 0.55, 0.6, i);
   }
 
   // a raised bank of condenser fans
@@ -599,24 +607,26 @@ class Roof {
         sides: 10,
         detail: 1,
       });
+      if (j === 1) this.plume(x, up + 0.3, z, 0.28, 0.3, i);
     }
   }
 
-  stacks(r: Turned, height: number): void {
+  stacks(r: Turned, i: number, height: number): void {
     const x = (r.x0 + r.x1) / 2;
     const z = (r.z0 + r.z1) / 2;
     this.box('concrete', 'stack-base', x, 0, z, r.x1 - r.x0, 0.6, r.z1 - r.z0);
-    for (const [i, t] of [-1.7, 0, 1.7].entries()) {
+    for (const [j, t] of [-1.7, 0, 1.7].entries()) {
       const sx = r.turned ? x : x + t;
       const sz = r.turned ? z + t : z;
-      const length = height * (1 - 0.14 * i);
+      const length = height * (1 - 0.14 * j);
+      if (j === 0) this.plume(sx, 0.6 + length, sz, 0.5, 0.75, i);
       this.ctx.cylinder({ ...cowl(sx, this.y + 0.6, sz, 0.62, length), tag: 'roof-stack' });
       this.post('frame', 'stack-band', sx, 0.6 + length * 0.7, sz, 0.16, 0.68, 1);
     }
   }
 
   // a generator in its housing: louvred ends, an exhaust, a work lamp
-  genset(r: Turned): void {
+  genset(r: Turned, i: number): void {
     const x = (r.x0 + r.x1) / 2;
     const z = (r.z0 + r.z1) / 2;
     const w = r.x1 - r.x0;
@@ -625,6 +635,7 @@ class Roof {
     this.box('metal', 'genset', x, 0.3, z, w - 0.5, 2.2, d - 0.5);
     const [ex, ez] = r.turned ? [x, r.z0 + 1] : [r.x0 + 1, z];
     this.post('pipe', 'genset-exhaust', ex, 2.5, ez, 1.7, 0.2);
+    this.plume(ex, 4.2, ez, 0.25, 0.6, i);
     const [lw, ld] = r.turned ? [0.24, 1] : [1, 0.24];
     const [lx, lz] = r.turned ? [r.x1 - 0.15, z] : [x, r.z1 - 0.15];
     this.box('lamp', 'genset-lamp', lx, 2, lz, lw, 0.14, ld, 0, { bottom: true });

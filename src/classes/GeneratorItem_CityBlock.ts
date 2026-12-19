@@ -11,13 +11,13 @@ import {
   Vector3,
 } from 'three';
 
-import { hashRandom } from '../hash.ts';
+import { hashFloat, hashRandom } from '../hash.ts';
 import type { Random } from '../hash.ts';
 import { AD_ATLASES, AD_MATERIALS, SIGN_MODELS, signData } from '../rendering/adArt.ts';
 import type { AdArt } from '../rendering/adArt.ts';
 import { generateBlock } from '../generation/cityBlock.ts';
 import { generatePlannedBlock, type PlannedBuildingObject } from '../generation/cityPlan.ts';
-import type { PlanLight } from '../generation/planContext.ts';
+import type { PlanLight, PlanPlume } from '../generation/planContext.ts';
 import { windowBrightness } from '../generation/buildingDetails.ts';
 import { districtKindAt } from '../generation/districts.ts';
 import type { SmokeObject, SpotlightObject, TopperObject } from '../generation/cityBlock.ts';
@@ -54,6 +54,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
   lights: number[] = []; // the signs' spill (signLight.ts), LIGHT_FLOATS each
   lightHandle = 0;
   lampHandle = 0;
+  plumeHandle = 0;
 
   constructor(x: number, z: number, context: WorldContext) {
     this.x = x;
@@ -187,6 +188,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
         case 'planned':
           this.planned = new PlannedInstance(o, context);
           this.addPlanLights(kit.plan(o).lights, o);
+          this.addPlumes(kit.plan(o).plumes, o);
           break;
         case 'ground': {
           const mesh = new Mesh(context.assets.getModel(o.model), context.assets.getMaterial(o.material));
@@ -228,6 +230,22 @@ class GeneratorItem_CityBlock implements GeneratorItem {
       return [...world(l.x, l.z), l.radius, l.y, ...l.color, ...area];
     });
     this.lampHandle = this.context.lampLights.add(new Float32Array(out));
+  }
+
+  // the steam and smoke off its roofs
+  addPlumes(plumes: readonly PlanPlume[], o: PlannedBuildingObject): void {
+    if (!this.context.plumes) return;
+    const a = (o.rotation * Math.PI) / 180;
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    const out = plumes.flatMap((p, i) => [
+      o.x + p.x * cos + p.z * sin,
+      p.y,
+      o.z - p.x * sin + p.z * cos,
+      p.strength,
+      hashFloat(this.context.seed, o.x, o.z, 'plume-phase', i),
+    ]);
+    this.plumeHandle = this.context.plumes.add(new Float32Array(out));
   }
 
   // A sign: an instance of the atlas's single-sided sign quad, its art as
@@ -274,6 +292,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
     for (const h of this.frameHandles) instances.remove(h);
     if (this.lightHandle) this.context.signLights?.remove(this.lightHandle);
     if (this.lampHandle) this.context.lampLights?.remove(this.lampHandle);
+    if (this.plumeHandle) this.context.plumes?.remove(this.plumeHandle);
     for (let i = 0; i < this.instances.length; i++) {
       instances.remove(this.instances[i]);
     }

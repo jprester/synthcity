@@ -435,6 +435,8 @@ export function planIndustrial(ctx: PlanContext): BuildingPlan {
         sides: 20,
         open: true,
       });
+      if (h('stack-plume', i) < 0.75)
+        plan.plumes.push({ x: X(x), y: topY + 2.5 + hs, z: zc, strength: 0.8 + 0.2 * h('stack-steam', i) });
     }
   }
   // lattice mast on the spine

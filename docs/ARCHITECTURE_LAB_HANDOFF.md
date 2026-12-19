@@ -64,7 +64,7 @@ The office and midrise families (references in [concepts/architecture-03](concep
 
 ## Next concrete tasks
 
-1. Steam on the industrial cooling stacks (the stacks are open cylinders ready for it; reuse `src/rendering/steam.ts`).
+1. Done: steam on the industrial cooling stacks and rooftop plant (`src/rendering/plumes.ts`).
 2. City extras on planned roofs: holograms, spotlights and toppers sit on legacy roofs only. Place them on plan decks (`plan.decks`), following `cityBlock.ts`.
 3. Residential roof pose framing; the industrial and residential `roof` views are weak.
 4. More catalogue variety in mixed districts, such as low commercial podium blocks, so the street wall varies more.

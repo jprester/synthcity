@@ -201,6 +201,14 @@ export interface PlanLight {
   deck: Rect; // the roof it lights, and nothing beyond
 }
 
+// Steam or smoke rising from a roof (drawn by src/rendering/plumes.ts).
+export interface PlanPlume {
+  x: number;
+  y: number;
+  z: number;
+  strength: number; // 0 (a wisp from a vent) to 1 (a cooling stack)
+}
+
 // A wall area reserved for a sign (opaque, never on glass).
 export interface SignArea {
   face: Face;
@@ -260,6 +268,7 @@ export interface BuildingPlan {
   decks: RoofDeck[];
   beacons: Beacon[];
   lights: PlanLight[];
+  plumes: PlanPlume[];
   height: number; // top of the bounds before the rooftop equipment (roofscape.ts)
   signs: SignArea[];
   colliders: Bounds[];
@@ -441,6 +450,7 @@ export function createPlanContext(input: PlanInput): PlanContext {
     decks: [],
     beacons: [],
     lights: [],
+    plumes: [],
     height: 0,
     signs: [],
     colliders: [],

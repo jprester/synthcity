@@ -24,3 +24,44 @@ export function skylineWeather(seed: Seed, x: number, z: number, district: Distr
     0.18 + 0.82 * hashFloat(seed, x, z, 'haze-skyline'),
   ];
 }
+
+// The colour of the light a city block throws into the low haze over it:
+// amber sodium lamps over industry and housing, magenta and cyan over the neon
+// quarters, pale teal downtown. Only some blocks glow, so the haze pools
+// instead of tinting the whole city. Linear RGB, 0 to 1.
+const GLOWS: Record<DistrictKind, { chance: number; strength: number; colors: [number, number, number][] }> =
+  {
+    industrial: { chance: 0.42, strength: 1, colors: [[1, 0.4, 0.09]] },
+    residential: { chance: 0.28, strength: 0.65, colors: [[1, 0.5, 0.18]] },
+    mixed: {
+      chance: 0.3,
+      strength: 0.6,
+      colors: [
+        [1, 0.46, 0.14],
+        [0.2, 0.62, 0.7],
+      ],
+    },
+    neon: {
+      chance: 0.5,
+      strength: 0.8,
+      colors: [
+        [0.85, 0.16, 0.62],
+        [0.1, 0.55, 0.85],
+      ],
+    },
+    downtown: { chance: 0.4, strength: 0.6, colors: [[0.24, 0.66, 0.78]] },
+  };
+
+export function blockGlow(
+  seed: Seed,
+  x: number,
+  z: number,
+  district: DistrictKind,
+): [number, number, number] {
+  const { chance, strength, colors } = GLOWS[district];
+  const h = (salt: string) => hashFloat(seed, x, z, 'block-glow', salt);
+  if (h('lit') >= chance) return [0, 0, 0];
+  const color = colors[Math.floor(h('color') * colors.length)];
+  const k = strength * (0.45 + 0.55 * h('strength'));
+  return [color[0] * k, color[1] * k, color[2] * k];
+}

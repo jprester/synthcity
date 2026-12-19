@@ -191,6 +191,10 @@ export function createDevPanel(game: Game): GUI {
   if (game.heightFog) {
     skyFolder.add(game.heightFog, 'enabled').name('layered haze');
     skyFolder.add(game.heightFog, 'density', 0, 3, 0.05).name('haze density');
+    const glow = game.heightFog.signHaze?.uniforms.glowStrength;
+    if (glow) skyFolder.add(glow, 'value', 0, 0.005, 0.0001).name('district glow');
+    if (game.plumes)
+      skyFolder.add(game.plumes.material.uniforms.density, 'value', 0, 2, 0.05).name('rooftop steam');
     if (game.heightFog.mist) skyFolder.add(game.heightFog, 'mistDensity', 0, 4, 0.05).name('ground mist');
   }
 

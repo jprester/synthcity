@@ -268,6 +268,23 @@ describe('generateBuildingPlan', { timeout: 30_000 }, () => {
     expect(lit).toBeGreaterThan(plans().length / 2);
   });
 
+  it('lets steam off some roofs, from above the deck and within the lot', () => {
+    const all = plans();
+    for (const p of all) {
+      for (const s of p.plumes) {
+        expect([s.x, s.y, s.z].every(Number.isFinite)).toBe(true);
+        expect(s.strength).toBeGreaterThan(0);
+        expect(s.strength).toBeLessThanOrEqual(1);
+        expect(Math.abs(s.x)).toBeLessThan(p.lot.width / 2 + 2);
+        expect(Math.abs(s.z)).toBeLessThan(p.lot.depth / 2 + 2);
+        expect(s.y).toBeGreaterThan(5);
+      }
+    }
+    const steaming = all.filter((p) => p.plumes.length).length;
+    expect(steaming).toBeGreaterThan(0);
+    expect(steaming).toBeLessThan(all.length);
+  });
+
   it('reserves sign areas on opaque walls only', () => {
     for (const p of plans()) {
       for (const sign of p.signs) {

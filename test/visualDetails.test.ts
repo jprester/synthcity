@@ -3,7 +3,7 @@ import { BoxGeometry, PerspectiveCamera, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { windowBrightness, rooftopDetails } from '../src/generation/buildingDetails.ts';
 import type { BuildingObject } from '../src/generation/cityBlock.ts';
-import { hazeWeather, HAZE_CELL_SIZE } from '../src/generation/atmosphere.ts';
+import { blockGlow, hazeWeather, HAZE_CELL_SIZE } from '../src/generation/atmosphere.ts';
 import { createDistrictNoise, CELL_SIZE } from '../src/generation/world.ts';
 import { findRoofSurface, RooftopKit } from '../src/classes/RooftopKit.ts';
 import { GeneratorItem_CityBlock } from '../src/classes/GeneratorItem_CityBlock.ts';
@@ -29,6 +29,18 @@ describe('procedural visual details', () => {
     } finally {
       random.mockRestore();
     }
+  });
+
+  it('pools the haze light over some blocks, in the colour of their district', () => {
+    const glows = (kind: 'industrial' | 'downtown') =>
+      Array.from({ length: 1000 }, (_, i) => blockGlow(9746, i * CELL_SIZE, 0, kind));
+    const industrial = glows('industrial');
+    const lit = industrial.filter((g) => g[0] > 0);
+    expect(lit.length).toBeGreaterThan(330);
+    expect(lit.length).toBeLessThan(510);
+    for (const [r, g, b] of lit) expect(r > g && g > b && r <= 1).toBe(true);
+    for (const [r, , b] of glows('downtown')) expect(b).toBeGreaterThanOrEqual(r);
+    expect(blockGlow('9746', 608, -608, 'neon')).toEqual(blockGlow(9746, 608, -608, 'neon'));
   });
 
   it('places rooftops on the actual upward surface and does not stretch equipment with building height', () => {
