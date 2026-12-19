@@ -158,6 +158,7 @@ export interface Cylinder {
   r1: number; // radius at the end
   sides: number;
   open?: boolean; // the end is open (a stack): draw the inner wall and a dark floor
+  dish?: boolean; // a thin bowl: the end is open and the inside follows the outside
   inner?: SurfaceRole; // role of the inside of an open end (default louver)
   detail?: number;
 }
@@ -187,6 +188,17 @@ export interface Beacon {
   y: number;
   z: number;
   phase: number;
+}
+
+// Light a lamp throws on the surfaces around it (plan space; painted into the
+// sign light map, src/rendering/signLight.ts).
+export interface PlanLight {
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  color: [number, number, number]; // linear, scaled by its strength
+  deck: Rect; // the roof it lights, and nothing beyond
 }
 
 // A wall area reserved for a sign (opaque, never on glass).
@@ -247,6 +259,8 @@ export interface BuildingPlan {
   prisms: Prism[];
   decks: RoofDeck[];
   beacons: Beacon[];
+  lights: PlanLight[];
+  height: number; // top of the bounds before the rooftop equipment (roofscape.ts)
   signs: SignArea[];
   colliders: Bounds[];
   entrance: { face: Face; u: number; width: number; height: number };
@@ -426,6 +440,8 @@ export function createPlanContext(input: PlanInput): PlanContext {
     prisms: [],
     decks: [],
     beacons: [],
+    lights: [],
+    height: 0,
     signs: [],
     colliders: [],
     entrance: { face: 0 as Face, u: 0, width: 0, height: 0 },

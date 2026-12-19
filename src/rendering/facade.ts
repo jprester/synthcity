@@ -9,7 +9,7 @@
 // As windows become small on screen, the detail blends into the
 // occupancy-weighted mean of the bay, then of the floor.
 
-import { SIGN_LIGHT_GLSL, signLightUniforms } from './signLight.ts';
+import { LAMP_LIGHT_GLSL, SIGN_LIGHT_GLSL, lampLightUniforms, signLightUniforms } from './signLight.ts';
 import { Color, MeshStandardMaterial, Vector3 } from 'three';
 import type { Texture } from 'three';
 import { PALETTES } from '../generation/buildingFamilies.ts';
@@ -945,13 +945,17 @@ export function createFacadeMaterial(
       tRoof: { value: textures.roof },
       uPalette: { value: palette },
       ...signLightUniforms,
+      ...lampLightUniforms,
     });
     shader.vertexShader =
       'attribute float aRole;\nattribute vec2 aUv;\nattribute vec4 aGrid, aZone, aWin, aStyle;\n' +
       common +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vertexHooks);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + common + SIGN_LIGHT_GLSL + surfaces)
+      .replace(
+        '#include <common>',
+        '#include <common>\n' + common + SIGN_LIGHT_GLSL + LAMP_LIGHT_GLSL + surfaces,
+      )
       .replace(
         '#include <map_fragment>',
         'Surface surf = facadeSurface();\nif (gCut > .5) discard;\ndiffuseColor.rgb = surf.albedo;',
@@ -975,7 +979,7 @@ export function createFacadeMaterial(
       .replace(
         '#include <emissivemap_fragment>',
         // the signs' coloured light on the walls round them, at night
-        `totalEmissiveRadiance = surf.emit + surf.albedo * signLight(vWorldP, vWorldN, 3.) * ${SIGN_SPILL.toFixed(2)} * uNight;`,
+        `totalEmissiveRadiance = surf.emit + surf.albedo * (signLight(vWorldP, vWorldN, 3.) + lampLight(vWorldP, vWorldN, 3.)) * ${SIGN_SPILL.toFixed(2)} * uNight;`,
       )
       .replace(
         '#include <opaque_fragment>',

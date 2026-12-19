@@ -42,8 +42,10 @@ const REBUILD_FRAMES = 20;
 const MOVE = 128;
 const REACH = HALF + MOVE + 48; // lights kept: the map after a move, plus a light's radius
 
-// one light: x, z, radius, height; r, g, b (linear, already scaled by strength)
-export const LIGHT_FLOATS = 7;
+// one light: x, z, radius, height; r, g, b (linear, already scaled by strength);
+// the area it can reach: min x, min z, max x, max z (UNBOUNDED for all round)
+export const LIGHT_FLOATS = 11;
+export const UNBOUNDED = [-1e6, -1e6, 1e6, 1e6] as const;
 
 const black = new DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, RGBAFormat);
 black.needsUpdate = true;
@@ -55,6 +57,15 @@ export const signLightUniforms = {
   uSignLightRect: { value: new Vector4(0, 0, 0, 0) },
 };
 
+// The same for rooftop lamps (roofscape.ts), on a map of their own: a spot holds
+// one mean height, so a lamp under a tall sign would move both lights to the
+// empty air between them. Each lamp lights only its own roof, or two at
+// different heights would draw a streak up the wall between them.
+export const lampLightUniforms = {
+  uLampLight: { value: black as Texture },
+  uLampLightRect: { value: new Vector4(0, 0, 0, 0) },
+};
+
 // Light from nearby signs at world point p, for a surface with normal n:
 // sampled reach in front of it and compared with a sample behind it, so a wall
 // facing away from the signs takes little of their light (level surfaces,
@@ -62,13 +73,13 @@ export const signLightUniforms = {
 export const SIGN_LIGHT_GLSL = /* glsl */ `
   uniform sampler2D uSignLight;
   uniform vec4 uSignLightRect;
-  vec3 signLight(vec3 p, vec3 n, float reach) {
-    vec2 uv = (p.xz + n.xz * reach - uSignLightRect.xy) * uSignLightRect.zw;
-    vec4 L = texture2D(uSignLight, uv);
+  vec3 mapLight(sampler2D map, vec4 rect, vec3 p, vec3 n, float reach) {
+    vec2 uv = (p.xz + n.xz * reach - rect.xy) * rect.zw;
+    vec4 L = texture2D(map, uv);
     float w = dot(L.rgb, vec3(.2126, .7152, .0722));
     float facing = 1.;
     if (reach > 0.) {
-      vec4 B = texture2D(uSignLight, (p.xz - n.xz * reach - uSignLightRect.xy) * uSignLightRect.zw);
+      vec4 B = texture2D(map, (p.xz - n.xz * reach - rect.xy) * rect.zw);
       float wb = dot(B.rgb, vec3(.2126, .7152, .0722));
       facing = clamp(.5 + 2. * (w - wb) / max(w + wb, 1e-5), 0., 1.);
     }
@@ -77,6 +88,18 @@ export const SIGN_LIGHT_GLSL = /* glsl */ `
     float fall = exp(-max(abs(p.y - height) - 2., 0.) / 5.);
     vec2 edge = min(uv, 1. - uv);
     return L.rgb * fall * facing * smoothstep(0., .08, min(edge.x, edge.y));
+  }
+  vec3 signLight(vec3 p, vec3 n, float reach) {
+    return mapLight(uSignLight, uSignLightRect, p, n, reach);
+  }
+`;
+
+// after SIGN_LIGHT_GLSL
+export const LAMP_LIGHT_GLSL = /* glsl */ `
+  uniform sampler2D uLampLight;
+  uniform vec4 uLampLightRect;
+  vec3 lampLight(vec3 p, vec3 n, float reach) {
+    return mapLight(uLampLight, uLampLightRect, p, n, reach);
   }
 `;
 
@@ -100,7 +123,11 @@ export class SignLightMap {
   private camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private centre = new Vector4(); // x, z, 1 / half span
 
-  constructor() {
+  // map, rect: the uniforms this map feeds
+  constructor(
+    private readonly map: { value: Texture } = signLightUniforms.uSignLight,
+    private readonly rect: { value: Vector4 } = signLightUniforms.uSignLightRect,
+  ) {
     const quad = new PlaneGeometry(2, 2);
     this.geometry.index = quad.index;
     this.geometry.setAttribute('position', quad.getAttribute('position'));
@@ -110,12 +137,14 @@ export class SignLightMap {
         uniform vec4 uCentre;
         attribute vec4 aLight; // x, z, radius, height
         attribute vec3 aColor;
+        attribute vec4 aArea; // min x, min z, max x, max z
         varying vec2 vOffset;
         varying vec4 vColor;
         void main() {
-          vOffset = position.xy;
           vColor = vec4(aColor, aLight.w);
-          vec2 world = aLight.xy + position.xy * aLight.z;
+          vec2 corner = aLight.xy + position.xy * aLight.z;
+          vec2 world = clamp(corner, aArea.xy, aArea.zw);
+          vOffset = position.xy + (world - corner) / aLight.z;
           // map +z down the texture like uv.y, so shaders sample (x, z) directly
           gl_Position = vec4((world - uCentre.xy) * uCentre.z, 0., 1.);
         }
@@ -142,7 +171,7 @@ export class SignLightMap {
     const mesh = new Mesh(this.geometry, this.material);
     mesh.frustumCulled = false;
     this.scene.add(mesh);
-    signLightUniforms.uSignLight.value = this.target.texture;
+    this.map.value = this.target.texture;
   }
 
   // a block's lights (LIGHT_FLOATS each); returns a handle for remove()
@@ -168,7 +197,7 @@ export class SignLightMap {
     const x = Math.round(camera.x / TEXEL) * TEXEL;
     const z = Math.round(camera.z / TEXEL) * TEXEL;
     this.centre.set(x, z, 1 / half, 0);
-    signLightUniforms.uSignLightRect.value.set(x - half, z - half, 1 / (2 * half), 1 / (2 * half));
+    this.rect.value.set(x - half, z - half, 1 / (2 * half), 1 / (2 * half));
     const previous = renderer.getRenderTarget();
     const clearAlpha = renderer.getClearAlpha();
     renderer.setRenderTarget(this.target);
@@ -200,22 +229,30 @@ export class SignLightMap {
         'aColor',
         new InstancedBufferAttribute(new Float32Array(this.capacity * 3), 3),
       );
+      this.geometry.setAttribute(
+        'aArea',
+        new InstancedBufferAttribute(new Float32Array(this.capacity * 4), 4),
+      );
     }
     const lightAttr = this.geometry.getAttribute('aLight') as InstancedBufferAttribute;
     const colorAttr = this.geometry.getAttribute('aColor') as InstancedBufferAttribute;
+    const areaAttr = this.geometry.getAttribute('aArea') as InstancedBufferAttribute;
     const light = lightAttr.array as Float32Array;
     const color = colorAttr.array as Float32Array;
+    const area = areaAttr.array as Float32Array;
     let i = 0;
     for (const l of this.lights.values()) {
       for (let k = 0; k < l.length; k += LIGHT_FLOATS) {
         if (!near(l, k)) continue;
         light.set(l.subarray(k, k + 4), i * 4);
         color.set(l.subarray(k + 4, k + 7), i * 3);
+        area.set(l.subarray(k + 7, k + 11), i * 4);
         i++;
       }
     }
     lightAttr.needsUpdate = true;
     colorAttr.needsUpdate = true;
+    areaAttr.needsUpdate = true;
     this.geometry.instanceCount = count;
   }
 
@@ -223,6 +260,6 @@ export class SignLightMap {
     this.target.dispose();
     this.geometry.dispose();
     this.material.dispose();
-    signLightUniforms.uSignLight.value = black;
+    this.map.value = black;
   }
 }

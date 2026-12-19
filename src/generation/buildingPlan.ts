@@ -20,13 +20,28 @@ import { planCluster } from './families/cluster.ts';
 import { planWalkup } from './families/walkup.ts';
 import { planOffice } from './families/office.ts';
 import { planResidential } from './families/residential.ts';
-import { createPlanContext, type BuildingPlan, type PlanInput } from './planContext.ts';
+import {
+  createPlanContext,
+  finishBounds,
+  type BuildingPlan,
+  type PlanContext,
+  type PlanInput,
+} from './planContext.ts';
+import { furnishRoofs } from './roofscape.ts';
 
 export * from './planContext.ts';
 
 export function generateBuildingPlan(input: PlanInput): BuildingPlan {
   const ctx = createPlanContext(input);
-  switch (input.family) {
+  const plan = planFamily(ctx);
+  plan.height = plan.bounds.y1;
+  furnishRoofs(ctx);
+  finishBounds(plan);
+  return plan;
+}
+
+function planFamily(ctx: PlanContext): BuildingPlan {
+  switch (ctx.plan.family) {
     case 'drum':
     case 'galleria':
       return planCurved(ctx);

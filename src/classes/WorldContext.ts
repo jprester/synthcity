@@ -81,6 +81,7 @@ export interface WorldContext {
   roads?: RoadKit;
   vehicles?: VehicleKit; // service vehicles in the traffic (SynthCity 2.0)
   signLights?: SignLightMap; // the light signs spill onto walls and streets (Cinematic)
+  lampLights?: SignLightMap; // the light rooftop lamps spill (Cinematic)
   rooftops?: RooftopSource;
   planned?: PlannedKit; // SynthCity 2.0 buildings (architecture=next); the legacy models when absent
   time: { readonly value: number }; // world time in seconds, the shaders' animation clock

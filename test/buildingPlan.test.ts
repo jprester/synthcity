@@ -241,6 +241,33 @@ describe('generateBuildingPlan', { timeout: 30_000 }, () => {
     }
   });
 
+  it('furnishes the roofs clear of the walls that rise past them, some lit', () => {
+    let lit = 0;
+    for (const p of plans()) {
+      const items = p.solids.filter((s) => s.tag.startsWith('roof-'));
+      for (const s of items) {
+        // nothing sticks into a tier
+        const hit = p.tiers.find(
+          (t) =>
+            s.x1 > t.rect.x0 + EPS &&
+            s.x0 < t.rect.x1 - EPS &&
+            s.z1 > t.rect.z0 + EPS &&
+            s.z0 < t.rect.z1 - EPS &&
+            s.y1 > t.y0 + EPS &&
+            s.y0 < t.y1 - EPS,
+        );
+        expect(hit, `${p.family} ${s.tag}`).toBeUndefined();
+      }
+      if (p.lights.length) lit++;
+      for (const l of p.lights) {
+        expect([l.x, l.y, l.z, l.radius, ...l.color].every(Number.isFinite)).toBe(true);
+        expect(Math.abs(l.x)).toBeLessThan(p.lot.width / 2 + 2);
+        expect(Math.abs(l.z)).toBeLessThan(p.lot.depth / 2 + 2);
+      }
+    }
+    expect(lit).toBeGreaterThan(plans().length / 2);
+  });
+
   it('reserves sign areas on opaque walls only', () => {
     for (const p of plans()) {
       for (const sign of p.signs) {

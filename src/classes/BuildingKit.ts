@@ -308,6 +308,18 @@ class Builder {
       this.poly(q, centre(c.length / 2), c.role);
     }
     this.poly(r0, centre(c.length), c.role);
+    if (c.dish) {
+      // the bowl's inside: the same faces, seen from the axis
+      for (let i = 0; i < c.sides; i++) {
+        const j = (i + 1) % c.sides;
+        const q = [r0[i], r0[j], r1[j], r1[i]];
+        const m = q.reduce((s, p) => [s[0] + p[0] / 4, s[1] + p[1] / 4, s[2] + p[2] / 4], [0, 0, 0] as V3);
+        const out = sub(m, centre(c.length));
+        this.poly(q, [m[0] + out[0], m[1] + out[1], m[2] + out[2]], c.role);
+      }
+      this.poly(r0, centre(-1), c.role);
+      return;
+    }
     if (!c.open) {
       this.poly(r1, centre(0), c.role);
       return;

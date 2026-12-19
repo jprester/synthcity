@@ -144,7 +144,12 @@ const traceFragment = `
     if (hitUv.x >= 0.) {
       vec2 edge = min(hitUv, 1. - hitUv);
       float fade = smoothstep(0., .07, min(edge.x, edge.y));
-      color = mix(color, min(texture2D(tColor, hitUv).rgb, vec3(12.)), fade);
+      vec3 hit = min(texture2D(tColor, hitUv).rgb, vec3(12.));
+      // The smear is longer than a distant roof is tall on screen: a roof lamp's
+      // reflection would stand there as a white bar. Roofs mirror faintly.
+      float roof = smoothstep(3.5, 4.5, W.y) * (1. - ground);
+      hit *= mix(1., min(1., .25 / max(max(hit.r, max(hit.g, hit.b)), 1e-4)), roof);
+      color = mix(color, hit, fade);
     }
     gl_FragColor = vec4(color * reflectance * strength * level * distanceFade, puddle * level);
   }`;

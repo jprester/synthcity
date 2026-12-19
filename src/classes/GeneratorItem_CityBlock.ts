@@ -1,3 +1,4 @@
+import { UNBOUNDED } from '../rendering/signLight.ts';
 import {
   BoxGeometry,
   BufferGeometry,
@@ -16,6 +17,7 @@ import { AD_ATLASES, AD_MATERIALS, SIGN_MODELS, signData } from '../rendering/ad
 import type { AdArt } from '../rendering/adArt.ts';
 import { generateBlock } from '../generation/cityBlock.ts';
 import { generatePlannedBlock, type PlannedBuildingObject } from '../generation/cityPlan.ts';
+import type { PlanLight } from '../generation/planContext.ts';
 import { windowBrightness } from '../generation/buildingDetails.ts';
 import { districtKindAt } from '../generation/districts.ts';
 import type { SmokeObject, SpotlightObject, TopperObject } from '../generation/cityBlock.ts';
@@ -51,6 +53,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
   frameHandles: InstanceHandle[] = [];
   lights: number[] = []; // the signs' spill (signLight.ts), LIGHT_FLOATS each
   lightHandle = 0;
+  lampHandle = 0;
 
   constructor(x: number, z: number, context: WorldContext) {
     this.x = x;
@@ -183,6 +186,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
       switch (o.kind) {
         case 'planned':
           this.planned = new PlannedInstance(o, context);
+          this.addPlanLights(kit.plan(o).lights, o);
           break;
         case 'ground': {
           const mesh = new Mesh(context.assets.getModel(o.model), context.assets.getMaterial(o.material));
@@ -208,6 +212,22 @@ class GeneratorItem_CityBlock implements GeneratorItem {
     // the roads draw themselves; their solid parts collide
     context.roads?.add(x, z, this.instances, this.detailMeshes);
     for (const mesh of this.detailMeshes) context.collider.add(mesh);
+  }
+
+  // the pools of light under a building's rooftop lamps
+  addPlanLights(lights: readonly PlanLight[], o: PlannedBuildingObject): void {
+    if (!this.context.lampLights) return;
+    const a = (o.rotation * Math.PI) / 180;
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    const world = (x: number, z: number) => [o.x + x * cos + z * sin, o.z - x * sin + z * cos];
+    const out = lights.flatMap((l) => {
+      const [ax, az] = world(l.deck.x0, l.deck.z0);
+      const [bx, bz] = world(l.deck.x1, l.deck.z1);
+      const area = [Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz)];
+      return [...world(l.x, l.z), l.radius, l.y, ...l.color, ...area];
+    });
+    this.lampHandle = this.context.lampLights.add(new Float32Array(out));
   }
 
   // A sign: an instance of the atlas's single-sided sign quad, its art as
@@ -253,6 +273,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
     const { collider, instances } = this.context;
     for (const h of this.frameHandles) instances.remove(h);
     if (this.lightHandle) this.context.signLights?.remove(this.lightHandle);
+    if (this.lampHandle) this.context.lampLights?.remove(this.lampHandle);
     for (let i = 0; i < this.instances.length; i++) {
       instances.remove(this.instances[i]);
     }
@@ -290,6 +311,7 @@ function signLight(o: SignObject, art: AdArt): number[] {
     art.light[0] * k,
     art.light[1] * k,
     art.light[2] * k,
+    ...UNBOUNDED,
   ];
 }
 
@@ -337,8 +359,8 @@ class PlannedInstance {
   update(): void {
     const d = this.distance() / this.context.planned!.detailScale;
     const want: 0 | 1 = d < NEAR ? 1 : d > FAR ? 0 : this.detail;
-    if (want === this.detail) return;
     const { instances, planned } = this.context;
+    if (want === this.detail || !planned!.ready(this.o, want)) return;
     instances.remove(this.handle);
     this.detail = want;
     this.handle = instances.add(

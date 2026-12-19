@@ -46,6 +46,9 @@ export function loadArchitectureTextures(path: string, anisotropy = 8): Promise<
 
 export class PlannedKit {
   detailScale = 1;
+  // New meshes that detail switches may still build this frame (Game resets
+  // it): several towers coming into range together take turns.
+  switchBudget = 1;
   readonly material: FacadeMaterial;
   private plans = new Map<string, BuildingPlan>();
   private geometries = new Map<string, BufferGeometry>();
@@ -66,6 +69,12 @@ export class PlannedKit {
     let plan = this.plans.get(key);
     if (!plan) this.plans.set(key, (plan = cataloguePlan(this.seed, e)));
     return plan;
+  }
+
+  // whether a detail switch may use this geometry now: built already, or the
+  // frame still has room to build it
+  ready(e: CatalogueEntry, detail: 0 | 1): boolean {
+    return this.geometries.has(catalogueKey(e) + '/' + detail) || this.switchBudget-- > 0;
   }
 
   // the building's geometry: 0 far (silhouette, structure), 1 near (every prop)

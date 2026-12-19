@@ -369,14 +369,18 @@ export function signWalls(plan: BuildingPlan): SignWalls {
     }
   }
   return {
-    height: plan.bounds.y1,
+    height: plan.height,
     rects,
     banners,
     screens,
     volumes,
     neon,
     roofs,
-    neonSlots: neonSlots(plan, ground),
+    neonSlots: neonSlots(
+      // rooftop equipment never moves a sign
+      { ...plan, solids: plan.solids.filter((s) => !s.tag.startsWith('roof-')) },
+      ground,
+    ),
   };
 }
 
