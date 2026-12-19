@@ -21,6 +21,7 @@ export interface GeneratorOptions<C> {
   // follow on later updates, so crossing a cell does not spawn a whole
   // row in one frame. The first fill and teleports are never limited.
   spawn_budget?: number;
+  yieldAfterSpawn?: () => boolean; // a costly spawn used this frame’s remaining budget
   debug?: boolean;
 }
 
@@ -37,6 +38,7 @@ class Generator<C = unknown> {
   pz: number;
   grid: (GeneratorItem | null)[][];
   spawn_budget: number;
+  private readonly yieldAfterSpawn?: () => boolean;
   pending = false; // cells of the disc still waiting for their item
 
   constructor(options: GeneratorOptions<C>) {
@@ -46,6 +48,7 @@ class Generator<C = unknown> {
     this.debug = options.debug || false;
     this.spawn_obj = options.spawn_obj;
     this.context = options.context as C;
+    this.yieldAfterSpawn = options.yieldAfterSpawn;
     this.spawn_budget = options.spawn_budget ?? Infinity;
 
     // init position
@@ -186,13 +189,15 @@ class Generator<C = unknown> {
     if (empty.length > budget) empty.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
     const n = Math.min(budget, empty.length);
     const half = Math.floor((this.cell_count * this.cell_size) / 2);
-    for (let e = 0; e < n; e++) {
-      const [, i, j] = empty[e];
+    let spawned = 0;
+    while (spawned < n) {
+      const [, i, j] = empty[spawned++];
       const xx = this.x * this.cell_size + j * this.cell_size - half;
       const zz = this.z * this.cell_size + i * this.cell_size - half;
       this.grid[i][j] = new this.spawn_obj(xx, zz, this.context);
+      if (Number.isFinite(budget) && this.yieldAfterSpawn?.()) break;
     }
-    this.pending = empty.length > n;
+    this.pending = empty.length > spawned;
   }
 
   update_items(k: number): void {

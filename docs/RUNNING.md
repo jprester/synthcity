@@ -24,11 +24,17 @@ Press **G** to open or close graphics settings during autopilot. During manual f
 | High        |      60 | DPR 1.25        |                         100% |                         260 m |
 | Cinematic   |      60 | DPR 1.5         |                         100% |                         364 m |
 
-**Auto** is the initial preference. It starts at High, warms up for two seconds, then measures three seconds of rendered frames. Below 65% of target it selects Performance, below 90% it selects Balanced, otherwise it stays at High. Selecting Auto again after a manual choice repeats the measurement. Cinematic is manual only.
+**Auto** is the initial preference. It starts at High with a 2560 × 1440 pixel budget (any aspect ratio), warms up for two seconds, then measures three seconds of rendered frames. Below 65% of target it selects Performance, below 90% it selects Balanced, otherwise it stays at High. After launch, three consecutive two-second windows below 80% of target lower the preset by one tier. When dynamic resolution is enabled, this fallback only starts once resolution has reached its floor. Auto never raises a preset mid-flight. Selecting Auto again after a manual choice repeats the measurement. Explicit High has no extra pixel budget. Cinematic is manual only.
 
-**Dynamic resolution** is off by default. It scales width and height in 10% steps between 70% and 100% of the preset resolution. It steps down after two seconds below 85% of target and recovers after three healthy two-second windows. Target is the frame cap up to 60 FPS, or 60 for uncapped rendering. Weather, traffic, collision and city generation are unchanged.
+**Dynamic resolution** is off by default. It scales width and height in 10% steps between 70% and 100% of the preset resolution. It steps down after two seconds below 85% of target and recovers after three healthy two-second windows. If a recovery fails within six seconds, the next increase waits 30 seconds. Target is the frame cap up to 60 FPS, or 60 for uncapped rendering. Weather, traffic, collision and city generation are unchanged.
 
 Use `?quality=performance`, `balanced`, `high`, `cinematic` or `auto` to override the saved preset. A preset link starts with dynamic resolution off unless it includes `&dynamic=1`. Explicit `fps`, `dpr` and `scale` values take precedence. Manual `dpr` or `scale` bypasses the preset pixel budget. Without an explicit preset, manually tuned URLs, held launches and the architecture lab default to fixed High for reproducibility.
+
+### Building mesh memory
+
+Use `?stats=1` to see retained building vertex and index data, the current soft limit, and cumulative mesh builds and evictions. Performance targets 256 MiB, Balanced 384 MiB, High 512 MiB and Cinematic 768 MiB. The counter excludes textures, collision proxies, plans, per-instance data and driver allocations.
+
+After streaming, at most two idle meshes are released per frame. The cache favors keeping distant meshes and drops the least recently requested entries within each detail level first. A mesh used by any loaded block stays resident, even offscreen, so active geometry or a recent quality change can put the cache over budget. Normal streaming and detail changes share one new mesh build per frame. Initial fill and teleports still populate the whole disc immediately.
 
 ## Ready-made links (dev server)
 

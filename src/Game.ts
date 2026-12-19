@@ -616,6 +616,7 @@ export class Game {
         // its building, which is then planned and built (up to 10 ms). The row
         // is far out in the haze.
         spawn_budget: 2,
+        yieldAfterSpawn: () => this.planned?.switchBudget === 0,
         spawn_obj: GeneratorItem_CityBlock,
         context: world,
       });
@@ -752,7 +753,11 @@ export class Game {
     const p = this.player.camera.position;
     if (this.lab) return `at ${Math.round(p.x)},${Math.round(p.z)} alt ${p.y.toFixed(1)}  ${this.lab.info()}`;
     const kind = districtKindAt(this.districtNoise, p.x, p.z);
-    return `at ${Math.round(p.x)},${Math.round(p.z)} alt ${Math.round(p.y)}  district: ${kind}`;
+    const kit = this.planned;
+    const cache = kit
+      ? `\nmesh cache ${Math.round(kit.geometryBytes / 1048576)}/${profiles[this.adaptive.active].cacheMiB} MiB  builds ${kit.builds}  evictions ${kit.evictions}`
+      : '';
+    return `at ${Math.round(p.x)},${Math.round(p.z)} alt ${Math.round(p.y)}  district: ${kind}${cache}`;
   }
 
   setStats(on: boolean): void {
@@ -926,6 +931,7 @@ export class Game {
 
     // render
 
+    this.planned?.trim(this.instances, profiles[this.adaptive.active].cacheMiB * 1048576);
     this.instances.cull(this.player.camera);
     this.signLights?.update(this.renderer, this.player.camera.position);
     this.lampLights?.update(this.renderer, this.player.camera.position);
@@ -1070,7 +1076,7 @@ export class Game {
     this.graphics.dynamic = enabled;
     saveGraphics(this.graphics);
     if (!enabled) {
-      this.adaptive.scale = 1;
+      this.adaptive.resetResolution();
       this.setMaxPixelRatio(this.maxPixelRatio);
     }
     this.showGraphics();
@@ -1104,8 +1110,15 @@ export class Game {
     const ratio = Math.min(window.devicePixelRatio, this.maxPixelRatio) * this.settings.renderScaling;
     const manual = userSettings.maxPixelRatio !== undefined || userSettings.renderScaling !== undefined;
     return (
-      (manual ? ratio : cappedRatio(this.adaptive.active, window.innerWidth, window.innerHeight, ratio)) *
-      this.adaptive.scale
+      (manual
+        ? ratio
+        : cappedRatio(
+            this.adaptive.active,
+            window.innerWidth,
+            window.innerHeight,
+            ratio,
+            this.graphics.quality === 'auto',
+          )) * this.adaptive.scale
     );
   }
 

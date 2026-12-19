@@ -1,11 +1,12 @@
 // Shared resources of the SynthCity 2.0 city (src/generation/cityPlan.ts):
 // the catalogue plans for the world seed, their geometry per detail level and
-// their collision proxies, all built on first use and kept; and the one facade
+// their collision proxies, all built on first use; and the one facade
 // material every planned building is drawn with. Blocks draw their building
 // as an instance of a catalogue geometry through the InstancePool.
 
 import { BufferGeometry, Float32BufferAttribute, RepeatWrapping, SRGBColorSpace, TextureLoader } from 'three';
 import type { Texture } from 'three';
+import type { InstancePool } from './InstancePool.ts';
 import type { Seed } from '../hash.ts';
 import { FACES, type BuildingPlan } from '../generation/buildingPlan.ts';
 import { cataloguePlan, catalogueKey, type CatalogueEntry } from '../generation/cityPlan.ts';
@@ -51,7 +52,13 @@ export class PlannedKit {
   switchBudget = 1;
   readonly material: FacadeMaterial;
   private plans = new Map<string, BuildingPlan>();
-  private geometries = new Map<string, BufferGeometry>();
+  // In acquisition order. Plans and collision BVHs have independent lifetimes.
+  private geometries = new Map<string, { geometry: BufferGeometry; detail: 0 | 1; bytes: number }>();
+  private checkedVersion = -1;
+  private checkedBudget = -1;
+  geometryBytes = 0;
+  evictions = 0;
+  builds = 0;
   private colliders = new Map<string, BufferGeometry>();
 
   constructor(
@@ -74,22 +81,54 @@ export class PlannedKit {
   // whether a detail switch may use this geometry now: built already, or the
   // frame still has room to build it
   ready(e: CatalogueEntry, detail: 0 | 1): boolean {
-    return this.geometries.has(catalogueKey(e) + '/' + detail) || this.switchBudget-- > 0;
+    return this.geometries.has(catalogueKey(e) + '/' + detail) || this.switchBudget > 0;
   }
 
   // the building's geometry: 0 far (silhouette, structure), 1 near (every prop)
   geometry(e: CatalogueEntry, detail: 0 | 1): BufferGeometry {
     const key = catalogueKey(e) + '/' + detail;
-    let g = this.geometries.get(key);
-    if (!g) {
-      g = buildBuildingGeometry(this.plan(e), detail);
-      // A tall tower's sphere can extend several blocks sideways. Keep
-      // the camera-facing edges conservative for beacons that grow in
-      // facade.ts (0.0008 units per unit of distance, plus headroom).
-      g.userData.cullBox = g.boundingBox!.clone().expandByScalar(8);
-      this.geometries.set(key, g);
+    const hit = this.geometries.get(key);
+    if (hit) {
+      this.geometries.delete(key);
+      this.geometries.set(key, hit);
+      return hit.geometry;
     }
-    return g;
+    const geometry = buildBuildingGeometry(this.plan(e), detail);
+    // Allow room for beacons that grow in facade.ts.
+    geometry.userData.cullBox = geometry.boundingBox!.clone().expandByScalar(8);
+    let bytes = geometry.index?.array.byteLength ?? 0;
+    for (const attribute of Object.values(geometry.attributes)) bytes += attribute.array.byteLength;
+    this.geometries.set(key, { geometry, detail, bytes });
+    this.geometryBytes += bytes;
+    this.builds++;
+    this.switchBudget = 0;
+    this.checkedVersion = -1;
+    return geometry;
+  }
+
+  // Run once after streaming and LOD changes, before culling. Prefer evicting
+  // idle near meshes: far meshes are reused throughout the streaming disc.
+  // Never remove active geometry even if it alone exceeds the soft budget.
+  trim(pool: InstancePool, budget: number): void {
+    if (
+      this.geometryBytes <= budget ||
+      (this.checkedVersion === pool.idleVersion && this.checkedBudget === budget)
+    )
+      return;
+    let remaining = 2;
+    for (const level of [1, 0]) {
+      for (const [key, entry] of this.geometries) {
+        if (entry.detail !== level || !pool.releaseUnused(entry.geometry)) continue;
+        this.geometries.delete(key);
+        this.geometryBytes -= entry.bytes;
+        this.evictions++;
+        entry.geometry.dispose();
+        if (this.geometryBytes <= budget || --remaining === 0) return;
+      }
+    }
+    // Only live entries remain. Don't scan them again every frame.
+    this.checkedBudget = budget;
+    this.checkedVersion = pool.idleVersion;
   }
 
   // the plan's collision boxes as one mesh geometry with a BVH
@@ -147,7 +186,12 @@ export class PlannedKit {
   }
 
   dispose(): void {
-    for (const g of [...this.geometries.values(), ...this.colliders.values()]) g.dispose();
+    for (const entry of this.geometries.values()) entry.geometry.dispose();
+    this.geometries.clear();
+    this.geometryBytes = 0;
+    for (const g of this.colliders.values()) g.dispose();
+    this.colliders.clear();
+    this.plans.clear();
     this.material.dispose();
   }
 }

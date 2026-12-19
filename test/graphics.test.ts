@@ -27,13 +27,13 @@ describe('adaptive graphics', () => {
     [30, 'performance'],
     [48, 'balanced'],
     [60, 'high'],
-  ] as const)('measures %i fps once', (fps, profile) => {
+  ] as const)('initially measures %i fps and ignores a short dip', (fps, profile) => {
     const quality = new AdaptiveQuality('auto');
     run(quality, 15, 1);
     quality.sample(5, 60, false);
     run(quality, fps, 6);
     expect(quality.active).toBe(profile);
-    run(quality, 15, 10);
+    run(quality, 15, 2);
     expect(quality.active).toBe(profile);
     expect(quality.scale).toBe(1);
   });
@@ -50,6 +50,39 @@ describe('adaptive graphics', () => {
     run(quality, 60, 26, true);
     expect(quality.scale).toBe(1);
     expect(quality.active).toBe('high');
+  });
+  it('caps oversized Auto starts, then responds to sustained slowdowns', () => {
+    expect(cappedRatio('high', 3840, 2160, 1.25, true)).toBeCloseTo(2 / 3);
+    const auto = new AdaptiveQuality('auto');
+    run(auto, 60, 6);
+    run(auto, 30, 4);
+    expect(auto.active).toBe('high');
+    run(auto, 30, 4);
+    expect(auto.active).toBe('balanced');
+    run(auto, 40, 9);
+    expect(auto.active).toBe('performance');
+  });
+  it('handles very slow visible frames and ignores background time', () => {
+    const auto = new AdaptiveQuality('auto');
+    for (let i = 0; i < 20; i++) auto.sample(0, 60, false);
+    expect(auto.active).toBe('high');
+    run(auto, 1, 24);
+    expect(auto.active).toBe('performance');
+  });
+  it('waits longer when a resolution increase immediately fails', () => {
+    const q = new AdaptiveQuality('high');
+    run(q, 30, 5, true);
+    expect(q.scale).toBe(0.9);
+    run(q, 60, 7, true);
+    expect(q.scale).toBe(1);
+    // Recover immediately after the first failed trial.
+    for (let i = 0; i < 150 && q.scale === 1; i++) q.sample(1 / 30, 60, true);
+    expect(q.scale).toBe(0.9);
+    run(q, 60, 15, true);
+    expect(q.scale).toBe(0.9);
+    run(q, 60, 19, true);
+    expect(q.scale).toBe(1);
+    expect(q.active).toBe('high');
   });
   it('targets the configured cap on low power devices', () => {
     const quality = new AdaptiveQuality('performance');
