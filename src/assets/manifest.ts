@@ -60,6 +60,7 @@ export const TEXTURES: TextureEntry[] = [
   { key: 'cars', file: 'textures/cars.jpg' },
   { key: 'cars_em', file: 'textures/cars_em.jpg' },
 
+  { key: 'shop_rooms', file: 'architecture/shops.webp', srgb: true, anisotropic: true },
   { key: 'roof_panels', file: 'textures/roof_panels.jpg', tiled: true },
   { key: 'storefronts', file: 'textures/storefronts_02.jpg', tiled: true },
   { key: 'storefronts_em', file: 'textures/storefronts_02_em.jpg', tiled: true },
@@ -136,6 +137,7 @@ export function launchAssets(settings: UserSettings): {
   const streetSeed =
     settings.architecture !== 'legacy' ? 1000 * hashFloat(settings.worldSeed, 'street-lights') : undefined;
   const textures = TEXTURES.filter(({ key }) => {
+    if (key === 'shop_rooms') return !lab && !legacy;
     if (key.startsWith('sky_')) return key === sky;
     if (key === 'env_night_windshield') return drive && !advanced;
     if (key === 'spinner_windows_trans' || key === 'spinner_windows_rough') return drive && advanced;

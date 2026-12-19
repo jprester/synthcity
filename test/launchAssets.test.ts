@@ -25,6 +25,12 @@ describe('launch asset selection', () => {
     expect(textures).toContain('env_night');
   });
 
+  it('loads shop interiors only for planned city streets', () => {
+    expect(keys().textures).toContain('shop_rooms');
+    expect(keys({ architecture: 'legacy' }).textures).not.toContain('shop_rooms');
+    expect(keys({ scene: 'architecture-lab' }).textures).not.toContain('shop_rooms');
+  });
+
   it('loads the selected glass only and no cockpit in freeroam', () => {
     const simple = keys().textures;
     expect(simple).toContain('env_night_windshield');

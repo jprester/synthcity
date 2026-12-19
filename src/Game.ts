@@ -59,6 +59,7 @@ import { InstancePool } from './classes/InstancePool.ts';
 import { RooftopKit } from './classes/RooftopKit.ts';
 import { VehicleKit } from './classes/VehicleKit.ts';
 import { PlannedKit, loadArchitectureTextures } from './classes/PlannedKit.ts';
+import { StorefrontKit } from './classes/StorefrontKit.ts';
 import { StreetFurnitureKit } from './classes/StreetFurnitureKit.ts';
 import { installFacadeLighting } from './rendering/windowLighting.ts';
 import { cinematicGrade } from './rendering/cinematicGrade.ts';
@@ -602,6 +603,12 @@ export class Game {
               this.environment.name === 'night',
               cinematic,
               this.assets.streetSeed,
+              new StorefrontKit(
+                this.assets.getTexture('shop_rooms'),
+                this.assets.getTexture('ads_neon'),
+                this.assets.getTexture('env_night'),
+                this.environment.name === 'night',
+              ),
             )
           : undefined,
       vehicles:

@@ -18,6 +18,9 @@ import {
   type PropKey,
   type StreetProp,
 } from '../generation/streetFurniture.ts';
+import { shopLight, type StorefrontKit } from './StorefrontKit.ts';
+import { storefronts, type Shop } from '../generation/storefronts.ts';
+import type { PlannedBlockObject, PlannedBuildingObject } from '../generation/cityPlan.ts';
 import { districtKindAt } from '../generation/districts.ts';
 import { CITY_BLOCK_SIZE } from '../generation/world.ts';
 import {
@@ -430,6 +433,7 @@ export class StreetFurnitureKit {
     readonly night: boolean,
     lamps: boolean,
     streetSeed = 0,
+    readonly shops?: StorefrontKit,
   ) {
     this.material = furnitureMaterial(time, night, lamps, streetSeed);
     this.patch = new BufferGeometry();
@@ -473,6 +477,7 @@ export class StreetFurnitureKit {
     this.patch.dispose();
     this.material.dispose();
     this.contact.dispose();
+    this.shops?.dispose();
   }
 }
 
@@ -489,12 +494,20 @@ export class BlockFurniture {
   private handles: InstanceHandle[] = [];
   private lights = 0;
   private props: StreetProp[] = [];
+  private shops: Shop[] = [];
+  private building?: PlannedBuildingObject;
+  private signs: PlannedBlockObject[];
 
   constructor(
     readonly x: number,
     readonly z: number,
     readonly context: WorldContext,
+    objects: PlannedBlockObject[] = [],
   ) {
+    this.building = objects.find((o) => o.kind === 'planned');
+    this.signs = objects.filter(
+      (o) => o.kind === 'sign' && o.atlas === 'neon' && o.mount === 'wall' && o.y < 7,
+    );
     this.update();
   }
 
@@ -521,16 +534,27 @@ export class BlockFurniture {
     for (const h of this.handles) instances.remove(h);
     this.handles = [];
     if (this.level === 0) {
-      this.props = streetFurniture(seed, this.x, this.z, districtKindAt(noise, this.x, this.z));
+      const district = districtKindAt(noise, this.x, this.z);
+      this.props = streetFurniture(seed, this.x, this.z, district);
+      if (kit!.shops && this.building && this.context.planned)
+        this.shops = storefronts(
+          seed,
+          district,
+          this.building,
+          this.context.planned.plan(this.building),
+          this.signs,
+        );
       if (kit!.night && signLights) this.lights = signLights.add(new Float32Array(this.lamps()));
     }
     this.level = level;
     if (level === 0) {
       this.props = [];
+      this.shops = [];
       if (this.lights) signLights?.remove(this.lights);
       this.lights = 0;
       return;
     }
+    for (const shop of this.shops) this.handles.push(kit!.shops!.add(instances, shop, level === 2));
     for (const p of this.props) {
       if (level === 1 && !MAJOR.includes(p.key)) continue;
       _position.set(p.x, PAVEMENT_HEIGHT, p.z);
@@ -558,6 +582,7 @@ export class BlockFurniture {
   // pavement in front of them: never on the road, nor on the buildings.
   private lamps(): number[] {
     const out: number[] = [];
+    for (const shop of this.shops) shopLight(out, shop);
     for (const p of this.props) {
       const lamp = SPILL[p.key];
       if (!lamp || !p.lit) continue;

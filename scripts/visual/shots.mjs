@@ -332,6 +332,22 @@ SHOTS.push({
   view: { street: '1' },
   frames: [2],
 });
+SHOTS.push(
+  {
+    name: 'retail-ramen',
+    mode: 'freeroam',
+    seed: 4217,
+    view: { street: 1, at: '-2522,-2309', yaw: 180, pitch: 5, fov: 62, rain: 0 },
+    frames: [2],
+  },
+  {
+    name: 'retail-rain',
+    mode: 'freeroam',
+    seed: 4217,
+    view: { street: 1, at: '-2540,-2307', yaw: 119, pitch: 3, fov: 68, rain: 1 },
+    frames: [2],
+  },
+);
 
 // Street furniture close up: a transit stop, and vending machines in the rain.
 for (const [name, at, yaw, rain] of [

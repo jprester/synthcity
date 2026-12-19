@@ -183,9 +183,9 @@ class GeneratorItem_CityBlock implements GeneratorItem {
   // catalogue geometry, the ground and the signs.
   buildPlanned(): void {
     const { x, z, context } = this;
-    if (context.furniture) this.furniture = new BlockFurniture(x, z, context);
     const kit = context.planned!;
     const objects = generatePlannedBlock(context.seed, context.noise, x, z, (e) => kit.plan(e));
+    if (context.furniture) this.furniture = new BlockFurniture(x, z, context, objects);
     for (const o of objects) {
       switch (o.kind) {
         case 'planned':

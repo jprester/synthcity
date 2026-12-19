@@ -40,3 +40,13 @@ Rejected takes (not committed): `metal_dark` seed 11 (read as siding planks), `c
 - Separate foreground silhouettes (desks, chairs, plants) with alpha for a parallax layer; the shader draws furniture procedurally for now.
 - Tangent-space normal maps for the metal and concrete tiles (`texmaps` can derive them); the shader uses per-panel normal tilt instead.
 - Residential and industrial interiors for Milestone 2: more apartment variations (bedroom, curtains drawn), a control room and a loading bay.
+
+## Street interiors → `shops.webp`
+
+GPT Image generated `shops.png` as a single two-column, four-row sheet of straight-on, illuminated commercial interiors seen from outside. The row pairs from top to bottom are ramen and market, bar and repair, laundry and capsule hotel, club and garage. Keep the order aligned with `BUSINESSES` in `src/generation/storefronts.ts`. The storefront shader crops within each room. Exterior trim, glass, lanterns and signs are separate from the artwork.
+
+Rebuild independently from the lab textures with
+
+```bash
+cwebp -quiet -q 92 -m 6 assets-src/architecture/shops.png -o public/assets/architecture/shops.webp
+```

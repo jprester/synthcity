@@ -19,6 +19,8 @@ The default is SynthCity 2.0: planned buildings from the generated families, cho
 
 Open [the sidewalk](http://localhost:5173/?seed=4217&street=1&gui=0) or [the same view in rain](http://localhost:5173/?seed=4217&street=1&rain=1&gui=0). Alternatively select **street** in the dev panel's Launch mode list and reload.
 
+For storefronts, try [the noodle bar](http://localhost:5173/?seed=4217&street=1&at=-2522,-2309&yaw=180&pitch=5&fov=62&gui=0) or [the arcade in rain](http://localhost:5173/?seed=4217&street=1&at=-2540,-2307&yaw=119&pitch=3&fov=68&rain=1&gui=0). Move sideways to see the parallax behind the glass. These are exterior displays on selected ground-floor bays of planned buildings. Shops stream with street furniture and are absent from legacy and lab views.
+
 `street=1` starts a slower freeroam camera at 1.85 m above the city datum, about 1.63 m above the sidewalk. Click to look around. Use WASD to move, Shift to hurry, R/F to rise and descend, and the wheel to zoom. This is a free camera without pedestrian collisions. Supply `at=x,z`, `alt`, `yaw`, `pitch` and `fov` for a custom view. Explicit drive mode and lab poses take precedence.
 
 SynthCity 2.0 generates its sidewalks and road markings without ground images. Cinematic adds seeded streetlamp colours and stronger puddling beside the curb in rain. Day and Classic use a static road surface. The original ground textures remain available with `architecture=legacy`.
