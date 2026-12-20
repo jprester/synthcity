@@ -1,5 +1,6 @@
 import type { SignLightMap } from '../rendering/signLight.ts';
 import type { PlumePass } from '../rendering/plumes.ts';
+import type { SpectaclePass } from '../rendering/spectacle.ts';
 import type { StreetFurnitureKit } from './StreetFurnitureKit.ts';
 import type { RoadKit } from './RoadKit.ts';
 import type { PlannedKit } from './PlannedKit.ts';
@@ -72,6 +73,7 @@ export interface WorldContext {
   signLights?: SignLightMap; // the light signs spill onto walls and streets (Cinematic)
   lampLights?: SignLightMap; // the light rooftop lamps spill (Cinematic)
   plumes?: PlumePass; // rooftop steam and smoke (Cinematic)
+  spectacle?: SpectaclePass; // holograms and searchlights (at night)
   furniture?: StreetFurnitureKit; // on the pavements of the planned city
   planned?: PlannedKit; // the city's buildings (absent in the lab)
   hybrid?: boolean; // the tall city: planned blocks with towers (hybridCity.ts)

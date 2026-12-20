@@ -9,6 +9,7 @@ import { hashFloat, type Seed } from '../hash.ts';
 import type { Perlin } from '../lib/perlin.js';
 import { FAMILY_NAMES, type FamilyName } from './buildingFamilies.ts';
 import { generateBuildingPlan, type BuildingPlan, type FacadeRun, type Wall } from './buildingPlan.ts';
+import { FACES, faceAlong, faceFrame, faceNormal } from './planContext.ts';
 import { districtStyleAt, type DistrictKind, type DistrictStyle } from './districts.ts';
 import { placeSigns, type FacadeRect, type NeonSlot, type SignObject, type SignWalls } from './signs.ts';
 import { CELL_SIZE, CITY_BLOCK_SIZE, districtAt, pick } from './world.ts';
@@ -385,6 +386,27 @@ export function signWalls(plan: BuildingPlan): SignWalls {
     }
     screens.push(...[...faces.values()].filter((r) => r.y1 - r.y0 > 60));
   }
+  // the screen round a tower's roof, between its light and its top rail
+  const crowns: FacadeRect[] = [];
+  const screen = plan.solids.filter((o) => o.tag === 'screen');
+  if (screen.length) {
+    const r = {
+      x0: Math.min(...screen.map((o) => o.x0)),
+      x1: Math.max(...screen.map((o) => o.x1)),
+      z0: Math.min(...screen.map((o) => o.z0)),
+      z1: Math.max(...screen.map((o) => o.z1)),
+    };
+    for (const face of FACES) {
+      const { origin, length } = faceFrame(r, face);
+      const side = {
+        origin: [origin[0], 0, origin[1]] as [number, number, number],
+        along: faceAlong(face),
+        normal: faceNormal(face),
+        length,
+      };
+      crowns.push(rectOf(side, screen[0].y0 + 1.2, screen[0].y1 - 1.2, 0));
+    }
+  }
   const volumes = plan.tiers.map((t) => ({ ...t.rect, y0: t.y0, y1: t.y1 }));
   // the small street buildings' roof edges, for a sign standing on the roof:
   // each stack's top tier, on its windowed faces, set back behind the parapet
@@ -405,6 +427,7 @@ export function signWalls(plan: BuildingPlan): SignWalls {
     screens,
     volumes,
     roofs,
+    crowns,
     neonSlots: neonSlots(
       // rooftop equipment never moves a sign
       { ...plan, solids: plan.solids.filter((s) => !s.tag.startsWith('roof-')) },

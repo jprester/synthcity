@@ -17,6 +17,7 @@ import type { AdArt } from '../rendering/adArt.ts';
 import { generatePlannedBlock, type PlannedBuildingObject } from '../generation/cityPlan.ts';
 import type { PlanLight, PlanPlume } from '../generation/planContext.ts';
 import { generateHybridBlock, insideTower, type TowerObject } from '../generation/hybridCity.ts';
+import type { HologramObject } from '../generation/spectacle.ts';
 import { roofFrame } from '../generation/signs.ts';
 import type { SignObject } from '../generation/signs.ts';
 import type { GeneratorItem } from './Generator.ts';
@@ -49,6 +50,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
   lightHandle = 0;
   lampHandles: number[] = [];
   plumeHandles: number[] = [];
+  spectacleHandle = 0;
 
   constructor(x: number, z: number, context: WorldContext) {
     this.x = x;
@@ -67,7 +69,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
         x,
         z,
         context,
-        objects.filter((o) => o.kind !== 'tower'),
+        objects.filter((o) => o.kind !== 'tower' && o.kind !== 'hologram' && o.kind !== 'searchlight'),
       );
     for (const o of objects) {
       switch (o.kind) {
@@ -99,6 +101,11 @@ class GeneratorItem_CityBlock implements GeneratorItem {
           }
           break;
       }
+    }
+    const spectacle = objects.filter((o) => o.kind === 'hologram' || o.kind === 'searchlight');
+    if (context.spectacle && spectacle.length) {
+      this.spectacleHandle = context.spectacle.add(spectacle);
+      for (const o of spectacle) if (o.kind === 'hologram') this.lights.push(...hologramLight(o));
     }
     this.showFrames();
     if (context.signLights) this.lightHandle = context.signLights.add(new Float32Array(this.lights));
@@ -183,6 +190,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
     if (this.lightHandle) this.context.signLights?.remove(this.lightHandle);
     for (const h of this.lampHandles) this.context.lampLights?.remove(h);
     for (const h of this.plumeHandles) this.context.plumes?.remove(h);
+    if (this.spectacleHandle) this.context.spectacle?.remove(this.spectacleHandle);
     for (let i = 0; i < this.instances.length; i++) {
       instances.remove(this.instances[i]);
     }
@@ -226,6 +234,13 @@ function signLight(o: SignObject, art: AdArt): number[] {
     art.light[2] * k,
     ...UNBOUNDED,
   ];
+}
+
+// a hologram's, on the walls and roofs round it
+function hologramLight(o: HologramObject): number[] {
+  const art = AD_ATLASES[o.atlas].entries[o.art];
+  const k = SPILL * art.gain * 0.3;
+  return [o.x, o.z, 45, o.y + o.lift + o.height * 0.4, ...art.light.map((c) => c * k), ...UNBOUNDED];
 }
 
 // the steel of roof sign frames: one unit box, one dark painted steel

@@ -530,7 +530,9 @@ export function planTower(ctx: PlanContext): BuildingPlan {
             y1: y + height,
             top: 'roof',
           });
-          if (i === 2) band(box, 0.12, y + height * 0.35, y + height * 0.6, 'crown-light', 'lamp');
+          // one slim line: a lamp is as bright as a thin strip needs to be,
+          // and a thick or repeated one burns out up close
+          if (i === 2) band(box, 0.12, y + height * 0.5, y + height * 0.5 + 0.16, 'crown-light', 'lamp');
           if (i === 0) keepOut.push(box);
           y += height;
         }

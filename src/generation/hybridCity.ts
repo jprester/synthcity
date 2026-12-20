@@ -17,15 +17,24 @@ import {
   plannedBuildingAt,
   type CatalogueEntry,
   type PlannedBlockObject,
+  type PlannedBuildingObject,
 } from './cityPlan.ts';
 import type { DistrictKind } from './districts.ts';
 import { TOWER_REACH } from './families/tower.ts';
+import {
+  SPECTACLE,
+  hologramAt,
+  searchlightAt,
+  type HologramObject,
+  type SpectacleObject,
+} from './spectacle.ts';
 import { dropOverlappingSigns, placeSigns, type FacadeRect, type SignObject } from './signs.ts';
 import { CITY_BLOCK_SIZE, districtAt, pick } from './world.ts';
 
 // Towers stay this far inside the block: in front of it stand the planned
 // buildings' street fronts (about 52 from the centre).
 export const TOWER_LIMIT = 44;
+const TOWER_SCREENS = 1.3; // towers carry more big screens than other buildings
 const SLOT = 23; // centres of the four tower places on a shared block
 
 export interface TowerObject extends CatalogueEntry {
@@ -35,7 +44,7 @@ export interface TowerObject extends CatalogueEntry {
   rotation: number; // degrees
   variation: number; // 0..1, as for planned buildings
 }
-export type HybridBlockObject = PlannedBlockObject | TowerObject;
+export type HybridBlockObject = PlannedBlockObject | TowerObject | SpectacleObject;
 
 export const towerReach = (t: TowerObject) => TOWER_REACH[t.family]!;
 
@@ -140,11 +149,12 @@ export function generateHybridBlock(
   const towers = towersAt(seed, noise, x, z);
   const found = hybridBuildingAt(seed, noise, x, z, towers);
   const objects: HybridBlockObject[] = generatePlannedBlock(seed, noise, x, z, plans, found);
-  if (!towers.length) return objects;
+  const { building, district } = found;
+  const spectacle = spectacleAt(seed, x, z, district.kind, building, towers, plans);
+  if (!towers.length) return [...objects, ...spectacle];
 
   // signs of the low building that the towers swallow
   const kept = objects.filter((o) => o.kind !== 'sign' || !insideTower(towers, o.x, o.z, 1));
-  const { building, district } = found;
   const roof = Math.max(...plans(building).tiers.map((t) => t.y1));
   const signs: SignObject[] = [];
   for (const [i, t] of towers.entries()) {
@@ -159,7 +169,7 @@ export function generateHybridBlock(
       signs,
       { x: t.x, z: t.z, rotation: t.rotation },
       seed,
-      district,
+      { ...district, bannerChance: Math.min(0.97, district.bannerChance * TOWER_SCREENS) },
       hashFloat(seed, x, z, 'hybrid:ads', i) >= district.bigAdChance,
       {
         height: walls.height,
@@ -167,17 +177,98 @@ export function generateHybridBlock(
         banners: above(walls.banners),
         screens: above(walls.screens),
         volumes: walls.volumes,
+        crowns: walls.crowns,
         neonSlots: [], // the street's signs are the low building's
       },
-      t.family === 'colossus' ? 1 : 0.7,
+      t.family === 'colossus' ? 0.85 : 0.55,
     );
   }
   // none inside a neighbouring tower, or over the street
   const lot = CITY_BLOCK_SIZE / 2;
   const clear = signs.filter(
-    (s) =>
+    (s, i) =>
       !towers.some((t) => Math.hypot(s.x - t.x, s.z - t.z) > SLOT && insideTower([t], s.x, s.z)) &&
-      Math.max(Math.abs(s.x - building.x), Math.abs(s.z - building.z)) < lot,
+      Math.max(Math.abs(s.x - building.x), Math.abs(s.z - building.z)) < lot &&
+      !spectacle.some((o) => o.kind === 'hologram' && behindHologram(s, o)) &&
+      // the same ad once per direction
+      !signs.slice(0, i).some((o) => sameAd(o, s)),
   );
-  return dropOverlappingSigns([...kept, ...towers, ...clear]);
+  return dropOverlappingSigns([...kept, ...towers, ...clear, ...spectacle]);
+}
+
+const sameAd = (a: SignObject, b: SignObject) =>
+  a.atlas !== 'neon' && a.atlas === b.atlas && a.art === b.art && Math.abs(a.yaw - b.yaw) < 0.01;
+
+// does a sign look straight at a hologram on its block? The two would clash.
+const behindHologram = (s: SignObject, o: HologramObject) => {
+  const dx = o.x - s.x;
+  const dz = o.z - s.z;
+  const [nx, nz] = [Math.sin(s.yaw), Math.cos(s.yaw)];
+  return (
+    dx * nx + dz * nz > 0 &&
+    Math.abs(dx * nz - dz * nx) < (o.width + s.width) / 2 &&
+    s.y + s.height / 2 > o.y &&
+    s.y - s.height / 2 < o.y + o.lift + o.height
+  );
+};
+
+// a catalogue plan's point in the world
+function worldPoint(o: { x: number; z: number; rotation: number }, x: number, z: number) {
+  const a = (o.rotation * Math.PI) / 180;
+  return {
+    x: o.x + x * Math.cos(a) + z * Math.sin(a),
+    z: o.z - x * Math.sin(a) + z * Math.cos(a),
+  };
+}
+const highestTier = (plan: BuildingPlan) => plan.tiers.reduce((a, b) => (b.y1 > a.y1 ? b : a));
+
+// The block's hologram and searchlights. A hologram stands in a tower place
+// left free, among the towers, or over the roof of a building without any.
+function spectacleAt(
+  seed: Seed,
+  x: number,
+  z: number,
+  district: DistrictKind,
+  building: PlannedBuildingObject,
+  towers: readonly TowerObject[],
+  plans: (e: CatalogueEntry) => BuildingPlan,
+): SpectacleObject[] {
+  const out: SpectacleObject[] = [];
+  if (LANDMARKS.has(building.family)) return out;
+  const h = (purpose: string, i = 0) => hashFloat(seed, x, z, 'spectacle:' + purpose, i);
+  const chance = SPECTACLE[district];
+  const low = plans(building);
+  if (h('hologram') < chance.hologram) {
+    let hologram = null;
+    if (!towers.length) {
+      const tier = highestTier(low);
+      const { rect } = tier;
+      const p = worldPoint(building, (rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2);
+      // it turns to the viewer, so it needs its width on every side
+      const room = CITY_BLOCK_SIZE / 2 - Math.max(Math.abs(p.x - building.x), Math.abs(p.z - building.z));
+      hologram = hologramAt(seed, p.x, tier.y1, p.z, 2 * room - 8);
+    } else if (towers[0].family === 'spire') {
+      const free = [0, 1, 2, 3]
+        .map((i) => ({ x: building.x + (i % 2 ? SLOT : -SLOT), z: building.z + (i < 2 ? -SLOT : SLOT) }))
+        .filter((p) => !insideTower(towers, p.x, p.z));
+      const p = free[Math.floor(h('place') * free.length)];
+      const roof = Math.max(...low.tiers.map((t) => t.y1));
+      if (p) hologram = hologramAt(seed, p.x, roof, p.z, 2 * SLOT);
+    }
+    if (hologram) out.push(hologram);
+  }
+  if (h('searchlights') < chance.searchlights) {
+    const host = towers.length
+      ? towers.reduce((a, b) => (plans(b).height > plans(a).height ? b : a))
+      : building;
+    const { rect, y1 } = highestTier(plans(host));
+    const corners = [
+      [rect.x0 + 2, rect.z0 + 2],
+      [rect.x1 - 2, rect.z1 - 2],
+    ];
+    corners.forEach(([px, pz], i) =>
+      out.push(searchlightAt(seed, host.x, host.z, i, { ...worldPoint(host, px, pz), y: y1 + 1 })),
+    );
+  }
+  return out;
 }

@@ -62,6 +62,7 @@ export interface FacadeMaterial extends MeshStandardMaterial {
 
 // how strongly the walls take the signs' light (times their albedo)
 const SIGN_SPILL = 3;
+const LIGHT_KNEE = 0.25; // direct light on a wall at night, linear
 
 // mean linear luminance of the office and apartment rows of windows.webp, as
 // printed by scripts/assets/build_windows.py
@@ -1181,6 +1182,19 @@ export function createFacadeMaterial(
         '#include <lights_fragment_maps>\n#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )\nradiance *= surf.envSpec;\n#endif',
       )
       .replace(
+        '#include <lights_fragment_end>',
+        // a district light near a wall would burn it out at night: above the
+        // knee its light levels off at twice that, keeping its colour
+        `#include <lights_fragment_end>
+        vec3 direct = reflectedLight.directDiffuse + reflectedLight.directSpecular;
+        float peak = max(direct.r, max(direct.g, direct.b));
+        if (uNight > .5 && peak > LIGHT_KNEE) {
+          float k = LIGHT_KNEE * (2. - exp(1. - peak / LIGHT_KNEE)) / peak;
+          reflectedLight.directDiffuse *= k;
+          reflectedLight.directSpecular *= k;
+        }`.replaceAll('LIGHT_KNEE', LIGHT_KNEE.toFixed(2)),
+      )
+      .replace(
         '#include <emissivemap_fragment>',
         // the signs' coloured light on the walls round them, at night
         `totalEmissiveRadiance = surf.emit + surf.albedo * (signLight(vWorldP, vWorldN, 3.) + lampLight(vWorldP, vWorldN, 3.)) * ${SIGN_SPILL.toFixed(2)} * uNight + surf.albedo * cityGlow() * uNight;`,
@@ -1190,6 +1204,6 @@ export function createFacadeMaterial(
         'if (uDebug > .5) outgoingLight = uDebug > 2.5 && uDebug < 3.5 ? debugColor(surf) : debugColor(surf) * .09;\n#include <opaque_fragment>',
       );
   };
-  material.customProgramCacheKey = () => 'facade-v12';
+  material.customProgramCacheKey = () => 'facade-v13';
   return material;
 }

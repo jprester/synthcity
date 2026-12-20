@@ -62,6 +62,7 @@ import { cinematicGrade } from './rendering/cinematicGrade.ts';
 import { SignLightMap, lampLightUniforms } from './rendering/signLight.ts';
 import { HeightFogPass } from './rendering/HeightFogPass.ts';
 import { PlumePass } from './rendering/plumes.ts';
+import { SpectaclePass } from './rendering/spectacle.ts';
 import { RainPass } from './rendering/rain.ts';
 import { WetPass } from './rendering/wet.ts';
 import { GlassMaskPass, WindshieldPass } from './rendering/windshield.ts';
@@ -163,6 +164,7 @@ export class Game {
   lampLights: SignLightMap | null = null; // and rooftop lamps
   heightFog: HeightFogPass | null = null;
   plumes: PlumePass | null = null; // rooftop steam and smoke (Cinematic)
+  spectacle: SpectaclePass | null = null; // holograms and searchlights (at night)
   rain: RainPass | null = null;
   wet: WetPass | null = null;
   windshield: WindshieldPass | null = null;
@@ -435,6 +437,13 @@ export class Game {
         );
         this.composer.addPass(this.plumes);
       }
+      this.spectacle = new SpectaclePass(
+        this.player.camera,
+        this.assets.time,
+        (key) => this.assets.getTexture(key),
+        () => composite.uniforms.tDepth.value,
+      );
+      this.composer.addPass(this.spectacle);
       if (cinematic) {
         this.grade = cinematicGrade();
         this.composer.addPass(this.grade);
@@ -494,6 +503,7 @@ export class Game {
           if (pass === this.rain) return 'rain';
           if (pass === this.heightFog) return 'fog';
           if (pass === this.plumes) return 'plumes';
+          if (pass === this.spectacle) return 'spectacle';
           if (pass === this.grade) return 'grade';
           if (pass === this.windshield) return 'windshield';
           if (pass === this.fxaa) return 'fxaa';
@@ -589,6 +599,7 @@ export class Game {
           ? new SignLightMap(lampLightUniforms.uLampLight, lampLightUniforms.uLampLightRect)
           : null) ?? undefined,
       plumes: this.plumes ?? undefined,
+      spectacle: this.spectacle ?? undefined,
       hybrid: userSettings.architecture === 'hybrid',
       time: this.assets.time,
     };

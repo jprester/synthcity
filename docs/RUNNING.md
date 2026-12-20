@@ -72,7 +72,7 @@ Every link mutes the audio. Drop `&music=0&sfx=0` to hear the radio.
 ### Freeroam viewpoints (dry)
 
 - [Downtown skyline](http://localhost:5173/?mode=freeroam&seed=9746&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&music=0&sfx=0) (add `&look=classic` to compare with the original night treatment)
-- [Office windows](http://localhost:5173/?mode=freeroam&seed=9746&at=278,33&alt=183&yaw=-51&pitch=14&fov=53&music=0&sfx=0)
+- [Office windows](http://localhost:5173/?mode=freeroam&seed=9746&at=-12,200&alt=95&yaw=-50&pitch=4&fov=53&music=0&sfx=0)
 - [Day environment](http://localhost:5173/?env=day&mode=freeroam&seed=9746&music=0&sfx=0)
 
 ### Architecture lab (SynthCity 2.0)

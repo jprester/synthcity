@@ -20,6 +20,9 @@ function describe1(o: HybridBlockObject): string {
   if (o.kind === 'ground') return `ground ${at}`;
   if (o.kind === 'sign')
     return `${o.mount} ${AD_ATLASES[o.atlas].entries[o.art].id} ${at} y${n(o.y)} ${n(o.width)}x${n(o.height)} yaw${n(o.yaw)} ${o.effect}`;
+  if (o.kind === 'hologram')
+    return `hologram ${AD_ATLASES[o.atlas].entries[o.art].id} ${at} y${n(o.y)} ${n(o.width)}x${n(o.height)}`;
+  if (o.kind === 'searchlight') return `searchlight ${at} y${n(o.y)} ${n(o.length)} hue${o.hue}`;
   return `${o.kind} ${catalogueKey(o)} ${at} r${o.rotation} v${n(o.variation)}`;
 }
 

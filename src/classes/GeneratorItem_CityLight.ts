@@ -1,4 +1,5 @@
 import { cityLightHue } from '../generation/cityLight.ts';
+import { CELL_SIZE, CITY_BLOCK_SIZE } from '../generation/world.ts';
 import type { GeneratorItem } from './Generator.ts';
 import type { CityLight, WorldContext } from './WorldContext.ts';
 
@@ -21,7 +22,10 @@ class GeneratorItem_CityLight implements GeneratorItem {
 
     const i = this.cityLights.findIndex((l) => l.free);
     if (i == -1) return;
-    this.cityLights[i].light.position.set(this.x, 100, this.z);
+    // over the middle of the crossing: at the block's corner it would hang
+    // right against a tower's wall and burn it out
+    const road = (CELL_SIZE - CITY_BLOCK_SIZE) / 2;
+    this.cityLights[i].light.position.set(this.x - road, 100, this.z - road);
     this.cityLights[i].light.color.setHSL(hue, 1, 0.5);
     this.cityLights[i].free = false;
     this.lightIndex = i;

@@ -87,6 +87,9 @@ export interface SignWalls {
   // roof edges for a neon sign standing on the roof, facing out (its bottom
   // at y0, the rect set back onto the roof); placed last
   roofs?: FacadeRect[];
+  // a tower's crown: the faces of the screen round its roof, for a company's
+  // name in lights
+  crowns?: FacadeRect[];
   // exactly where neon shop signs may go
   neonSlots: NeonSlot[];
 }
@@ -235,10 +238,33 @@ export function placeSigns(
 ): void {
   const start = out.length;
   placeOnWalls(out, building, seed, district, bannersOnly, walls, scale);
+  placeCrown(out, building, seed, walls);
   // videos and effects: hashes of each sign's own position, apart from the placement stream
   for (let i = start; i < out.length; i++) {
     useVideo(seed, out[i]);
     out[i].effect = signEffect(seed, out[i]);
+  }
+}
+
+// names that read as a company's, on a tower's crown
+const COMPANIES = /^h_(biolab|capsule|cells|datacafe|hotel|implants|netdive|pachinko|synth|vr)_/;
+const CROWN_ART = (atlasData.neon.entries as { id: string; aspect: number }[]).flatMap(
+  ({ id, aspect }, art) => (COMPANIES.test(id) ? [{ aspect, art }] : []),
+);
+
+// The same name on every face of a crown, or on two.
+function placeCrown(out: SignObject[], building: Building, seed: Seed, walls: SignWalls): void {
+  const crowns = walls.crowns ?? [];
+  if (!crowns.length) return;
+  const random = hashRandom(seed, building.x, building.z, 'crown-sign');
+  const { aspect, art } = CROWN_ART[Math.floor(random() * CROWN_ART.length)];
+  const every = random() < 0.5 ? 1 : 2;
+  for (let i = 0; i < crowns.length; i += every) {
+    const r = crowns[i];
+    const h = Math.min((r.y1 - r.y0) * 0.8, ((r.s1 - r.s0) * 0.85) / aspect);
+    if (h < 2.5) continue;
+    const s = (r.s0 + r.s1) / 2;
+    out.push(flat(building, r, 'wall', 'neon', art, h * aspect, h, s, (r.y0 + r.y1) / 2, random));
   }
 }
 

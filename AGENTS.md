@@ -72,7 +72,7 @@ src/generation/         pure world generation: plain data from (seed, position),
   hybridCity.ts         the default, tall city: planned blocks with one or several towers (families/tower.ts: spire, colossus) set back inside them
   districts.ts          district kinds (mixed/downtown/neon/industrial/residential): a data table of their density, ads and light hues
   signs.ts              wall signs on a plan's sign walls (cityPlan.ts signWalls, neonSlots): screens, posters, shop neon; their animation effect
-  holograms.ts          hologram projections: dark-background picture art in a projector beam (not placed in the city yet; src/classes/Hologram.ts draws one)
+  spectacle.ts          holograms and searchlights over the tall city's roofs: chances per district, the art that works as a hologram
   traffic.ts            generateTrafficCell: starting state of the cars in a cell
   cityLight.ts          cityLightHue: district edge lights
   streetFurniture.ts    stops, vending machines, cabinets, benches, posts per pavement side (bands and frame documented there)
@@ -91,7 +91,7 @@ src/rendering/plumes.ts  PlumePass: steam and smoke off the roofs (plan `plumes`
 src/rendering/districtGlow.ts  coloured light of the blocks in the low haze (blockGlow), read by HeightFogPass and PlumePass
 src/rendering/windshield.ts  drive-mode glass mask and windscreen drops (airflow, wiper) when it rains
 src/rendering/wet.ts    WetPass: screen-space reflections, puddles and ripples on level surfaces when it rains
-src/rendering/hologram.ts  hologram figure and beam shading; animated on the world clock (AssetManager.time)
+src/rendering/spectacle.ts  SpectaclePass: holograms, projector beams and searchlights, drawn after the haze; animated on the world clock (AssetManager.time)
 src/classes/
   AssetManager.ts       loads the manifest, creates materials (in a fixed order: material ids affect render sorting)
   Generator.ts          streaming grid: spawns/removes items in a disc of cells around the camera
