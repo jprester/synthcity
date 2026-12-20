@@ -42,13 +42,12 @@ describe('street foundations', () => {
         }
       }
   });
-  it('shares the seeded street palette across camera modes and omits the old ground images', () => {
+  it('shares the seeded street palette across camera modes', () => {
     const settings = { worldSeed: 4217, cinematic: true };
     const drive = launchAssets(settings);
     expect(drive.streetSeed).toBeDefined();
     expect(launchAssets({ ...settings, mode: 'freeroam' }).streetSeed).toBe(drive.streetSeed);
     expect(launchAssets({ ...settings, worldSeed: 42 }).streetSeed).not.toBe(drive.streetSeed);
-    expect(launchAssets({ ...settings, architecture: 'legacy' }).streetSeed).toBeUndefined();
     expect(launchAssets({ ...settings, environment: 'day' }).standaloneRoads).toBe(true);
     expect(drive.standaloneRoads).toBe(false);
   });

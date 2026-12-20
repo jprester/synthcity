@@ -13,7 +13,6 @@ import {
   HEIGHT_CLASSES,
   VARIANTS,
   cachedSignWalls,
-  catalogueKey,
   generatePlannedBlock,
   plannedBuildingAt,
   type CatalogueEntry,
@@ -158,11 +157,10 @@ export function generateHybridBlock(
       });
     placeSigns(
       signs,
-      { model: catalogueKey(t), x: t.x, z: t.z, rotation: t.rotation, scaleY: 1 },
+      { x: t.x, z: t.z, rotation: t.rotation },
       seed,
       district,
       hashFloat(seed, x, z, 'hybrid:ads', i) >= district.bigAdChance,
-      null,
       {
         height: walls.height,
         rects: above(walls.rects),

@@ -9,26 +9,24 @@ npm run dev          # http://localhost:5173 (with the tweak panel)
 
 To try the production build instead: `npm run build && npm run preview` (http://localhost:4173, no panel unless you add `gui=1`).
 
-Startup loads assets for the selected scene. The default city skips legacy building models and facade maps. Freeroam skips the cockpit, and Drive loads only the selected windshield. The lab skips city advertising and can skip traffic with `traffic=0`. Adding `reference=legacy` loads just the comparison tower and its maps. Changing these options requires a relaunch. Graphics presets can still change in flight.
+Startup loads assets for the selected scene. Freeroam skips the cockpit, and Drive loads only the selected windshield. The lab skips city advertising and can skip traffic with `traffic=0`. Changing these options requires a relaunch. Graphics presets can still change in flight.
 
 The city launches as soon as it has loaded; there is no boot screen. Click the canvas to grab the mouse and start the audio. Press Esc to release the mouse (and pause).
 
-The default is SynthCity 2.0: planned buildings from the generated families, chosen by district, in the Cinematic look. `look=classic` brings back the original night treatment, and `architecture` selects one of four cities:
+The default is SynthCity 2.0: planned buildings from the generated families, chosen by district, in the Cinematic look. `look=classic` brings back the original night treatment, and `architecture` selects one of two cities:
 
 - `hybrid`: the tall city, the default. Streets, shops and low buildings, with procedural towers rising out of many blocks ([canyon](http://localhost:5173/?mode=freeroam&seed=9746&at=-12,200&alt=95&yaw=0&pitch=12&fov=70&music=0&sfx=0), [low flight](http://localhost:5173/?mode=freeroam&seed=4217&at=-12,-1420&alt=75&yaw=35&pitch=-12&fov=60&music=0&sfx=0)).
 - `next`: the same streets and buildings without the towers.
-- `v1.5`: the original models plus the commercial towers, highrises, skyscrapers, rooftops and structures added to them. Links that said `architecture=legacy` before the split showed this city.
-- `legacy`: the original SynthCity models and mix alone.
 
 ## Street inspection
 
 Open [the sidewalk](http://localhost:5173/?seed=4217&street=1&gui=0) or [the same view in rain](http://localhost:5173/?seed=4217&street=1&rain=1&gui=0). Alternatively select **street** in the dev panel's Launch mode list and reload.
 
-For storefronts, try [the noodle bar](http://localhost:5173/?seed=4217&architecture=next&street=1&at=-2522,-2309&yaw=180&pitch=5&fov=62&gui=0) or [the arcade in rain](http://localhost:5173/?seed=4217&architecture=next&street=1&at=-2540,-2307&yaw=119&pitch=3&fov=68&rain=1&gui=0). Move sideways to see the parallax behind the glass. These are exterior displays on selected ground-floor bays of planned buildings. Shops stream with street furniture and are absent from legacy and lab views.
+For storefronts, try [the noodle bar](http://localhost:5173/?seed=4217&architecture=next&street=1&at=-2522,-2309&yaw=180&pitch=5&fov=62&gui=0) or [the arcade in rain](http://localhost:5173/?seed=4217&architecture=next&street=1&at=-2540,-2307&yaw=119&pitch=3&fov=68&rain=1&gui=0). Move sideways to see the parallax behind the glass. These are exterior displays on selected ground-floor bays of planned buildings. Shops stream with street furniture and are absent from the lab.
 
 `street=1` starts a slower freeroam camera at 1.85 m above the city datum, about 1.63 m above the sidewalk. Click to look around. Use WASD to move, Shift to hurry, R/F to rise and descend, and the wheel to zoom. This is a free camera without pedestrian collisions. Supply `at=x,z`, `alt`, `yaw`, `pitch` and `fov` for a custom view. Explicit drive mode and lab poses take precedence.
 
-SynthCity 2.0 generates its sidewalks and road markings without ground images. Cinematic adds seeded streetlamp colours and stronger puddling beside the curb in rain. Day and Classic use a static road surface. The original ground textures remain available with `architecture=legacy` and `v1.5`.
+SynthCity 2.0 generates its sidewalks and road markings without ground images. Cinematic adds seeded streetlamp colours and stronger puddling beside the curb in rain. Day and Classic use a static road surface.
 
 ## Graphics
 
@@ -61,7 +59,7 @@ Every link mutes the audio. Drop `&music=0&sfx=0` to hear the radio.
 
 - [Rainy drive](http://localhost:5173/?rain=1&mode=drive&seed=9746&music=0&sfx=0) (all the newest work: rain, wet streets, mist, steam, windscreen drops and wiper)
 - [Dry Cinematic drive](http://localhost:5173/?mode=drive&seed=9746&music=0&sfx=0)
-- [Classic drive](http://localhost:5173/?look=classic&mode=drive&seed=9746&music=0&sfx=0) (the original look)
+- [Classic drive](http://localhost:5173/?look=classic&mode=drive&seed=9746&music=0&sfx=0) (the original night treatment)
 
 ### Freeroam viewpoints (rain)
 
@@ -73,7 +71,7 @@ Every link mutes the audio. Drop `&music=0&sfx=0` to hear the radio.
 
 ### Freeroam viewpoints (dry)
 
-- [Downtown skyline](http://localhost:5173/?mode=freeroam&seed=9746&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&music=0&sfx=0) (add `&architecture=legacy` or `&look=classic` to compare with the original city)
+- [Downtown skyline](http://localhost:5173/?mode=freeroam&seed=9746&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&music=0&sfx=0) (add `&look=classic` to compare with the original night treatment)
 - [Office windows](http://localhost:5173/?mode=freeroam&seed=9746&at=278,33&alt=183&yaw=-51&pitch=14&fov=53&music=0&sfx=0)
 - [Day environment](http://localhost:5173/?env=day&mode=freeroam&seed=9746&music=0&sfx=0)
 
@@ -88,35 +86,34 @@ One procedurally generated tower on a test lot, framed at four poses ([brief](AR
 - Debug: [raw emission at the roof](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&gui=1&music=0&sfx=0&videos=0&labView=roof&debug=emission) · [surface roles](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&gui=1&music=0&sfx=0&videos=0&labView=street&debug=role) · [room ids](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&gui=1&music=0&sfx=0&videos=0&labView=detail&debug=room)
 - Three families side by side: [night](http://localhost:5173/?scene=architecture-lab&seed=9746&gui=1&music=0&sfx=0&videos=0&labView=trio) · [rain](http://localhost:5173/?scene=architecture-lab&seed=9746&gui=1&music=0&sfx=0&videos=0&labView=trio&rain=1) · [day](http://localhost:5173/?scene=architecture-lab&seed=9746&gui=1&music=0&sfx=0&videos=0&labView=trio&env=day)
 - Industrial: [street](http://localhost:5173/?scene=architecture-lab&seed=9746&gui=1&music=0&sfx=0&videos=0&family=industrial&labView=street) · [skyline](http://localhost:5173/?scene=architecture-lab&seed=9746&gui=1&music=0&sfx=0&videos=0&family=industrial&labView=skyline) · [detail](http://localhost:5173/?scene=architecture-lab&seed=9746&gui=1&music=0&sfx=0&videos=0&family=industrial&labView=detail) — Residential: [street](http://localhost:5173/?scene=architecture-lab&seed=9746&gui=1&music=0&sfx=0&videos=0&family=residential&labView=street) · [skyline](http://localhost:5173/?scene=architecture-lab&seed=9746&gui=1&music=0&sfx=0&videos=0&family=residential&labView=skyline) · [detail](http://localhost:5173/?scene=architecture-lab&seed=9746&gui=1&music=0&sfx=0&videos=0&family=residential&labView=detail)
-- A/B: [an existing city tower fitted to the same bounds](http://localhost:5173/?scene=architecture-lab&family=corporate&seed=9746&gui=1&music=0&sfx=0&videos=0&labView=skyline&reference=legacy)
 
-Lab parameters: `scene=architecture-lab`, `family=corporate|industrial|residential`, `labView=detail|street|skyline|roof|trio`, plan overrides `floors`, `bay`, `recess`, `shape=narrow|broad`, `context=0` (no surrounding towers), `traffic=0`, `debug=role|aperture|emission|room|occupancy`, `detail=0|1|2` (force window detail), shading `occupancy`, `interior` (room depth, m), `gain` (window light), `reference=legacy`. Explicit `at`, `alt`, `yaw`, `pitch` and `fov` override the pose; the console prints each pose's effective link.
+Lab parameters: `scene=architecture-lab`, `family=corporate|industrial|residential`, `labView=detail|street|skyline|roof|trio`, plan overrides `floors`, `bay`, `recess`, `shape=narrow|broad`, `context=0` (no surrounding towers), `traffic=0`, `debug=role|aperture|emission|room|occupancy`, `detail=0|1|2` (force window detail), shading `occupancy`, `interior` (room depth, m), `gain` (window light). Explicit `at`, `alt`, `yaw`, `pitch` and `fov` override the pose; the console prints each pose's effective link.
 
 ## Query parameters
 
-| Parameter      | Values                             | What it does                                                           |
-| -------------- | ---------------------------------- | ---------------------------------------------------------------------- |
-| `look`         | `cinematic`, `classic`             | Night treatment. Cinematic (default) or the original Classic.          |
-| `architecture` | `hybrid`, `next`, `v1.5`, `legacy` | Which city (see above).                                                |
-| `rain`         | `0`–`1` (e.g. `1`, `0.4`)          | Rain and all weather effects. Cinematic only.                          |
-| `mode`         | `drive`, `freeroam`                | Fly the car, or roam freely.                                           |
-| `seed`         | any number                         | World seed: same seed, same city.                                      |
-| `env`          | `night`, `day`                     | Environment.                                                           |
-| `hold`         | `1`                                | Wait for `window.__synthcityLaunch()` after loading (capture scripts). |
-| `music`        | `0`, `1`                           | Radio.                                                                 |
-| `sfx`          | `0`, `1`                           | Sound effects.                                                         |
-| `at`           | `x,z`                              | Start position (world units).                                          |
-| `alt`          | number                             | Start height (freeroam).                                               |
-| `yaw`          | degrees                            | Start heading (freeroam). `yaw=0` looks along +z, `yaw=180` along −z.  |
-| `pitch`        | degrees                            | Start pitch (freeroam); negative looks down.                           |
-| `fov`          | degrees                            | Field of view.                                                         |
-| `gui`          | `0`, `1`                           | Tweak panel (on by default under `npm run dev`).                       |
-| `stats`        | `1`                                | Overlay: fps, draw calls, camera position and district.                |
-| `dpr`          | number (default 1.25)              | Highest device pixel ratio rendered.                                   |
-| `fps`          | number (default 60)                | Frame-rate cap; `0` for none.                                          |
-| `scale`        | number                             | Render scaling.                                                        |
-| `windshield`   | `simple`, `advanced`               | Car glass material.                                                    |
-| `videos`       | `0`                                | Hold video ads on their first frame (for repeatable screenshots).      |
+| Parameter      | Values                    | What it does                                                           |
+| -------------- | ------------------------- | ---------------------------------------------------------------------- |
+| `look`         | `cinematic`, `classic`    | Night treatment. Cinematic (default) or the original Classic.          |
+| `architecture` | `hybrid`, `next`          | Which city (see above).                                                |
+| `rain`         | `0`–`1` (e.g. `1`, `0.4`) | Rain and all weather effects. Cinematic only.                          |
+| `mode`         | `drive`, `freeroam`       | Fly the car, or roam freely.                                           |
+| `seed`         | any number                | World seed: same seed, same city.                                      |
+| `env`          | `night`, `day`            | Environment.                                                           |
+| `hold`         | `1`                       | Wait for `window.__synthcityLaunch()` after loading (capture scripts). |
+| `music`        | `0`, `1`                  | Radio.                                                                 |
+| `sfx`          | `0`, `1`                  | Sound effects.                                                         |
+| `at`           | `x,z`                     | Start position (world units).                                          |
+| `alt`          | number                    | Start height (freeroam).                                               |
+| `yaw`          | degrees                   | Start heading (freeroam). `yaw=0` looks along +z, `yaw=180` along −z.  |
+| `pitch`        | degrees                   | Start pitch (freeroam); negative looks down.                           |
+| `fov`          | degrees                   | Field of view.                                                         |
+| `gui`          | `0`, `1`                  | Tweak panel (on by default under `npm run dev`).                       |
+| `stats`        | `1`                       | Overlay: fps, draw calls, camera position and district.                |
+| `dpr`          | number (default 1.25)     | Highest device pixel ratio rendered.                                   |
+| `fps`          | number (default 60)       | Frame-rate cap; `0` for none.                                          |
+| `scale`        | number                    | Render scaling.                                                        |
+| `windshield`   | `simple`, `advanced`      | Car glass material.                                                    |
+| `videos`       | `0`                       | Hold video ads on their first frame (for repeatable screenshots).      |
 
 To find a spot of your own, turn on `stats=1`, fly there, and copy the position the overlay shows into `at=`.
 

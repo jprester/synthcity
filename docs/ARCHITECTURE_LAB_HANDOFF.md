@@ -6,7 +6,7 @@ Branch `synthcity-2.0`. Brief: [ARCHITECTURE_LAB.md](ARCHITECTURE_LAB.md). Conce
 
 - **Milestone 1** (lab and corporate tower): done.
 - **Milestone 2** (industrial and residential families, comparison scene, wet/dry/day): done.
-- **Beyond the brief:** the planned buildings are now the city default (`architecture=next`). The original models stay available under `architecture=legacy`.
+- **Beyond the brief:** the planned buildings are now the city. The original models, the towers later added to them and their code are gone (last in commit 8526124).
 - **Boot:** there is no boot terminal any more. The game launches as soon as it has loaded.
 
 ## How it fits together
@@ -65,10 +65,10 @@ The office and midrise families (references in [concepts/architecture-03](concep
 ## Next concrete tasks
 
 1. Done: steam on the industrial cooling stacks and rooftop plant (`src/rendering/plumes.ts`).
-2. City extras on planned roofs: holograms, spotlights and toppers sit on legacy roofs only. Place them on plan decks (`plan.decks`), following `cityBlock.ts`.
+2. City extras on planned roofs: place holograms on plan decks (`plan.decks`). `src/generation/holograms.ts`, `src/rendering/hologram.ts` and `src/classes/Hologram.ts` hold the old city's, unused for now. Searchlights are gone and need a new, procedural version.
 3. Residential roof pose framing; the industrial and residential `roof` views are weak.
 4. More catalogue variety in mixed districts, such as low commercial podium blocks, so the street wall varies more.
-5. Retire the legacy path when nobody needs the A/B any more: `cityBlock.ts`, the rooftop and architecture kits, the OBJ towers and their visual shots.
+5. Done: the legacy path is retired.
 
 ## Verification at handoff
 
@@ -86,4 +86,4 @@ The office and midrise families (references in [concepts/architecture-03](concep
 2. Interior back walls still look slightly flat close up, with one atlas cell repeated per suite.
 3. `metal.webp` is almost uniform; the metal reads through the per-panel tilt, not the texture.
 4. **Fixed:** window occupancy now varies per building around the plan's zone value (`buildingOccupancy` in `facade.ts`), so repeated catalogue copies are not identical at distance. The far mean also keeps a portion of the suite's lit state while suites are still several pixels wide, so detail-0 grids do not collapse to uniform bands.
-5. Planned buildings have no rooftop holograms or spotlights yet, so the skyline has fewer accents than legacy.
+5. Planned buildings have no rooftop holograms or spotlights yet, so the skyline has fewer accents than the old city had.

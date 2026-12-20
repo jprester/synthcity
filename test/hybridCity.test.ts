@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { launchAssets } from '../src/assets/manifest.ts';
 import { HEIGHT_CLASSES, VARIANTS, cataloguePlan, catalogueKey, generatePlannedBlock, plannedBuildingAt, type CatalogueEntry } from '../src/generation/cityPlan.ts'; // prettier-ignore
-import { generateBlock } from '../src/generation/cityBlock.ts';
-import { DISTRICT_STYLES } from '../src/generation/districts.ts';
 import { TOWER_LIMIT, towerReach, generateHybridBlock, hybridBuildingAt, insideTower, towersAt } from '../src/generation/hybridCity.ts'; // prettier-ignore
 import { CELL_SIZE, CITY_BLOCK_SIZE, createDistrictNoise } from '../src/generation/world.ts';
 import { TOWER_REACH } from '../src/generation/families/tower.ts';
@@ -66,7 +63,7 @@ describe('hybrid city', () => {
     }
   });
 
-  it('restores the height of the older city, keeping some low blocks', () => {
+  it('rises high downtown, keeping some low blocks', () => {
     const tops: Record<string, number[]> = {};
     for (const [x, z] of blocks(50)) {
       const towers = towersAt(SEED, noise, x, z);
@@ -82,7 +79,7 @@ describe('hybrid city', () => {
     expect(at('all', 0.15)).toBeLessThan(90);
   });
 
-  it('leaves no signs inside a tower and changes nothing in the default city', () => {
+  it('leaves no signs inside a tower and changes nothing in the city without them', () => {
     let onTowers = 0;
     for (const [x, z] of blocks(16)) {
       const objects = generateHybridBlock(SEED, noise, x, z, plans);
@@ -98,17 +95,5 @@ describe('hybrid city', () => {
       );
     }
     expect(onTowers).toBeGreaterThan(100);
-  });
-
-  it('loads none of the old models', () => {
-    const { models, textures } = launchAssets({ worldSeed: SEED, cinematic: true, architecture: 'hybrid' }); // prettier-ignore
-    const old = /^(s_0|mega|topper|storefronts|ground|commercial|highrise|skyscraper|building_)/;
-    expect([...models, ...textures].map((a) => a.key).filter((k) => old.test(k))).toEqual([]);
-  });
-
-  it("keeps this year's towers out of the original city", () => {
-    for (const [x, z] of blocks(20))
-      for (const o of generateBlock({ seed: SEED, noise, x, z, style: DISTRICT_STYLES.mixed }))
-        if (o.kind === 'building') expect(o.model).toMatch(/^(s_|mega_)/);
   });
 });

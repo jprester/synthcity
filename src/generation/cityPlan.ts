@@ -9,7 +9,6 @@ import { hashFloat, type Seed } from '../hash.ts';
 import type { Perlin } from '../lib/perlin.js';
 import { FAMILY_NAMES, type FamilyName } from './buildingFamilies.ts';
 import { generateBuildingPlan, type BuildingPlan, type FacadeRun, type Wall } from './buildingPlan.ts';
-import type { GroundObject } from './cityBlock.ts';
 import { districtStyleAt, type DistrictKind, type DistrictStyle } from './districts.ts';
 import { placeSigns, type FacadeRect, type NeonSlot, type SignObject, type SignWalls } from './signs.ts';
 import { CELL_SIZE, CITY_BLOCK_SIZE, districtAt, pick } from './world.ts';
@@ -124,6 +123,15 @@ export interface PlannedBuildingObject extends CatalogueEntry {
   variation: number; // 0..1, per-instance seed for window occupancy
 }
 
+// the block's pavement; model and material are asset keys (AssetManager)
+export interface GroundObject {
+  kind: 'ground';
+  model: string;
+  material: string;
+  x: number;
+  z: number;
+}
+
 export type PlannedBlockObject = PlannedBuildingObject | GroundObject | SignObject;
 
 // Even the quietest streets have buildings. Keep these valleys low.
@@ -223,11 +231,9 @@ export function generatePlannedBlock(
   const plan = plans(building);
   const signs: SignObject[] = [];
   const host = {
-    model: catalogueKey(building),
     x: building.x,
     z: building.z,
     rotation: building.rotation,
-    scaleY: 1,
   };
   // a block without the district's ads roll keeps only its big screens;
   // the shopping street always has ads, and three times the neon, and the
@@ -242,7 +248,7 @@ export function generatePlannedBlock(
         posterChance: Math.min(1, district.posterChance * 1.5),
       }
     : district;
-  placeSigns(signs, host, seed, style, bannersOnly, null, cachedSignWalls(plan), SIGN_SCALE);
+  placeSigns(signs, host, seed, style, bannersOnly, cachedSignWalls(plan), SIGN_SCALE);
   objects.push(...signs);
   objects.push({
     kind: 'ground',
@@ -336,13 +342,10 @@ export function signWalls(plan: BuildingPlan): SignWalls {
     rects.push(rect);
     if (height > 40 && wall.length > 12) banners.push(rect);
   }
-  const neon: FacadeRect[] = [];
   const fabric = FABRIC.has(plan.family);
   for (const run of plan.runs as FacadeRun[]) {
     const rect = rectOf(run, run.y0, run.y0 + run.floors * run.floorHeight, RUN_CLEARANCE);
     if (ground.has(run.tier)) rects.push(rect);
-    // the small street buildings' upper floors: neon and blades over the windows
-    else if (fabric && run.kind !== 'stair') neon.push(rect);
   }
   if (plan.family === 'corporate') {
     // the blades' side faces above the podium, as one tall screen wall per face
@@ -401,7 +404,6 @@ export function signWalls(plan: BuildingPlan): SignWalls {
     banners,
     screens,
     volumes,
-    neon,
     roofs,
     neonSlots: neonSlots(
       // rooftop equipment never moves a sign

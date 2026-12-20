@@ -6,7 +6,6 @@ import {
   saveGraphics,
   type Quality,
 } from './graphics.ts';
-import { ArchitectureKit } from './classes/ArchitectureKit.ts';
 import { RoadKit } from './classes/RoadKit.ts';
 import {
   Scene,
@@ -29,7 +28,6 @@ import {
   UnsignedIntType,
   Vector3,
 } from 'three';
-import type { MeshPhongMaterial } from 'three';
 
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 
@@ -56,12 +54,10 @@ import { GeneratorItem_Traffic } from './classes/GeneratorItem_Traffic.ts';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { Collider } from './classes/Collider.ts';
 import { InstancePool } from './classes/InstancePool.ts';
-import { RooftopKit } from './classes/RooftopKit.ts';
 import { VehicleKit } from './classes/VehicleKit.ts';
 import { PlannedKit, loadArchitectureTextures } from './classes/PlannedKit.ts';
 import { StorefrontKit } from './classes/StorefrontKit.ts';
 import { StreetFurnitureKit } from './classes/StreetFurnitureKit.ts';
-import { installFacadeLighting } from './rendering/windowLighting.ts';
 import { cinematicGrade } from './rendering/cinematicGrade.ts';
 import { SignLightMap, lampLightUniforms } from './rendering/signLight.ts';
 import { HeightFogPass } from './rendering/HeightFogPass.ts';
@@ -75,7 +71,7 @@ import { CITY_BLOCK_SIZE, ROAD_WIDTH, CELL_SIZE, createDistrictNoise } from './g
 import { districtKindAt } from './generation/districts.ts';
 import type { Perlin } from './lib/perlin.js';
 import { launchAssets } from './assets/manifest.ts';
-import { isModelCity, userSettings } from './settings.ts';
+import { userSettings } from './settings.ts';
 import type { EnvironmentName, Mode, StartView, WindshieldShader } from './settings.ts';
 import type { Seed } from './hash.ts';
 import type { CityLight, WorldContext } from './classes/WorldContext.ts';
@@ -89,8 +85,6 @@ export interface Environment {
   sky: string; // texture key
   environmentMap: string;
   cityLights: boolean; // coloured district PointLights
-  windowLights: boolean; // emissive building windows
-  spotLights: boolean; // rooftop spotlights
   fog: { color: number; start: number; end: number };
   sun: { color: number; intensity: number; x: number; y: number; z: number };
   ambient: { color: number; intensity: number };
@@ -230,15 +224,14 @@ export class Game {
     // The lab's module and textures load alongside the city assets, so the
     // launch button (and the first captured frame) waits for both.
     const lab = userSettings.scene === 'architecture-lab';
-    const planned = !lab && !isModelCity(userSettings.architecture);
-    let pending = lab || planned ? 2 : 1;
+    let pending = 2;
     const done = () => {
       if (--pending === 0) this.onLoad();
     };
     this.assets = new AssetManager({ environment: this.environment, onLoad: done });
     this.assets.setPath('assets/');
     this.assets.load(launchAssets(userSettings));
-    if (planned) {
+    if (!lab) {
       loadArchitectureTextures('assets/')
         .then((textures) => {
           this.labTextures = textures;
@@ -545,19 +538,6 @@ export class Game {
     ));
     this.scene.add(light_ambient);
 
-    if (cinematic) (this.assets.getMaterial('beacon_red') as MeshPhongMaterial).emissiveIntensity = 2.4;
-    this.assets.setBuildingHues(this.settings.worldSeed);
-    for (const [key, material] of Object.entries(this.assets.materials)) {
-      if (key === 'storefronts' || /^(mega_)?building_\d+$/.test(key)) {
-        installFacadeLighting(
-          material as MeshPhongMaterial,
-          this.settings.worldSeed,
-          this.assets.getTexture('roof_panels'),
-          key === 'storefronts' ? 'storefront' : key === 'mega_building_01' ? 'mega' : 'tower',
-        );
-      }
-    }
-
     /*----- generators -----*/
 
     this.cityLights = [];
@@ -568,7 +548,6 @@ export class Game {
     const world: WorldContext = {
       seed: this.settings.worldSeed,
       noise: this.districtNoise,
-      spotLights: this.environment.spotLights,
       assets: this.assets,
       scene: this.scene,
       collider: this.collider,
@@ -583,14 +562,6 @@ export class Game {
               this.assets.getTexture('env_night'),
               this.assets.time,
               this.environment.name === 'night',
-            )
-          : undefined,
-      architecture:
-        cinematic && !this.labTextures && userSettings.architecture !== 'legacy'
-          ? new ArchitectureKit(
-              this.assets.time,
-              (id) => this.assets.getMaterial('building_' + id) as MeshPhongMaterial,
-              this.assets.getTexture('env_night'),
             )
           : undefined,
       roads: cinematic
@@ -611,24 +582,14 @@ export class Game {
               ),
             )
           : undefined,
-      vehicles:
-        !isModelCity(userSettings.architecture) && cinematic ? new VehicleKit(this.assets.time) : undefined,
+      vehicles: cinematic ? new VehicleKit(this.assets.time) : undefined,
       signLights: (this.signLights = cinematic ? new SignLightMap() : null) ?? undefined,
       lampLights:
         (this.lampLights = cinematic
           ? new SignLightMap(lampLightUniforms.uLampLight, lampLightUniforms.uLampLightRect)
           : null) ?? undefined,
       plumes: this.plumes ?? undefined,
-      rooftops:
-        userSettings.architecture !== 'legacy'
-          ? new RooftopKit(
-              this.settings.worldSeed,
-              this.environment.name === 'night',
-              cinematic ? this.assets.time : undefined,
-            )
-          : undefined,
       hybrid: userSettings.architecture === 'hybrid',
-      original: userSettings.architecture === 'legacy',
       time: this.assets.time,
     };
 
@@ -740,13 +701,6 @@ export class Game {
       instances: this.instances,
       ground: { geometry: this.assets.getModel('ground'), material: this.assets.getMaterial('ground') },
       roads: world.roads,
-      legacy:
-        settings.reference === 'legacy'
-          ? {
-              geometry: this.assets.getModel('skyscraper_01'),
-              material: this.assets.getMaterial('building_01'),
-            }
-          : undefined,
     });
     if (this.player instanceof Player) this.player.min_height = 1.5;
     if (!userSettings.view) this.applyLabPose(settings.view);
@@ -1011,8 +965,6 @@ export class Game {
         sky: 'sky_night',
         environmentMap: 'env_night',
         cityLights: true,
-        windowLights: true,
-        spotLights: true,
         fog: {
           color: 0x12122a,
           start: 0,
@@ -1035,8 +987,6 @@ export class Game {
         sky: 'sky_day',
         environmentMap: 'env_day',
         cityLights: false,
-        windowLights: false,
-        spotLights: false,
         fog: {
           color: 0xaf6a3b,
           start: -500,

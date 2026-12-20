@@ -14,9 +14,8 @@
 //   hold=1                  load, then wait for window.__synthcityLaunch() (capture harness)
 //   gui=0|1                 dev tweak panel (default: on under `npm run dev`)
 //   look=cinematic|classic   night treatment (default cinematic)
-//   architecture=next|hybrid|v1.5|legacy   which city: hybrid (default) is the tall SynthCity 2.0,
-//                           next the same without its towers; v1.5 the original models with the
-//                           towers, districts' mixes and structures added to them, or the originals alone
+//   architecture=hybrid|next   which city: hybrid (default) is the tall SynthCity 2.0,
+//                           next the same without its towers
 //   rain=0|1|<0..1>         rain intensity (Cinematic Night only; default 0, dry)
 //   fov=<degrees>           vertical field of view (30–70 drive, 30–90 freeroam)
 //   env=night|day           environment (day is the original's unused alternative)
@@ -35,7 +34,6 @@
 //   debug=role|aperture|emission|room|occupancy   facade debug view
 //   detail=0|1|2            force the window detail level (0 far, 1 mid, 2 near)
 //   occupancy=<0..2> interior=<metres> gain=<float>   facade shading
-//   reference=legacy        an existing city tower at the same spot, for A/B
 
 import type { Seed } from './hash.ts';
 import { FAMILY_NAMES, type FamilyName } from './generation/buildingFamilies.ts';
@@ -43,10 +41,8 @@ import { FAMILY_NAMES, type FamilyName } from './generation/buildingFamilies.ts'
 export type Mode = 'drive' | 'freeroam';
 export type WindshieldShader = 'simple' | 'advanced';
 export type EnvironmentName = 'night' | 'day';
-export const ARCHITECTURES = ['next', 'hybrid', 'v1.5', 'legacy'] as const;
+export const ARCHITECTURES = ['hybrid', 'next'] as const;
 export type ArchitectureName = (typeof ARCHITECTURES)[number];
-// built from OBJ models alone, without planned buildings or their streets
-export const isModelCity = (a: ArchitectureName | undefined) => a === 'legacy' || a === 'v1.5';
 
 // a start view from ?at=&alt=&yaw=&pitch=
 export interface StartView {
@@ -77,7 +73,6 @@ export interface LabSettings {
   occupancy?: number;
   interiorDepth?: number;
   windowGain?: number;
-  reference?: 'legacy';
 }
 
 export interface UserSettings {
@@ -185,6 +180,5 @@ export function labSettings(q: URLSearchParams): LabSettings {
     occupancy: bounded(q, 'occupancy', 0, 2),
     interiorDepth: bounded(q, 'interior', 2, 14),
     windowGain: bounded(q, 'gain', 0, 4),
-    reference: q.get('reference') === 'legacy' ? 'legacy' : undefined,
   };
 }

@@ -27,14 +27,14 @@ npm run visual:compare  # full visual regression (slow; add -- --only <shot> for
 npm run perf            # fly drive mode on the real GPU and print the ?stats=1 readout
 ```
 
-Ready-made links for every look, viewpoint and the rain are in [docs/RUNNING.md](docs/RUNNING.md). Query params preset the launch settings, e.g. `/?seed=9746&mode=freeroam&music=0&sfx=0`. See `src/settings.ts`. The game launches as soon as assets load (no boot screen; `hold=1` waits for `window.__synthcityLaunch()`, which the capture scripts use); click the canvas to grab the mouse and start audio. The city is SynthCity 2.0 by default: planned buildings with towers rising out of many blocks (`src/generation/cityPlan.ts`, `hybridCity.ts`) in the Cinematic look; `look=classic` brings back the original look, and `architecture` picks the city: `hybrid` (the tall city, the default), `next` (the same streets and buildings without the towers), `v1.5` (the original models plus the commercial towers, highrises, skyscrapers and structures added to them) or `legacy` (the original models and mix alone).
+Ready-made links for every look, viewpoint and the rain are in [docs/RUNNING.md](docs/RUNNING.md). Query params preset the launch settings, e.g. `/?seed=9746&mode=freeroam&music=0&sfx=0`. See `src/settings.ts`. The game launches as soon as assets load (no boot screen; `hold=1` waits for `window.__synthcityLaunch()`, which the capture scripts use); click the canvas to grab the mouse and start audio. The city is SynthCity 2.0 by default: planned buildings with towers rising out of many blocks (`src/generation/cityPlan.ts`, `hybridCity.ts`) in the Cinematic look; `look=classic` brings back the original night treatment, and `architecture=next` shows the same streets and buildings without the towers. The original SynthCity models and the towers later added to them are gone (last in commit 8526124).
 
 The dev tweak panel (`src/ui/devPanel.ts`, lil-gui) is on under `npm run dev` (`gui=0` hides it, `gui=1` enables it in a build). It covers bloom, FXAA, sky and fog, lights, glow, time scale and the stats overlay, and can relaunch with another seed, mode or environment. "copy values" puts the tweaked values on the clipboard. Panel changes are temporary; move values you want to keep into the code deliberately (the look is intentional). `at=x,z` (plus `alt`, `yaw`, `pitch` in freeroam) starts somewhere else; `env=day` selects the day environment; `stats=1` shows a performance overlay (fps, CPU update/render time, draw calls, triangles, objects, and the camera position and district kind). `dpr=<ratio>` sets the highest device pixel ratio rendered (default 1.25; Retina screens are 2) and `fps=<n>` the frame rate cap (default 60, `0` for none); both are in the panel's Performance folder. `videos=0` holds the video ads on their first frame (the visual harness uses it, since video playback runs on the wall clock).
 
 ## Verifying a change
 
 1. Always: `npm run check`.
-2. Only for changes that can affect the picture (generation, rendering, materials, assets, frame loop): run one to three affected shots with `npm run visual:compare -- --only <shot>`, and the full 64-shot set once, before merging (locally, or by labelling the PR `visual`). Docs, tests, tooling and UI changes need no visual run.
+2. Only for changes that can affect the picture (generation, rendering, materials, assets, frame loop): run one to three affected shots with `npm run visual:compare -- --only <shot>`, and the full 55-shot set once, before merging (locally, or by labelling the PR `visual`). Docs, tests, tooling and UI changes need no visual run.
    - It builds the app, serves it, and renders the shot list (`scripts/visual/shots.mjs`) in headless Chromium with SwiftShader. Time is frozen, `Math.random` is seeded and frames are stepped manually, so the output is identical on every machine.
    - It reports the share of differing pixels per frame. Diff images go to `screenshots/visual/diff/`, the new frames to `screenshots/visual/current/`.
    - It needs Playwright's Chromium once: `npx playwright install chromium`.
@@ -44,10 +44,11 @@ The dev tweak panel (`src/ui/devPanel.ts`, lil-gui) is on under `npm run dev` (`
 
 Test layout:
 
-- `test/generation.test.ts` covers the pure generators (`src/generation/`): a data snapshot of a 13×13 block area, determinism, and distribution checks. No stubs. Sign art is recorded by stable atlas ID, so atlas order changes do not churn the snapshot.
-- `test/cityLayout.test.ts` runs the three.js builders over that data and snapshots every mesh for two seeds. It is the main safety net for builder and rendering refactors.
+- `test/generation.test.ts` covers the pure generators (`src/generation/`): a data snapshot of a 7×7 block area, determinism, and distribution checks. No stubs. Sign art is recorded by stable atlas ID, so atlas order changes do not churn the snapshot.
+- `test/cityLayout.test.ts` runs the three.js builders over that data and records a fingerprint of every instance for two seeds. It is the main safety net for builder and rendering refactors.
 - `test/generator.test.ts` covers the streaming grid, including teleports and disc coverage after moving.
 - `test/plannedSigns.test.ts` checks the planned-building neon slots: valid geometry, no overlap with real window openings, shop-scale bounds, and no overlapping signs in a block.
+- `test/signs.test.ts` checks posters and screens on every building family: art shape, on a real wall, open air in front, no overlaps.
 - Tests marked `it.fails` document known bugs. When you fix one, change it to `it`.
 
 ## Architecture
@@ -68,11 +69,10 @@ src/generation/         pure world generation: plain data from (seed, position),
                         (corporate, industrial, residential, office, midrise, megatower,
                         walkup, arcade, drum, galleria, cluster, hybrid,
                         monolith, machine)
-  hybridCity.ts         the default, tall city (architecture=hybrid): planned blocks with one or several towers (families/tower.ts: spire, colossus) set back inside them
-  cityBlock.ts          generateBlock (architecture=v1.5, and legacy with the mixed style everywhere): buildings, ads, toppers, smoke, spotlights, ground, storefronts
-  districts.ts          district kinds (mixed/downtown/neon/industrial/residential): a data table of how each shapes its blocks
-  signs.ts              wall signs: shop neon on planned-building slots (cityPlan.ts neonSlots); posters, banners and legacy signs from facades.json; their animation effect
-  holograms.ts          hologram projections over roofs: dark-background picture art in a projector beam
+  hybridCity.ts         the default, tall city: planned blocks with one or several towers (families/tower.ts: spire, colossus) set back inside them
+  districts.ts          district kinds (mixed/downtown/neon/industrial/residential): a data table of their density, ads and light hues
+  signs.ts              wall signs on a plan's sign walls (cityPlan.ts signWalls, neonSlots): screens, posters, shop neon; their animation effect
+  holograms.ts          hologram projections: dark-background picture art in a projector beam (not placed in the city yet; src/classes/Hologram.ts draws one)
   traffic.ts            generateTrafficCell: starting state of the cars in a cell
   cityLight.ts          cityLightHue: district edge lights
   streetFurniture.ts    stops, vending machines, cabinets, benches, posts per pavement side (bands and frame documented there)
@@ -80,10 +80,9 @@ src/generation/         pure world generation: plain data from (seed, position),
 src/assets/manifest.ts  every texture and model to load (key, file, options); add assets here
 src/assets/adAtlases.json  ad art rectangles, generated by scripts/assets/build_ad_atlases.py (also tiles the video ads into one looping video, ads_videos.webm/.mp4; needs ffmpeg)
 assets-src/signs/       neon sign sources (generated; text checked by eye); `build_ad_atlases.py --neon assets-src/signs` rebuilds only the neon atlas
-assets-src/facades/     seamless facade sources (AI-generated) for building_01..13; scripts/assets/facades.sh builds the textures (docs/TEXTURES.md)
+assets-src/facades/     seamless wall and window sources (AI-generated); the planned buildings' walls and windows are cut from them (build_walls.py, build_windows.py)
 assets-src/architecture/  sources of the planned buildings' textures (MANIFEST.md): room interiors, tiles, lit windows (scripts/assets/build_windows.py) and wall materials (scripts/assets/build_walls.py)
-src/assets/facades.json    exposed wall rectangles per building model, generated by scripts/assets/extract_facades.mjs
-public/assets/models/commercial_*, highrise_*, skyscraper_*.obj  generated by scripts/assets/generate_towers.mjs (commercial towers on downtown/neon s_03 lots; highrises and skyscrapers on big lots outside mixed); their textures building_11-13 are levelled from the Blender exports in assets-src/blender-exported/ by scripts/assets/convert_blender_textures.py
+assets-src/blender-exported/  earlier building models exported from Blender; not used by the game
 src/rendering/adArt.ts  the ad atlases; sign quads read their art rectangle and animation per instance
 src/rendering/rain.ts   RainPass: world-anchored rain streaks lit by the blurred scene (Cinematic, ?rain=1)
 src/rendering/steam.ts  street steam plumes around the camera, drawn by RainPass
@@ -92,11 +91,11 @@ src/rendering/plumes.ts  PlumePass: steam and smoke off the roofs (plan `plumes`
 src/rendering/districtGlow.ts  coloured light of the blocks in the low haze (blockGlow), read by HeightFogPass and PlumePass
 src/rendering/windshield.ts  drive-mode glass mask and windscreen drops (airflow, wiper) when it rains
 src/rendering/wet.ts    WetPass: screen-space reflections, puddles and ripples on level surfaces when it rains
-src/rendering/hologram.ts  hologram figure, beam and topper shading; animated on the world clock (AssetManager.time)
+src/rendering/hologram.ts  hologram figure and beam shading; animated on the world clock (AssetManager.time)
 src/classes/
   AssetManager.ts       loads the manifest, creates materials (in a fixed order: material ids affect render sorting)
   Generator.ts          streaming grid: spawns/removes items in a disc of cells around the camera
-  GeneratorItem_CityBlock.ts   builds a block's meshes and decorations from generatePlannedBlock (or generateBlock)
+  GeneratorItem_CityBlock.ts   builds a block's meshes from generateHybridBlock (or generatePlannedBlock)
   VehicleKit.ts         built traffic vehicles (police, hauler, bus); material in src/rendering/vehicles.ts
   PlannedKit.ts / BuildingKit.ts   catalogue plans, their merged geometry and collision; the facade material (src/rendering/facade.ts: which rooms are lit, window shapes and wall material per building; lit windows show windows.webp at mid distance and a ray-traced room up close)
   StreetFurnitureKit.ts  street furniture meshes, and each block's instances and lights by camera distance
@@ -113,7 +112,7 @@ scripts/visual/         deterministic capture + pixel compare
 test/                   Vitest
 ```
 
-World constants: city block 128 units, road 24, so a cell is 152. A second, lower-frequency noise map picks a district kind per 4×4-block neighbourhood (`src/generation/districts.ts`); its `DISTRICT_STYLES` table sets density thresholds, building groups and height, ads, rooftop decorations and light hues. `mixed` began as the original generator (a snapshot test pins its current output; update it when you change it on purpose). District types come from low-frequency Perlin noise (`DISTRICT_NOISE_FACTOR` 0.0017); every per-lot choice is a hash of (seed, lot position, purpose) from `src/hash.ts`.
+World constants: city block 128 units, road 24, so a cell is 152. A second, lower-frequency noise map picks a district kind per 4×4-block neighbourhood (`src/generation/districts.ts`); its `DISTRICT_STYLES` table sets the density threshold for open blocks, ads and light hues; families and heights per district are in `cityPlan.ts` and `hybridCity.ts`. District types come from low-frequency Perlin noise (`DISTRICT_NOISE_FACTOR` 0.0017); every per-lot choice is a hash of (seed, lot position, purpose) from `src/hash.ts`.
 
 Generation and rendering are separate. New world content goes into `src/generation/` as plain data, and the builder in `src/classes/GeneratorItem_*` turns it into three.js objects. Builders get their dependencies (seed, noise, assets, scene, collider, player) from the context object `Game.init()` passes through `Generator`. There is no global game object; pass dependencies explicitly.
 
@@ -134,5 +133,5 @@ Roughly in priority order:
 1. **Performance.** Buildings, ground and wall signs are instanced (`InstancePool`). At 1080p the frame is GPU-bound on bloom and fill rate; measure with `npm run perf`.
 2. **Smaller fixes.**
    - FXAA runs before bloom (moving it is a look decision).
-3. **Building textures.** Facades are an AI-generated family built by `scripts/assets/facades.sh`; the next texture tasks (sharper sources, normal maps, mega building and storefronts) are in [docs/TEXTURES.md](docs/TEXTURES.md).
+3. **Building textures.** More window images for apartments; sources in `assets-src/`.
 4. **Assets.** OBJ → glTF (meshopt), WAV → Opus, textures → KTX2.

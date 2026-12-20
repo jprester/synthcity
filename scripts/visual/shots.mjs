@@ -47,21 +47,20 @@ export const SHOTS = [
 ];
 
 // Matched lenses and poses isolate the treatment from changes in framing.
-// Classic is the original city: the original look and buildings.
+// Classic is the original's night treatment.
 for (const look of ['classic', 'cinematic']) {
-  const architecture = look === 'classic' ? { architecture: 'v1.5' } : {};
   SHOTS.push({
     name: look + '-downtown',
     mode: 'freeroam',
     seed: 9746,
-    view: { look, ...architecture, at: '-12,456', alt: '780', yaw: '0', pitch: '-20', fov: '45' },
+    view: { look, at: '-12,456', alt: '780', yaw: '0', pitch: '-20', fov: '45' },
     frames: [1],
   });
   SHOTS.push({
     name: look + '-avenue',
     mode: 'freeroam',
     seed: 4217,
-    view: { look, ...architecture, at: '-12,0', alt: '470', yaw: '0', pitch: '-15', fov: '45' },
+    view: { look, at: '-12,0', alt: '470', yaw: '0', pitch: '-15', fov: '45' },
     frames: [1],
   });
 }
@@ -95,25 +94,13 @@ SHOTS.push({
   view: { look: 'cinematic', at: '-12,-384', alt: '99', yaw: '0', pitch: '-50', fov: '55' },
   frames: [1],
 });
-// The original landmarks (spire, gateway, refinery, trim, skybridge) and the
-// original models' materials below keep guarding the legacy buildings
-// (architecture=v1.5); the window view shows the planned city.
-for (const [name, seed, at, alt, yaw, pitch, fov, legacy] of [
-  ['spire', 9746, '292,-245', 818, -15, 2, 86, true],
-  ['gateway', 9746, '-12,550', 676, -28, 4, 73, true],
-  ['refinery', 6362, '276,249', 370, 56, -29, 68, true],
-  ['windows', 9746, '278,33', 183, -51, 14, 53, false],
-  ['trim', 9746, '292,36', 149, 0, 3, 54, true],
-  ['skybridge', 9746, '292,-22', 173, 0, -6, 66, true],
-]) {
-  SHOTS.push({
-    name: 'cinematic-' + name,
-    seed,
-    mode: 'freeroam',
-    view: { look: 'cinematic', ...(legacy ? { architecture: 'v1.5' } : {}), at, alt, yaw, pitch, fov },
-    frames: [1],
-  });
-}
+SHOTS.push({
+  name: 'cinematic-windows',
+  seed: 9746,
+  mode: 'freeroam',
+  view: { look: 'cinematic', at: '278,33', alt: 183, yaw: -51, pitch: 14, fov: 53 },
+  frames: [1],
+});
 // Rain (opt-in). The dry shots above must not change.
 for (const [name, seed, at, alt, yaw, pitch, fov, frames] of [
   ['street', 4217, '-12,-62', 16, 0, -14, 62, [1, 180]],
@@ -138,34 +125,6 @@ SHOTS.push({
   view: { look: 'cinematic', rain: '1' },
   frames: [120, 300],
 });
-
-// Close views of building_01 and the rarer building_09 above the sign band.
-for (const [name, at, alt, yaw] of [
-  ['office', '25,-32', '603', '151'],
-  ['lab', '-567,762', '445', '22'],
-]) {
-  SHOTS.push({
-    name: 'material-' + name,
-    mode: 'freeroam',
-    seed: 9746,
-    view: { look: 'cinematic', architecture: 'v1.5', at, alt, yaw, pitch: '9', fov: '51' },
-    frames: [1],
-  });
-}
-
-// Inspect the new apartment grid and the model-space projection on mega_01.
-for (const [name, at, alt, yaw, pitch] of [
-  ['housing', '-279,120', '600', '151', '9'],
-  ['foundry', '2010,-187', '490', '-24', '6'],
-]) {
-  SHOTS.push({
-    name: 'material-' + name,
-    mode: 'freeroam',
-    seed: 9746,
-    view: { look: 'cinematic', architecture: 'v1.5', at, alt, yaw, pitch, fov: '54' },
-    frames: [1],
-  });
-}
 
 // The planned city at street height: a downtown avenue and an industrial edge.
 for (const [name, yaw] of [

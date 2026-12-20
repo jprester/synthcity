@@ -1,12 +1,12 @@
 # Handoff: SynthCity
 
-Current state and working notes for continuing SynthCity. Read [AGENTS.md](../AGENTS.md) first for the project rules, commands and architecture. [ARCHITECTURE_LAB_HANDOFF.md](ARCHITECTURE_LAB_HANDOFF.md) is the current planned-building handoff; this document started as the `epic/2026-agent-rework` handoff and keeps those earlier notes as history. Sections about the original models, classic look or legacy builders still apply when `architecture=legacy` or `look=classic` is selected.
+Current state and working notes for continuing SynthCity. Read [AGENTS.md](../AGENTS.md) first for the project rules, commands and architecture. [ARCHITECTURE_LAB_HANDOFF.md](ARCHITECTURE_LAB_HANDOFF.md) is the current planned-building handoff; this document started as the `epic/2026-agent-rework` handoff and keeps those earlier notes as history. The original models, the towers later added to them and their code are gone (last in commit 8526124), so sections about `generateBlock`, building models, `facades.json`, toppers, spotlights, light bars and their textures are history only.
 
 The active development branch is `synthcity-2.0`; `synthcity-2.0-dsh` carries the local DeepSeek Harness tooling on top. Changes arrive through pull requests (the `check` and `visual` workflows), while the original `main` line is older.
 
 ## Where things stand
 
-SynthCity 2.0 is the default city: planned buildings from the generated families, with signs, traffic and lights driven by the world seed. Its architecture and current trade-offs are in [ARCHITECTURE_LAB_HANDOFF.md](ARCHITECTURE_LAB_HANDOFF.md). The legacy city remains available at `architecture=legacy` and `look=classic`.
+SynthCity 2.0 is the default city: planned buildings from the generated families, with signs, traffic and lights driven by the world seed. Its architecture and current trade-offs are in [ARCHITECTURE_LAB_HANDOFF.md](ARCHITECTURE_LAB_HANDOFF.md). It is the only city: `architecture=next` shows it without its towers, and `look=classic` is the original night treatment.
 
 - **Build:**
   - Vite replaces webpack; built output is no longer committed.
@@ -15,8 +15,8 @@ SynthCity 2.0 is the default city: planned buildings from the generated families
   - Launch settings can be preset with query params (`src/settings.ts`).
 - **Checks:**
   - ESLint and Prettier. The one-time reformat commit is listed in `.git-blame-ignore-revs`; enable it locally with `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
-  - Vitest: 20 test files and 198 tests (198 as of 2026-12-18), including planned-building plans, shop-sign slots, signs, streaming and golden layout snapshots.
-  - Deterministic visual regression: `npm run visual:compare`, currently 64 reference frames.
+  - Vitest: 27 test files and 170 tests (as of 2026-12-20), including planned-building plans, shop-sign slots, signs, streaming and golden layout snapshots.
+  - Deterministic visual regression: `npm run visual:compare`, currently 63 reference frames.
 - **Docs:** `AGENTS.md` is the guide shared by all agents, and `CLAUDE.md` imports it.
 
 ### Local setup
@@ -26,7 +26,7 @@ git checkout synthcity-2.0 && git pull
 npm ci
 npx playwright install chromium   # once; Playwright is pinned to 1.56.1
 npm run check                     # lint, format, tests, build (~15 s)
-npm run visual:compare            # full 64-frame regression (slow; once before merging a rendering change)
+npm run visual:compare            # full 63-frame regression (slow; once before merging a rendering change)
 npm run dev                       # http://localhost:5173
 ```
 
@@ -38,8 +38,8 @@ Knowing this helps you tell whether a diff is real.
 
 **Layout snapshots.**
 
-- `test/generation.test.ts` snapshots the plain data from `generateBlock` for a 13×13 block area (seed 9746), with no stubs. It also checks determinism, independence from `Math.random`, and distributions.
-- `test/cityLayout.test.ts` runs the three.js builders (`GeneratorItem_CityBlock`, `GeneratorItem_Traffic`) with a fake context from `test/helpers.ts`. It records every building, ground tile and decoration mesh (model/material, position, rotation, scale) for seeds 9746 and 6362.
+- `test/generation.test.ts` snapshots the plain data of the default city for a 7×7 block area (seed 9746), with no stubs. It also checks independence from `Math.random`, and distributions.
+- `test/cityLayout.test.ts` runs the three.js builders (`GeneratorItem_CityBlock`, `GeneratorItem_Traffic`) with the context from `test/helpers.ts`. It records a fingerprint of every instance per block for seeds 9746 and 6362.
 - If only the builder changes, the data snapshot must stay put; if only generation changes, both move.
 
 **Visual harness** (`scripts/visual/capture.mjs`):
@@ -186,7 +186,7 @@ The repo carries about 105 MB of assets. The two biggest cuts:
 
 ### 9. Optional
 
-- **CI — fast and opt-in.** `.github/workflows/check.yml` runs only `npm run check` on pushes and PRs targeting `synthcity-2.0`, ignoring docs/markdown/screenshot/DSH-only changes; concurrent runs cancel the older one. The 64-frame `visual` workflow is separate and runs when a PR carries the `visual` label (on the label event or the next push). Its manual trigger only appears in Actions once `visual.yml` is also on `main`, the default branch. It is pinned to Ubuntu 24.04 (Playwright 1.56.1 cannot install on 26.04) and has a 30-minute timeout for slow runners. For iteration, use `--only <shot>` locally instead of waiting for the full set.
+- **CI — fast and opt-in.** `.github/workflows/check.yml` runs only `npm run check` on pushes and PRs targeting `synthcity-2.0`, ignoring docs/markdown/screenshot/DSH-only changes; concurrent runs cancel the older one. The 63-frame `visual` workflow is separate and runs when a PR carries the `visual` label (on the label event or the next push). Its manual trigger only appears in Actions once `visual.yml` is also on `main`, the default branch. It is pinned to Ubuntu 24.04 (Playwright 1.56.1 cannot install on 26.04) and has a 30-minute timeout for slow runners. For iteration, use `--only <shot>` locally instead of waiting for the full set.
 - **Type checking — done** (see TypeScript above).
 - **UI.** The terminal UI works but is hand-rolled; leave it unless you want to change it. If you do, keep the DOM ids the harness uses.
 

@@ -15,7 +15,7 @@ import {
   PlaneGeometry,
   ShaderMaterial,
 } from 'three';
-import type { BufferGeometry, Material, Texture } from 'three';
+import type { BufferGeometry, Texture } from 'three';
 
 export const HOLOGRAM_INTENSITY = 0.28; // figure brightness (signs use 0.3)
 export const BEAM_INTENSITY = 0.1;
@@ -187,36 +187,4 @@ export function figureGeometry(
 export function beamGeometry(hue: number, phase: number, height: number): BufferGeometry {
   const geometry = new CylinderGeometry(0.5, 0.05, 1, 32, 1, true).translate(0, 0.5, 0);
   return setHologramData(geometry, hue, phase, height, 1);
-}
-
-// Makes a textured emissive material (the rooftop toppers) read as a hologram:
-// scanlines running up in world space and a flicker, out of step per object.
-export function useHologramShading(material: Material, time: { value: number }): void {
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = time;
-    shader.vertexShader =
-      'varying vec3 vHoloPos;\nvarying vec2 vHoloSeed;\n' +
-      shader.vertexShader.replace(
-        '#include <project_vertex>',
-        `#include <project_vertex>
-        vHoloPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
-        vHoloSeed = modelMatrix[3].xz;`,
-      );
-    shader.fragmentShader =
-      `uniform float uTime;\nvarying vec3 vHoloPos;\nvarying vec2 vHoloSeed;\n${HASH}` +
-      shader.fragmentShader.replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-        {
-          float t = uTime + holoHash(vHoloSeed.x * 0.013 + vHoloSeed.y * 0.071) * 100.0;
-          float lines = vHoloPos.y / 1.4;
-          float scan = 0.85 + 0.15 * sin((lines - t * 0.6) * 6.2832);
-          scan = mix(scan, 0.92, smoothstep(0.2, 0.45, fwidth(lines)));
-          float flicker = 0.95 + 0.05 * holoHash(floor(t * 18.0));
-          flicker *= 1.0 - 0.4 * step(0.985, holoHash(floor(t * 4.0) + 3.0));
-          totalEmissiveRadiance *= scan * flicker * 0.95;
-        }`,
-      );
-  };
-  material.customProgramCacheKey = () => 'hologram-shading';
 }

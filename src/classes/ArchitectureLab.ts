@@ -44,7 +44,6 @@ export interface LabContext {
   instances: InstancesLike;
   ground: { geometry: BufferGeometry; material: Material };
   roads?: RoadKit;
-  legacy?: { geometry: BufferGeometry; material: Material };
 }
 
 // The test lot: the city block of cell (0, 0), less its sidewalks.
@@ -115,28 +114,10 @@ export class ArchitectureLab {
       family: settings.family,
       overrides: this.overrides,
     });
-    if (settings.reference === 'legacy' && this.lab.legacy) {
-      this.hero = this.legacyReference(this.lab.legacy);
-    } else {
-      this.hero = new Mesh(buildBuildingGeometry(this.plan, this.detail), this.material);
-    }
+    this.hero = new Mesh(buildBuildingGeometry(this.plan, this.detail), this.material);
     this.hero.position.set(LAB_LOT.x, 0, LAB_LOT.z);
     this.hero.name = 'lab-hero';
     this.lab.scene.add(this.hero);
-  }
-
-  // An existing city tower fitted to the plan's shaft and height (A/B).
-  legacyReference({ geometry, material }: { geometry: BufferGeometry; material: Material }): Mesh {
-    geometry.computeBoundingBox();
-    const box = geometry.boundingBox!;
-    const section = this.plan.tiers.find((t) => t.kind === 'section')!;
-    const w = section.rect.x1 - section.rect.x0;
-    const d = section.rect.z1 - section.rect.z0;
-    const top = Math.max(...this.plan.tiers.map((t) => t.y1));
-    const mesh = new Mesh(geometry, material);
-    const s = Math.min(w / (box.max.x - box.min.x), d / (box.max.z - box.min.z));
-    mesh.scale.set(s, top / (box.max.y - box.min.y), s);
-    return mesh;
   }
 
   buildGround(): void {
@@ -342,7 +323,7 @@ export class ArchitectureLab {
     for (const mesh of [this.hero, ...this.context]) {
       if (!mesh) continue;
       this.lab.scene.remove(mesh);
-      if (mesh.geometry !== this.lab.legacy?.geometry) mesh.geometry.dispose();
+      mesh.geometry.dispose();
     }
     for (const light of this.lights) this.lab.scene.remove(light);
     for (const handle of this.handles) this.lab.instances.remove(handle);

@@ -1,7 +1,9 @@
 import { vi } from 'vitest';
-import { BufferGeometry, MeshBasicMaterial, Vector3 } from 'three';
+import { BufferGeometry, MeshBasicMaterial, Texture, Vector3 } from 'three';
+import { computeBoundsTree } from 'three-mesh-bvh';
 import type { Material, Mesh } from 'three';
 import { createDistrictNoise } from '../src/generation/world.ts';
+import { PlannedKit } from '../src/classes/PlannedKit.ts';
 import { PlayerController } from '../src/classes/PlayerController.ts';
 import type { WorldContext } from '../src/classes/WorldContext.ts';
 
@@ -16,12 +18,21 @@ export function seedMathRandom(seed: number) {
   });
 }
 
+BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+
+// The planned buildings' real plans and geometry, with blank textures.
+export function makePlannedKit(seed: number): PlannedKit {
+  const t = new Texture();
+  const textures = { interiors: t, windows: t, walls: t, metal: t, concrete: t, roof: t };
+  return new PlannedKit(seed, textures, t, { value: 0 }, true);
+}
+
 // Placeholder geometry named after its asset key.
 const fakeModel = (key: string) => Object.assign(new BufferGeometry(), { name: key });
 
 // Generator context (see Game.init) for building city items headless. Models
 // and materials are placeholders named after their asset key.
-export function makeWorld({ worldSeed = 9746, environment = 'night' } = {}): WorldContext {
+export function makeWorld({ worldSeed = 9746 } = {}): WorldContext {
   const geometries = new Map<string, BufferGeometry>();
   const materials = new Map<string, Material>();
   const cached = <T>(map: Map<string, T>, key: string, make: (key: string) => T): T => {
@@ -31,7 +42,6 @@ export function makeWorld({ worldSeed = 9746, environment = 'night' } = {}): Wor
   return {
     seed: worldSeed,
     noise: createDistrictNoise(worldSeed),
-    spotLights: environment === 'night',
     assets: {
       getModel: (key) => cached(geometries, key, fakeModel),
       getMaterial: (key) => cached(materials, key, (k) => new MeshBasicMaterial({ name: k })),
@@ -41,6 +51,8 @@ export function makeWorld({ worldSeed = 9746, environment = 'night' } = {}): Wor
     player: { camera: { position: new Vector3() }, body: { position: new Vector3() } },
     cityLights: [],
     instances: { add: () => ({}), setData() {}, setBrightness() {}, remove() {} },
+    planned: makePlannedKit(worldSeed),
+    hybrid: true,
     time: { value: 0 },
   };
 }

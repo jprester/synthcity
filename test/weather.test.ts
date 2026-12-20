@@ -11,9 +11,8 @@ import {
   sheltersNear,
 } from '../src/generation/weather.ts';
 import { roadsAt } from '../src/generation/roads.ts';
-import { landmarkAt } from '../src/generation/architecture.ts';
-import { districtKindAt, type DistrictKind } from '../src/generation/districts.ts';
-import { CELL_SIZE, ROAD_WIDTH, createDistrictNoise } from '../src/generation/world.ts';
+import type { DistrictKind } from '../src/generation/districts.ts';
+import { CELL_SIZE, ROAD_WIDTH } from '../src/generation/world.ts';
 
 describe('rain', () => {
   it('derives drops and wind from the seed alone', () => {
@@ -102,29 +101,6 @@ describe('rain shelters', () => {
         }
       }
     }
-  });
-
-  it('covers the street under skybridges, centred on the road', () => {
-    const seed = 9746;
-    const noise = createDistrictNoise(seed);
-    const districtAt = (x: number, z: number) => districtKindAt(noise, x, z);
-    let bridges = 0;
-    for (let cx = -12; cx <= 12; cx++) {
-      for (let cz = -12; cz <= 12; cz++) {
-        const x = cx * CELL_SIZE,
-          z = cz * CELL_SIZE;
-        for (const p of landmarkAt(seed, x, z, districtAt(x, z)).filter((p) => p.model === 'span')) {
-          bridges++;
-          const shelters = sheltersNear(seed, p.x, p.z, CELL_SIZE, districtAt).filter((s) => s.top > 30);
-          const s = shelters.find((s) => Math.abs(s.top - (p.y + 5)) < 1e-9);
-          expect(s).toBeDefined();
-          // the span's middle lies over the road between the two lots
-          const across = s!.hx > s!.hz ? s!.cx : s!.cz;
-          expect(((across + ROAD_WIDTH / 2) / CELL_SIZE) % 1).toBeCloseTo(0, 9);
-        }
-      }
-    }
-    expect(bridges).toBeGreaterThan(5);
   });
 });
 

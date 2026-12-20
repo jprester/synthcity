@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { launchAssets, MODELS } from '../src/assets/manifest.ts';
+import { launchAssets } from '../src/assets/manifest.ts';
 import { labSettings, type UserSettings } from '../src/settings.ts';
 
 function keys(overrides: Partial<UserSettings> = {}) {
@@ -11,7 +11,7 @@ function keys(overrides: Partial<UserSettings> = {}) {
 }
 
 describe('launch asset selection', () => {
-  it('keeps city signs and traffic without the legacy catalogue or unused skies', () => {
+  it('loads the city signs and traffic, and no sky it does not show', () => {
     const { textures, models } = keys();
     expect(models.filter((k) => !k.startsWith('car_'))).toEqual(['spinner', 'spinner_windows']);
     expect(models).toContain('car_08');
@@ -21,13 +21,12 @@ describe('launch asset selection', () => {
       'ads_screens',
       'ads_videos',
     ]);
-    expect(textures.some((k) => /building|storefront|sky_|smoke|spotlight|roof_panels/.test(k))).toBe(false);
+    expect(textures.some((k) => k.startsWith('sky_'))).toBe(false);
     expect(textures).toContain('env_night');
   });
 
-  it('loads shop interiors only for planned city streets', () => {
+  it('loads shop interiors only for the city', () => {
     expect(keys().textures).toContain('shop_rooms');
-    expect(keys({ architecture: 'legacy' }).textures).not.toContain('shop_rooms');
     expect(keys({ scene: 'architecture-lab' }).textures).not.toContain('shop_rooms');
   });
 
@@ -44,40 +43,17 @@ describe('launch asset selection', () => {
     expect([...free.models, ...free.textures].some((k) => /spinner|windshield/.test(k))).toBe(false);
   });
 
-  it('preserves the original catalogue and chooses the right sky for classic and day', () => {
-    const legacy = keys({ architecture: 'legacy', cinematic: false });
-    expect(legacy.models).toEqual(MODELS.map((m) => m.key));
-    expect(legacy.textures).toEqual(
-      expect.arrayContaining([
-        'sky_night',
-        'building_13_surface',
-        'mega_building_01_em',
-        'roof_panels',
-        'ads_large_05',
-      ]),
-    );
-    expect(legacy.textures).toEqual(expect.arrayContaining(['ground', 'ground_em']));
-    for (const settings of [{}, { cinematic: false }, { environment: 'day' }] as const) {
-      expect(keys(settings).textures.filter((k) => k.startsWith('ground'))).toEqual([]);
-    }
-    expect(legacy.textures).not.toContain('sky_day');
-    const day = keys({ environment: 'day' }).textures;
-    expect(day).toContain('sky_day');
-    expect(day).not.toContain('sky_night');
+  it('chooses the right sky for classic and day', () => {
+    const skies = (settings: Partial<UserSettings>) =>
+      keys(settings).textures.filter((k) => k.startsWith('sky_'));
+    expect(skies({ cinematic: false })).toEqual(['sky_night']);
+    expect(skies({ environment: 'day' })).toEqual(['sky_day']);
   });
 
-  it('isolates the lab and loads only the requested comparison building', () => {
+  it('isolates the lab', () => {
     const lab = (params: string) =>
       keys({ scene: 'architecture-lab', mode: 'freeroam', lab: labSettings(new URLSearchParams(params)) });
     expect(lab('traffic=0')).toEqual({ models: [], textures: ['env_night'] });
-    const reference = lab('traffic=0&reference=legacy');
-    expect(reference.models).toEqual(['skyscraper_01']);
-    expect(reference.textures.filter((k) => k.startsWith('building'))).toEqual([
-      'building_01',
-      'building_01_em',
-      'building_01_surface',
-    ]);
-    expect(reference.textures).toContain('roof_panels');
     expect(lab('').models).toContain('car_01');
   });
 });
