@@ -21,6 +21,7 @@ import { planWalkup } from './families/walkup.ts';
 import { planOffice } from './families/office.ts';
 import { planResidential } from './families/residential.ts';
 import { planTower } from './families/tower.ts';
+import type { FloorUse } from './buildingFamilies.ts';
 import {
   createPlanContext,
   finishBounds,
@@ -35,10 +36,30 @@ export * from './planContext.ts';
 export function generateBuildingPlan(input: PlanInput): BuildingPlan {
   const ctx = createPlanContext(input);
   const plan = planFamily(ctx);
+  settleLights(ctx);
   plan.height = plan.bounds.y1;
   furnishRoofs(ctx);
   finishBounds(plan);
   return plan;
+}
+
+// One building, one character: the families draw occupancy and light colour per
+// group of floors, which alone reads as patches of crowded and empty floors in
+// clashing colours. Pull the ordinary floors most of the way to the building's
+// own level and tone. Lobbies, podiums and lit crowns keep theirs.
+const SETTLED = new Set<FloorUse>(['office', 'apartment', 'workshop']);
+function settleLights({ plan, h }: PlanContext): void {
+  const zones = plan.zones.filter((z) => SETTLED.has(z.use));
+  const floors = zones.reduce((n, z) => n + z.floors, 0);
+  if (!floors) return;
+  const mean = (key: 'busy' | 'warmth') => zones.reduce((s, z) => s + z[key] * z.floors, 0) / floors;
+  const busy = mean('busy');
+  const own = Math.min(0.75, busy * (0.65 + 0.7 * h('building-busy')));
+  const warmth = mean('warmth');
+  for (const z of zones) {
+    z.busy = Math.max(0.04, own + (z.busy - busy) * 0.22);
+    z.warmth = warmth + (z.warmth - warmth) * 0.15;
+  }
 }
 
 function planFamily(ctx: PlanContext): BuildingPlan {

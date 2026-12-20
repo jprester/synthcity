@@ -240,11 +240,11 @@ const surfaces = /* glsl */ `
     return .76 + .48 * hash3(vec3(vStyle.z, 79., 113.));
   }
 
-  // How busy a floor is against its building (mean 1): most are quiet, a few
-  // lit nearly end to end.
+  // How busy a floor is against its building (mean 1): uneven enough for rows
+  // to form, not so much that whole floors stand out.
   float floorActivity(float floorId, float seed) {
     float h = hash3(vec3(floorId, seed, 3.));
-    return .35 + 1.95 * h * h;
+    return .6 + 1.2 * h * h;
   }
 
   // Each building leans warm or cool as a whole.
@@ -283,11 +283,13 @@ const surfaces = /* glsl */ `
       : clamp(vZone.y * uOccupancy * buildingOccupancy(), 0., 1.);
     float chance = clamp(busy * floorActivity(floorId, seed), 0., 1.);
     s.lit = kind == 1 ? 1. : step(hash3(vec3(floorId, index, seed + 7.)), kind == 5 ? .85 : chance);
-    s.warmth = clamp(buildingWarmth() + (hash3(vec3(floorId, index, 9.)) - .5) * .6, 0., 1.);
+    // rooms share the building's tone; about one in ten has lamps of its own
+    float tone = hash3(vec3(floorId, index, 9.)) - .5;
+    s.warmth = clamp(buildingWarmth() + tone * (abs(tone) > .45 ? .7 : .2), 0., 1.);
     // the odd room in coloured light: a magenta or teal LED wash, a greenish
     // old fluorescent tube
     float a = hash3(vec3(floorId, index, seed + 31.));
-    s.accent = a < .04 ? vec3(1.1, .42, .95) : a < .075 ? vec3(.45, 1., 1.05) : a < .12 ? vec3(.85, 1.05, .72) : vec3(1.);
+    s.accent = a < .01 ? vec3(1.1, .42, .95) : a < .018 ? vec3(.45, 1., 1.05) : a < .035 ? vec3(.85, 1.05, .72) : vec3(1.);
     float bright = hash3(vec3(floorId, index, seed + 13.));
     s.level = kind == 1 || kind == 5 ? .55 + .6 * bright : roomLevel(bright);
     float r = hash3(vec3(floorId, index, seed + 5.));
@@ -526,7 +528,7 @@ const surfaces = /* glsl */ `
     vec3 c = textureGrad(tWindows, uv, dx * scale, dy * scale).rgb;
     float l = luma(c);
     // the photographs clip their lamps: give them back some range
-    c = mix(vec3(l), c, home ? .55 : .75) * (1. + .8 * l);
+    c = mix(vec3(l), c, home ? .4 : .45) * (1. + .8 * l);
     return c / (home ? ${WINDOW_MEANS[1]} : ${WINDOW_MEANS[0]});
   }
 
@@ -1188,6 +1190,6 @@ export function createFacadeMaterial(
         'if (uDebug > .5) outgoingLight = uDebug > 2.5 && uDebug < 3.5 ? debugColor(surf) : debugColor(surf) * .09;\n#include <opaque_fragment>',
       );
   };
-  material.customProgramCacheKey = () => 'facade-v11';
+  material.customProgramCacheKey = () => 'facade-v12';
   return material;
 }
