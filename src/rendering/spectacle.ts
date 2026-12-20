@@ -29,7 +29,7 @@ import { AD_ATLASES } from './adArt.ts';
 
 const FIGURE_INTENSITY = 0.62; // the signs' is 0.3, without the shoulder below
 const PROJECTOR_INTENSITY = 0.05;
-const SEARCHLIGHT_INTENSITY = 0.05;
+const SEARCHLIGHT_INTENSITY = 0.028;
 const CAPACITY = 1024; // per batch; about 1250 blocks are loaded at a time
 const ATLASES = ['posters', 'screens', 'videos'] as const satisfies readonly SignAtlas[];
 
@@ -171,8 +171,8 @@ const BEAM_FRAGMENT = /* glsl */ `
       * (.75 + .25 * sin(x * 9. + sin(x * 4.)) * sin(y * 9. - t * 2.))
       * (.95 + .05 * holoHash(floor(t * 18.)));
     // a searchlight: a bright core that spreads and thins out with the length
-    float core = shape * shape * (.55 + .45 * shape * shape);
-    float search = core * (1. - smoothstep(.35, 1., y)) / (.35 + 2.4 * y);
+    float core = shape * shape * (.75 + .25 * shape * shape);
+    float search = core * (1. - smoothstep(.35, 1., y)) / (.5 + 2.2 * y);
     float light = mix(projector * ${PROJECTOR_INTENSITY.toFixed(3)}, search * ${SEARCHLIGHT_INTENSITY.toFixed(3)}, vSweep);
     gl_FragColor = vec4(vTint * light * visible(mix(4., 14., vSweep)), 1.);
   }`;

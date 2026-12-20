@@ -1478,8 +1478,6 @@ exports[`the city > matches the recorded data for seed 9746 1`] = `
     "wall h_vr_1 @499.43,332.98 y108.71 13.08x5.01 yaw3.14 none",
     "wall h_vr_1 @486.09,344.66 y108.71 13.08x5.01 yaw-1.57 none",
     "wall h_vr_1 @499.43,356.34 y108.71 13.08x5.01 yaw0 none",
-    "searchlight @506.52,400.52 y308.8 848.11 hue0.56",
-    "searchlight @487.48,381.48 y308.8 848.11 hue0.56",
   ],
   "3,3": [
     "planned cluster:0:2 @520,520 r90 v0.4",

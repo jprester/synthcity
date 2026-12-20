@@ -37,9 +37,9 @@ export type SpectacleObject = HologramObject | SearchlightObject;
 // chance per block: a hologram where there is room for one, searchlights on
 // the block's highest roof
 export const SPECTACLE: Record<DistrictKind, { hologram: number; searchlights: number }> = {
-  neon: { hologram: 0.7, searchlights: 0.08 },
-  downtown: { hologram: 0.45, searchlights: 0.07 },
-  mixed: { hologram: 0.25, searchlights: 0.03 },
+  neon: { hologram: 0.7, searchlights: 0.05 },
+  downtown: { hologram: 0.45, searchlights: 0.04 },
+  mixed: { hologram: 0.25, searchlights: 0.02 },
   residential: { hologram: 0.04, searchlights: 0 },
   industrial: { hologram: 0.04, searchlights: 0 },
 };
