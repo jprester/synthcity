@@ -132,7 +132,9 @@ describe('planned city', () => {
 
   it('finds sign walls on every family and places signs on them', () => {
     for (const family of FAMILY_NAMES as readonly FamilyName[]) {
-      const walls = signWalls(plans({ family, heightClass: 1, variant: 0 }));
+      const plan = plans({ family, heightClass: 1, variant: 0 });
+      if (plan.tiers.every((t) => t.radius)) continue; // a round tower has no flat wall
+      const walls = signWalls(plan);
       expect(walls.rects.length, family).toBeGreaterThan(0);
     }
     let signs = 0;

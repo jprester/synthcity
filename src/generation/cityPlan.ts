@@ -30,6 +30,8 @@ export const HEIGHT_CLASSES: Record<FamilyName, readonly number[]> = {
   hybrid: [18, 26, 36, 48],
   monolith: [60, 80, 105],
   machine: [48, 66, 88],
+  spire: [26, 36, 48, 62, 78, 94],
+  colossus: [92, 112, 134, 156, 178],
 };
 export const VARIANTS = 6;
 // the lot every catalogue plan is drawn for: a block less its sidewalks
@@ -255,7 +257,7 @@ export function generatePlannedBlock(
 // A plan's sign walls are worked out once: plans repeat across the city
 // (a finite catalogue) and finding the neon slots walks all of a plan's solids.
 const SIGN_WALLS = new WeakMap<BuildingPlan, SignWalls>();
-function cachedSignWalls(plan: BuildingPlan): SignWalls {
+export function cachedSignWalls(plan: BuildingPlan): SignWalls {
   let walls = SIGN_WALLS.get(plan);
   if (!walls) SIGN_WALLS.set(plan, (walls = signWalls(plan)));
   return walls;
@@ -298,7 +300,14 @@ function rectOf(
 }
 
 // Families whose towers carry screens over their windows.
-const SCREEN_TOWERS = new Set<FamilyName>(['residential', 'office', 'megatower', 'hybrid']);
+const SCREEN_TOWERS = new Set<FamilyName>([
+  'residential',
+  'office',
+  'megatower',
+  'hybrid',
+  'spire',
+  'colossus',
+]);
 
 // Where signs may go on a plan: posters and neon on opaque walls and on the
 // street-level glazing; big screens on tall opaque walls, on the upper side
@@ -357,6 +366,21 @@ export function signWalls(plan: BuildingPlan): SignWalls {
         if (run) screens.push(rectOf(run, tier.y0 + (tier.y1 - tier.y0) * 0.35, tier.y1, RUN_CLEARANCE));
       }
     }
+  }
+  if (plan.family === 'spire' || plan.family === 'colossus') {
+    // Whole faces of the tall city's towers: a screen may hang across the
+    // plant belts, which lie a little behind the glass.
+    const faces = new Map<string, FacadeRect>();
+    for (const run of plan.runs as FacadeRun[]) {
+      const tier = plan.tiers[run.tier];
+      if (tier.radius) continue;
+      const rect = rectOf(run, tier.y0, tier.y1, RUN_CLEARANCE);
+      const key = [tier.stack, run.face, rect.d, rect.s0, rect.s1].join();
+      const below = faces.get(key);
+      if (below) below.y1 = rect.y1;
+      else faces.set(key, rect);
+    }
+    screens.push(...[...faces.values()].filter((r) => r.y1 - r.y0 > 60));
   }
   const volumes = plan.tiers.map((t) => ({ ...t.rect, y0: t.y0, y1: t.y1 }));
   // the small street buildings' roof edges, for a sign standing on the roof:

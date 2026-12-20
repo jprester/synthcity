@@ -218,6 +218,7 @@ describe('generateBuildingPlan', { timeout: 30_000 }, () => {
         for (let j = i + 1; j < plant.length; j++) {
           const a = plant[i],
             b = plant[j];
+          if (a.y1 <= b.y0 || b.y1 <= a.y0) continue; // a terrace under an overhang
           expect(a.x1 <= b.x0 || b.x1 <= a.x0 || a.z1 <= b.z0 || b.z1 <= a.z0).toBe(true);
         }
         for (const beacon of p.beacons) {

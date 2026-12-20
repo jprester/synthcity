@@ -17,7 +17,9 @@ export type FamilyName =
   | 'cluster'
   | 'hybrid'
   | 'monolith'
-  | 'machine';
+  | 'machine'
+  | 'spire'
+  | 'colossus';
 // new families go at the end: a family's index keys its catalogue plans
 export const FAMILY_NAMES: readonly FamilyName[] = [
   'corporate',
@@ -34,6 +36,8 @@ export const FAMILY_NAMES: readonly FamilyName[] = [
   'hybrid',
   'monolith',
   'machine',
+  'spire',
+  'colossus',
 ];
 
 // What a glazed facade run looks like from outside, and which room the
@@ -202,7 +206,37 @@ const corporate: FamilySpec = {
     groupFloors: [2, 6],
   },
 };
+// the towers of the tall city; their shapes are in families/tower.ts
+const spire: FamilySpec = {
+  ...corporate,
+  name: 'spire',
+  floorHeight: [3.6, 4.1],
+  bayPitch: [2.6, 3.4],
+  pier: [0.9, 1.3],
+  lobbyHeight: [6, 8],
+  floors: [26, 92],
+  palettes: [0, 1, 2, 3, 4, 6],
+  occupancy: {
+    busy: [
+      [0.1, 2],
+      [0.3, 3],
+      [0.55, 2.5],
+      [0.85, 1],
+    ],
+    warmth: [0.2, 0.9],
+    groupFloors: [2, 6],
+  },
+};
 export const FAMILIES: Record<FamilyName, FamilySpec> = {
+  spire,
+  colossus: {
+    ...spire,
+    name: 'colossus',
+    floorHeight: [3.9, 4.3],
+    bayPitch: [2.9, 3.8],
+    floors: [92, 178],
+    occupancy: { ...spire.occupancy, groupFloors: [3, 8] },
+  },
   corporate,
   drum: {
     ...corporate,

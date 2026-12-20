@@ -16,7 +16,7 @@ The city launches as soon as it has loaded; there is no boot screen. Click the c
 The default is SynthCity 2.0: planned buildings from the generated families, chosen by district, in the Cinematic look. `look=classic` brings back the original night treatment, and `architecture` selects one of four cities:
 
 - `next`: SynthCity 2.0, the default.
-- `hybrid`: an experiment. 2.0 streets, shops and low buildings, with the original and v1.5 towers rising out of many blocks ([canyon](http://localhost:5173/?architecture=hybrid&mode=freeroam&seed=9746&at=-12,200&alt=95&yaw=0&pitch=12&fov=70&music=0&sfx=0), [low flight](http://localhost:5173/?architecture=hybrid&mode=freeroam&seed=4217&at=-12,-1420&alt=75&yaw=35&pitch=-12&fov=60&music=0&sfx=0)).
+- `hybrid`: the tall city. 2.0 streets, shops and low buildings, with procedural towers rising out of many blocks ([canyon](http://localhost:5173/?architecture=hybrid&mode=freeroam&seed=9746&at=-12,200&alt=95&yaw=0&pitch=12&fov=70&music=0&sfx=0), [low flight](http://localhost:5173/?architecture=hybrid&mode=freeroam&seed=4217&at=-12,-1420&alt=75&yaw=35&pitch=-12&fov=60&music=0&sfx=0)).
 - `v1.5`: the original models plus the commercial towers, highrises, skyscrapers, rooftops and structures added to them. Links that said `architecture=legacy` before the split showed this city.
 - `legacy`: the original SynthCity models and mix alone.
 

@@ -118,9 +118,6 @@ export const MODELS: ModelEntry[] = [
   ...GENERATED_BIG.map((key) => ({ key: `${key}_lights`, file: `models/${key}_lights.obj` })),
 ];
 
-// the tower models of src/generation/hybridCity.ts, and their beacons
-const HYBRID_TOWERS = /^(s_0[345]|commercial|highrise|skyscraper)_/;
-
 // A launch fixes the scene, camera and environment until the next reload.
 // Keep manifest order so the materials that survive retain their relative order.
 export function launchAssets(settings: UserSettings): {
@@ -131,7 +128,6 @@ export function launchAssets(settings: UserSettings): {
 } {
   const lab = settings.scene === 'architecture-lab';
   const legacy = !lab && isModelCity(settings.architecture);
-  const hybrid = !lab && settings.architecture === 'hybrid';
   const reference = lab && settings.lab?.reference === 'legacy';
   const traffic = !lab || settings.lab?.traffic === true;
   const drive = settings.mode !== 'freeroam';
@@ -151,13 +147,12 @@ export function launchAssets(settings: UserSettings): {
     if (key === 'ground' || key === 'ground_em') return streetSeed === undefined;
     if (key === 'env_night') return true;
     if (reference && (key === 'roof_panels' || key.startsWith('building_01'))) return true;
-    if (legacy || (hybrid && key.startsWith('building_'))) return true;
+    if (legacy) return true;
     return !lab && ['ads_neon', 'ads_posters', 'ads_screens', 'ads_videos'].includes(key);
   });
   const models = MODELS.filter(({ key }) => {
     if (key === 'spinner' || key === 'spinner_windows') return drive;
     if (key.startsWith('car_')) return traffic;
-    if (hybrid && HYBRID_TOWERS.test(key)) return true;
     return legacy || (reference && key === 'skyscraper_01');
   });
   return { textures, models, streetSeed, standaloneRoads: sky !== null };

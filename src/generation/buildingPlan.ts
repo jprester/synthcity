@@ -20,6 +20,7 @@ import { planCluster } from './families/cluster.ts';
 import { planWalkup } from './families/walkup.ts';
 import { planOffice } from './families/office.ts';
 import { planResidential } from './families/residential.ts';
+import { planTower } from './families/tower.ts';
 import {
   createPlanContext,
   finishBounds,
@@ -59,6 +60,9 @@ function planFamily(ctx: PlanContext): BuildingPlan {
       return planMegatower(ctx);
     case 'monolith':
       return planMonolith(ctx);
+    case 'spire':
+    case 'colossus':
+      return planTower(ctx);
     case 'machine':
       return planMachine(ctx);
     case 'cluster':

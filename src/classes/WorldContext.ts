@@ -88,7 +88,7 @@ export interface WorldContext {
   furniture?: StreetFurnitureKit; // on the pavements of the planned city
   rooftops?: RooftopSource;
   planned?: PlannedKit; // SynthCity 2.0 buildings (architecture=next, hybrid); the older models when absent
-  hybrid?: boolean; // planned blocks with the older models' towers (hybridCity.ts)
+  hybrid?: boolean; // the tall city: planned blocks with towers (hybridCity.ts)
   original?: boolean; // only the original city's models and mix (architecture=legacy)
   time: { readonly value: number }; // world time in seconds, the shaders' animation clock
 }

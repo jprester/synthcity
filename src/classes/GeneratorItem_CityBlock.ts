@@ -31,6 +31,8 @@ import { BlockFurniture } from './StreetFurnitureKit.ts';
 import type { InstanceHandle, WorldContext } from './WorldContext.ts';
 import type { Material } from 'three';
 
+type Placed = PlannedBuildingObject | TowerObject; // a catalogue plan standing somewhere
+
 // a mesh with one material
 type SingleMesh = Mesh<BufferGeometry, Material>;
 
@@ -51,13 +53,14 @@ class GeneratorItem_CityBlock implements GeneratorItem {
   instances: InstanceHandle[] = [];
   detailMeshes: SingleMesh[] = []; // rooftop and architectural collision proxies
   planned: PlannedInstance | null = null;
+  towers: PlannedInstance[] = []; // the tall city's, standing in the planned building
   furniture: BlockFurniture | null = null;
   frames: Matrix4[] = []; // roof sign frame members, drawn while the block is near
   frameHandles: InstanceHandle[] = [];
   lights: number[] = []; // the signs' spill (signLight.ts), LIGHT_FLOATS each
   lightHandle = 0;
-  lampHandle = 0;
-  plumeHandle = 0;
+  lampHandles: number[] = [];
+  plumeHandles: number[] = [];
 
   constructor(x: number, z: number, context: WorldContext) {
     this.x = x;
@@ -204,7 +207,9 @@ class GeneratorItem_CityBlock implements GeneratorItem {
           this.addPlumes(kit.plan(o).plumes, o, towers);
           break;
         case 'tower':
-          this.addTower(o);
+          this.towers.push(new PlannedInstance(o, context));
+          this.addPlanLights(kit.plan(o).lights, o);
+          this.addPlumes(kit.plan(o).plumes, o);
           break;
         case 'ground': {
           const mesh = new Mesh(context.assets.getModel(o.model), context.assets.getMaterial(o.material));
@@ -232,25 +237,8 @@ class GeneratorItem_CityBlock implements GeneratorItem {
     for (const mesh of this.detailMeshes) context.collider.add(mesh);
   }
 
-  // a tower of the older models in a hybrid block
-  addTower(o: TowerObject): void {
-    const { assets, instances, seed, noise } = this.context;
-    const mesh = new Mesh(assets.getModel(o.model), assets.getMaterial(o.material));
-    mesh.position.set(o.x, 0, o.z);
-    mesh.scale.set(o.scale, o.scaleY, o.scale);
-    mesh.rotateY((o.rotation * Math.PI) / 180);
-    mesh.updateMatrixWorld();
-    const brightness = windowBrightness(seed, o.x, o.z, districtKindAt(noise, this.x, this.z));
-    this.instances.push(instances.add(mesh.geometry, mesh.material, mesh.matrixWorld, brightness));
-    if (o.beacons)
-      this.instances.push(
-        instances.add(assets.getModel(o.beacons), assets.getMaterial('beacon_red'), mesh.matrixWorld),
-      );
-    this.detailMeshes.push(mesh); // collides
-  }
-
   // the pools of light under a building's rooftop lamps
-  addPlanLights(lights: readonly PlanLight[], o: PlannedBuildingObject): void {
+  addPlanLights(lights: readonly PlanLight[], o: Placed): void {
     if (!this.context.lampLights) return;
     const a = (o.rotation * Math.PI) / 180;
     const cos = Math.cos(a);
@@ -262,11 +250,11 @@ class GeneratorItem_CityBlock implements GeneratorItem {
       const area = [Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz)];
       return [...world(l.x, l.z), l.radius, l.y, ...l.color, ...area];
     });
-    this.lampHandle = this.context.lampLights.add(new Float32Array(out));
+    this.lampHandles.push(this.context.lampLights.add(new Float32Array(out)));
   }
 
   // the steam and smoke off its roofs
-  addPlumes(plumes: readonly PlanPlume[], o: PlannedBuildingObject, towers: readonly TowerObject[]): void {
+  addPlumes(plumes: readonly PlanPlume[], o: Placed, towers: readonly TowerObject[] = []): void {
     if (!this.context.plumes) return;
     const a = (o.rotation * Math.PI) / 180;
     const cos = Math.cos(a);
@@ -277,7 +265,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
       if (insideTower(towers, x, z)) return [];
       return [x, p.y, z, p.strength, hashFloat(this.context.seed, o.x, o.z, 'plume-phase', i)];
     });
-    this.plumeHandle = this.context.plumes.add(new Float32Array(out));
+    this.plumeHandles.push(this.context.plumes.add(new Float32Array(out)));
   }
 
   // A sign: an instance of the atlas's single-sided sign quad, its art as
@@ -323,8 +311,8 @@ class GeneratorItem_CityBlock implements GeneratorItem {
     const { collider, instances } = this.context;
     for (const h of this.frameHandles) instances.remove(h);
     if (this.lightHandle) this.context.signLights?.remove(this.lightHandle);
-    if (this.lampHandle) this.context.lampLights?.remove(this.lampHandle);
-    if (this.plumeHandle) this.context.plumes?.remove(this.plumeHandle);
+    for (const h of this.lampHandles) this.context.lampLights?.remove(h);
+    for (const h of this.plumeHandles) this.context.plumes?.remove(h);
     for (let i = 0; i < this.instances.length; i++) {
       instances.remove(this.instances[i]);
     }
@@ -335,10 +323,12 @@ class GeneratorItem_CityBlock implements GeneratorItem {
       collider.remove(mesh.uuid);
     }
     this.planned?.remove();
+    for (const t of this.towers) t.remove();
     this.furniture?.remove();
   }
   update(k: number): void {
     this.planned?.update();
+    for (const t of this.towers) t.update();
     this.furniture?.update();
     this.showFrames();
     for (let i = 0; i < this.updateables.length; i++) {
@@ -389,7 +379,7 @@ class PlannedInstance {
   matrix = new Matrix4();
   proxy: SingleMesh;
   constructor(
-    readonly o: PlannedBuildingObject,
+    readonly o: Placed,
     readonly context: WorldContext,
   ) {
     const kit = context.planned!;
