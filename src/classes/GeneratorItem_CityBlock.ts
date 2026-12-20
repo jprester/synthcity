@@ -20,6 +20,7 @@ import { generateHybridBlock, insideTower, type TowerObject } from '../generatio
 import type { HologramObject } from '../generation/spectacle.ts';
 import { roofFrame } from '../generation/signs.ts';
 import type { SignObject } from '../generation/signs.ts';
+import type { BuildingDetail } from './BuildingKit.ts';
 import type { GeneratorItem } from './Generator.ts';
 import { BlockFurniture } from './StreetFurnitureKit.ts';
 import type { InstanceHandle, WorldContext } from './WorldContext.ts';
@@ -254,13 +255,14 @@ function frameParts() {
 }
 const _euler = new Euler();
 
-// A planned building: an instance of the near or far geometry of its
+// A planned building: an instance of the near, far or distant geometry of its
 // catalogue plan, switched with the camera's distance, and a collision proxy.
 const NEAR = 260; // detail 1 inside this distance from the lot centre
 const FAR = 320; // back to detail 0 beyond this one
+const DISTANT_MARGIN = 60; // detail -1 beyond kit.distant, back to 0 this much nearer
 class PlannedInstance {
   handle: InstanceHandle;
-  detail: 0 | 1;
+  detail: BuildingDetail;
   matrix = new Matrix4();
   proxy: SingleMesh;
   constructor(
@@ -272,7 +274,8 @@ class PlannedInstance {
     _rotation.setFromAxisAngle(_up, (o.rotation * Math.PI) / 180);
     _scale.set(1, 1, 1);
     this.matrix.compose(_position, _rotation, _scale);
-    this.detail = this.distance() < NEAR * kit.detailScale ? 1 : 0;
+    const d = this.distance() / kit.detailScale;
+    this.detail = d < NEAR ? 1 : d > kit.distant ? -1 : 0;
     this.handle = context.instances.add(kit.geometry(o, this.detail), kit.material, this.matrix, o.variation);
     this.proxy = new Mesh(kit.collision(o), kit.material);
     this.proxy.matrixAutoUpdate = false;
@@ -286,7 +289,11 @@ class PlannedInstance {
   }
   update(): void {
     const d = this.distance() / this.context.planned!.detailScale;
-    const want: 0 | 1 = d < NEAR ? 1 : d > FAR ? 0 : this.detail;
+    const { distant } = this.context.planned!;
+    let want = this.detail;
+    if (d < NEAR) want = 1;
+    else if (d > distant) want = -1;
+    else if ((want === 1 && d > FAR) || (want === -1 && d < distant - DISTANT_MARGIN)) want = 0;
     const { instances, planned } = this.context;
     if (want === this.detail || !planned!.ready(this.o, want)) return;
     instances.remove(this.handle);

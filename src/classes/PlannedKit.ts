@@ -11,7 +11,7 @@ import type { Seed } from '../hash.ts';
 import { FACES, type BuildingPlan } from '../generation/buildingPlan.ts';
 import { cataloguePlan, catalogueKey, type CatalogueEntry } from '../generation/cityPlan.ts';
 import { createFacadeMaterial, type FacadeMaterial } from '../rendering/facade.ts';
-import { buildBuildingGeometry, perimeter } from './BuildingKit.ts';
+import { buildBuildingGeometry, perimeter, type BuildingDetail } from './BuildingKit.ts';
 
 export interface ArchitectureTextures {
   interiors: Texture;
@@ -58,13 +58,15 @@ export function loadArchitectureTextures(path: string, anisotropy = 8): Promise<
 
 export class PlannedKit {
   detailScale = 1;
+  // Beyond this distance (times detailScale) buildings drop their sub-pixel trim.
+  distant = 1200;
   // New meshes that detail switches may still build this frame (Game resets
   // it): several towers coming into range together take turns.
   switchBudget = 1;
   readonly material: FacadeMaterial;
   private plans = new Map<string, BuildingPlan>();
   // In acquisition order. Plans and collision BVHs have independent lifetimes.
-  private geometries = new Map<string, { geometry: BufferGeometry; detail: 0 | 1; bytes: number }>();
+  private geometries = new Map<string, { geometry: BufferGeometry; detail: BuildingDetail; bytes: number }>();
   private checkedVersion = -1;
   private checkedBudget = -1;
   geometryBytes = 0;
@@ -91,12 +93,12 @@ export class PlannedKit {
 
   // whether a detail switch may use this geometry now: built already, or the
   // frame still has room to build it
-  ready(e: CatalogueEntry, detail: 0 | 1): boolean {
+  ready(e: CatalogueEntry, detail: BuildingDetail): boolean {
     return this.geometries.has(catalogueKey(e) + '/' + detail) || this.switchBudget > 0;
   }
 
-  // the building's geometry: 0 far (silhouette, structure), 1 near (every prop)
-  geometry(e: CatalogueEntry, detail: 0 | 1): BufferGeometry {
+  // the building's geometry: -1 distant (no sub-pixel trim), 0 far (silhouette, structure), 1 near (every prop)
+  geometry(e: CatalogueEntry, detail: BuildingDetail): BufferGeometry {
     const key = catalogueKey(e) + '/' + detail;
     const hit = this.geometries.get(key);
     if (hit) {
@@ -127,7 +129,7 @@ export class PlannedKit {
     )
       return;
     let remaining = 2;
-    for (const level of [1, 0]) {
+    for (const level of [1, 0, -1]) {
       for (const [key, entry] of this.geometries) {
         if (entry.detail !== level || !pool.releaseUnused(entry.geometry)) continue;
         this.geometries.delete(key);

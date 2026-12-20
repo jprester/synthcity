@@ -45,6 +45,8 @@ Press **G** to open or close graphics settings during autopilot. During manual f
 
 Use `?quality=performance`, `balanced`, `high`, `cinematic` or `auto` to override the saved preset. A preset link starts with dynamic resolution off unless it includes `&dynamic=1`. Explicit `fps`, `dpr` and `scale` values take precedence. Manual `dpr` or `scale` bypasses the preset pixel budget. Without an explicit preset, manually tuned URLs, held launches and the architecture lab default to fixed High for reproducibility.
 
+Buildings have three levels of detail. Near ones (the distance in the table) carry every prop. Beyond 1.2 km at High, scaled like the near distance, they drop trim thinner than about a pixel; windows, lights and masts stay.
+
 ### Building mesh memory
 
 Use `?stats=1` to see retained building vertex and index data, the current soft limit, and cumulative mesh builds and evictions. Performance targets 256 MiB, Balanced 384 MiB, High 512 MiB and Cinematic 768 MiB. The counter excludes textures, collision proxies, plans, per-instance data and driver allocations.

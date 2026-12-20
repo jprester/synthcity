@@ -68,13 +68,14 @@ const cross = (a: V3, b: V3): V3 => [
 
 // Sweep half a corner, the straight section and half the next corner.
 // The cap and glazing use identical vertices, including at the quarter seams.
-export function perimeter(t: Tier, face: Face) {
+// `step` 5 keeps only the ends and the middle of each corner, for far off.
+export function perimeter(t: Tier, face: Face, step: 1 | 5 = 1) {
   const r = t.radius!;
   const { origin, length } = faceFrame(t.rect, face);
   const [ax, az] = faceAlong(face),
     [nx, nz] = faceNormal(face);
   const points: [number, number][] = [];
-  for (let i = -5; i <= 5; i++) {
+  for (let i = -5; i <= 5; i += step) {
     const angle = (i * Math.PI) / 20;
     const u = (i <= 0 ? r : length - r) + r * Math.sin(angle);
     const v = r * (Math.cos(angle) - 1);
@@ -488,14 +489,18 @@ class Builder {
     if (s.bottom) this.flat(s, s.y0, false, s.role === 'lamp' ? 'lamp' : 'soffit');
   }
 
-  curved(plan: BuildingPlan, t: Tier) {
+  curved(plan: BuildingPlan, t: Tier, step: 1 | 5 = 1) {
     const outline: V3[] = [];
     for (const face of FACES) {
-      const ps = perimeter(t, face);
+      const ps = perimeter(t, face, step);
       const run = plan.runs.find((r) => r.tier === t.id && r.face === face);
       const wall = plan.walls.find((w) => w.tier === t.id && w.face === face);
       const lengths = ps.slice(1).map(([x, z], i) => Math.hypot(x - ps[i][0], z - ps[i][1]));
-      const length = lengths.reduce((a, b) => a + b, 0);
+      // the fine outline's length, so every level lays out the same windows
+      const fine = step === 1 ? ps : perimeter(t, face);
+      const length = fine
+        .slice(1)
+        .reduce((a, [x, z], i) => a + Math.hypot(x - fine[i][0], z - fine[i][1]), 0);
       let offset = 0;
       for (const [i, len] of lengths.entries()) {
         const [x, z] = ps[i],
@@ -590,7 +595,19 @@ class Builder {
 // Detail levels: 0 silhouette (tiers, walls, roofs, piers, parapets),
 // 1 adds fins, rooftop plant and small props (detail 1 solids, prisms and
 // cylinders); distant cylinders get at most 8 sides.
-export function buildBuildingGeometry(plan: BuildingPlan, detail = 1): BufferGeometry {
+// -1, for buildings over a kilometre away, also drops whatever is thinner than
+// a pixel there (trim, ribs, parapets, pipes). Lights and masts always stay.
+export type BuildingDetail = -1 | 0 | 1;
+const PIXEL = 1.3; // metres a pixel covers at 1.2 km (1080p)
+const GLOWS = new Set<SurfaceRole>(['lamp', 'accent', 'furnace', 'channel', 'beacon', 'glass']);
+
+function showsFarOff(s: Solid): boolean {
+  if (GLOWS.has(s.role) || s.tag.includes('mast')) return true;
+  const [, middle] = [s.x1 - s.x0, s.y1 - s.y0, s.z1 - s.z0].sort((a, b) => a - b);
+  return middle >= PIXEL;
+}
+
+export function buildBuildingGeometry(plan: BuildingPlan, detail: number = 1): BufferGeometry {
   const seed = typeof plan.seed === 'number' ? plan.seed : Number(plan.seed) || 0;
   const b = new Builder([plan.palette, plan.wear, (seed % 997) + plan.lot.x * 0.013 + plan.lot.z * 0.007]);
   for (const run of plan.runs) if (!plan.tiers[run.tier].radius) b.run(plan, run);
@@ -603,19 +620,24 @@ export function buildBuildingGeometry(plan: BuildingPlan, detail = 1): BufferGeo
   }
   for (const tier of plan.tiers) {
     if (tier.radius) {
-      b.curved(plan, tier);
+      b.curved(plan, tier, detail < 0 ? 5 : 1);
       continue;
     }
     b.flat(tier.rect, tier.y1, true, 'roof');
     if (tier.soffit) b.flat(tier.rect, tier.y0, false, 'soffit');
   }
   for (const wedge of plan.wedges) b.wedge(wedge);
-  for (const solid of plan.solids) if ((solid.detail ?? 0) <= detail) b.box(solid);
-  for (const prism of plan.prisms) if ((prism.detail ?? 0) <= detail) b.prism(prism);
+  const level = Math.max(detail, 0);
+  for (const solid of plan.solids)
+    if ((solid.detail ?? 0) <= level && (detail >= 0 || showsFarOff(solid))) b.box(solid);
+  for (const prism of plan.prisms) if ((prism.detail ?? 0) <= level) b.prism(prism);
   for (const cyl of plan.cylinders) {
-    if ((cyl.detail ?? 0) > detail) continue;
+    if ((cyl.detail ?? 0) > level) continue;
+    if (detail < 0 && !GLOWS.has(cyl.role) && cyl.axis !== 'y' && 2 * Math.max(cyl.r0, cyl.r1) < PIXEL)
+      continue;
     // distant pipes and tanks keep their outline with fewer sides
-    b.cylinder(detail < 1 && cyl.sides > 8 ? { ...cyl, sides: 8 } : cyl);
+    const sides = Math.min(cyl.sides, detail < 0 ? 6 : detail < 1 ? 8 : cyl.sides);
+    b.cylinder(sides < cyl.sides ? { ...cyl, sides } : cyl);
   }
   for (const beacon of plan.beacons) {
     // An obstruction light: small up close, so bloom gives it its size. Its
