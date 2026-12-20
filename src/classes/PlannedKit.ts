@@ -15,6 +15,8 @@ import { buildBuildingGeometry, perimeter } from './BuildingKit.ts';
 
 export interface ArchitectureTextures {
   interiors: Texture;
+  windows: Texture;
+  walls: Texture;
   metal: Texture;
   concrete: Texture;
   roof: Texture;
@@ -39,10 +41,19 @@ export function loadArchitectureTextures(path: string, anisotropy = 8): Promise<
     });
   return Promise.all([
     load('architecture/interiors.webp', false),
+    load('architecture/windows.webp', true),
+    load('architecture/walls.webp', true),
     load('architecture/metal.webp', true),
     load('architecture/concrete.webp', true),
     load('architecture/roof.webp', true),
-  ]).then(([interiors, metal, concrete, roof]) => ({ interiors, metal, concrete, roof }));
+  ]).then(([interiors, windows, walls, metal, concrete, roof]) => ({
+    interiors,
+    windows,
+    walls,
+    metal,
+    concrete,
+    roof,
+  }));
 }
 
 export class PlannedKit {

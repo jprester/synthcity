@@ -84,7 +84,13 @@ describe('street shops', () => {
     const context = {
       ...makeWorld({ worldSeed: seed }),
       instances,
-      planned: new PlannedKit(seed, { interiors: t, metal: t, concrete: t, roof: t }, t, { value: 0 }, true),
+      planned: new PlannedKit(
+        seed,
+        { interiors: t, windows: t, walls: t, metal: t, concrete: t, roof: t },
+        t,
+        { value: 0 },
+        true,
+      ),
       furniture: new StreetFurnitureKit({ value: 0 }, true, true, 1, shops),
     };
     const camera = context.player.camera.position;

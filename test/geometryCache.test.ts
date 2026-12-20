@@ -7,7 +7,14 @@ function setup() {
   const texture = new Texture();
   const kit = new PlannedKit(
     9746,
-    { interiors: texture, metal: texture, roof: texture, concrete: texture },
+    {
+      interiors: texture,
+      windows: texture,
+      walls: texture,
+      metal: texture,
+      roof: texture,
+      concrete: texture,
+    },
     texture,
     { value: 0 },
     true,
