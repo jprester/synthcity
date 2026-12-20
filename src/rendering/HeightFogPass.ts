@@ -10,7 +10,7 @@ import {
   HalfFloatType,
   RepeatWrapping,
 } from 'three';
-import type { PerspectiveCamera, WebGLRenderer } from 'three';
+import type { Fog, PerspectiveCamera, WebGLRenderer } from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { SIGN_LIGHT_GLSL, signLightUniforms } from './signLight.ts';
 import { DISTRICT_GLOW_GLSL, DistrictGlow } from './districtGlow.ts';
@@ -31,11 +31,17 @@ const SIGN_HAZE_MAX = '0.035'; // the brightest the glow gets (linear)
 
 // The districts' light in the low haze (districtGlow.ts): its brightness per
 // unit of air, the most it gets, how high it reaches and how far it is summed.
-const GLOW_HAZE = 0.0026;
+const GLOW_HAZE = 0.0014;
 const GLOW_HAZE_MAX = '0.11';
 const GLOW_TOP = 240;
 const GLOW_REACH = 1900;
 const GLOW_STEPS = 12;
+
+// The night sky (Cinematic): the fog colour at the horizon falls to this share
+// of itself at ZENITH (the view direction's y), over the sky and over the fog
+// in front of tall towers alike, so far silhouettes still melt into it.
+const SKY_TOP = 0.14;
+const SKY_ZENITH = '0.5';
 
 // Integrate two height bands along the view ray, stopping at scene depth.
 // A small, world-aligned weather texture supplies seeded cloud banks.
@@ -43,6 +49,7 @@ const GLOW_STEPS = 12;
 // to preserve sharp silhouettes. No alpha-sorted meshes or new point lights.
 export class HeightFogPass extends Pass {
   density = 1;
+  fog: Fog | null = null; // the scene's fog, whose colour is also the sky's (Cinematic)
   readonly data = new Uint8Array(GRID_SIZE * GRID_SIZE * 4);
   readonly weather = new DataTexture(this.data, GRID_SIZE, GRID_SIZE, RGBAFormat, UnsignedByteType);
   readonly material: ShaderMaterial;
@@ -289,6 +296,10 @@ export class HeightFogPass extends Pass {
         inverseProjection: { value: camera.projectionMatrixInverse },
         fogSize: { value: new Vector2(1, 1) },
         hazeColor: { value: new Color(0x494360) },
+        cameraWorld: { value: camera.matrixWorld },
+        skyColor: { value: new Color(0) },
+        skyFog: { value: new Vector2(0, 1) }, // the scene fog's near and far
+        skyTop: { value: SKY_TOP },
       },
       vertexShader: this.material.vertexShader,
       fragmentShader: `
@@ -296,7 +307,10 @@ export class HeightFogPass extends Pass {
         uniform sampler2D tDiffuse, tDepth, tFog, tSign;
         uniform mat4 inverseProjection;
         uniform vec2 fogSize;
-        uniform vec3 hazeColor;
+        uniform vec3 hazeColor, skyColor;
+        uniform mat4 cameraWorld;
+        uniform float skyTop;
+        uniform vec2 skyFog;
         void main() {
           vec4 scene = texture2D(tDiffuse, vUv);
           float depth = texture2D(tDepth, vUv).r;
@@ -315,8 +329,12 @@ export class HeightFogPass extends Pass {
           weights /= 1.0 + abs(vec4(a.y, b.y, c.y, d.y) - distanceToSurface) * 1200.0;
           float alpha = dot(vec4(a.x, b.x, c.x, d.x), weights) / dot(weights, vec4(1.0));
           #ifdef CINEMATIC
+            // Take the fog's light back out where the sky is darker.
+            float up = normalize(mat3(cameraWorld) * view.xyz).y;
+            float fogged = depth >= 1. ? 1. : clamp((-view.z / view.w - skyFog.x) / (skyFog.y - skyFog.x), 0., 1.);
+            scene.rgb = max(scene.rgb - skyColor * fogged * (1. - skyTop) * smoothstep(-.02, ${SKY_ZENITH}, up), 0.);
             float glow = dot(vec4(a.b,b.b,c.b,d.b), weights) / dot(weights,vec4(1.));
-            vec3 air = vec3(.002,.005,.009) + glow * vec3(.018,.056,.11);
+            vec3 air = vec3(.0012,.0033,.0055) + glow * vec3(.01,.034,.054);
             // the signs' light in the air in front of the surface (same
             // depth-aware upsampling as the haze)
             vec3 signs = (texture2D(tSign, uv).rgb * weights.x + texture2D(tSign, uv + vec2(stepUv.x, 0.0)).rgb * weights.y
@@ -387,6 +405,10 @@ export class HeightFogPass extends Pass {
       this.quad.material = this.signHaze;
       renderer.setRenderTarget(this.signTarget);
       this.quad.render(renderer);
+    }
+    if (this.fog) {
+      this.composite.uniforms.skyColor.value.copy(this.fog.color);
+      this.composite.uniforms.skyFog.value.set(this.fog.near, this.fog.far);
     }
     this.composite.uniforms.tDiffuse.value = readBuffer.texture;
     this.composite.uniforms.tDepth.value = readBuffer.depthTexture;

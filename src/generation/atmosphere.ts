@@ -28,16 +28,17 @@ export function skylineWeather(seed: Seed, x: number, z: number, district: Distr
 // The colour of the light a city block throws into the low haze over it:
 // amber sodium lamps over industry and housing, magenta and cyan over the neon
 // quarters, pale teal downtown. Only some blocks glow, so the haze pools
-// instead of tinting the whole city. Linear RGB, 0 to 1.
+// instead of tinting the whole city. The amber stays faint: under the dark sky it
+// would otherwise drown whole districts in orange. Linear RGB, 0 to 1.
 const GLOWS: Record<DistrictKind, { chance: number; strength: number; colors: [number, number, number][] }> =
   {
-    industrial: { chance: 0.42, strength: 1, colors: [[1, 0.4, 0.09]] },
-    residential: { chance: 0.28, strength: 0.65, colors: [[1, 0.5, 0.18]] },
+    industrial: { chance: 0.42, strength: 0.45, colors: [[1, 0.46, 0.16]] },
+    residential: { chance: 0.28, strength: 0.3, colors: [[1, 0.54, 0.24]] },
     mixed: {
       chance: 0.3,
       strength: 0.6,
       colors: [
-        [1, 0.46, 0.14],
+        [0.45, 0.23, 0.09],
         [0.2, 0.62, 0.7],
       ],
     },

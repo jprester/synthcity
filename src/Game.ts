@@ -296,9 +296,13 @@ export class Game {
     const { cinematic, mode } = this.settings;
     if (cinematic) this.settings.rain = userSettings.rain ?? 0;
     if (cinematic) {
-      this.environment.fog.color = 0x10232d;
+      // A dark night: the city's own lights carry the picture. The fog colour is
+      // the sky at the horizon; HeightFogPass darkens it towards the zenith.
+      this.environment.fog.color = 0x0d1c28;
       this.environment.sun.color = 0x89b6cf;
+      this.environment.sun.intensity = 0.24;
       this.environment.ambient.color = 0x18323e;
+      this.environment.ambient.intensity = 0.18;
     }
     console.log('Game: World seed: ' + this.settings.worldSeed);
 
@@ -516,18 +520,16 @@ export class Game {
 
     // sky and fog
 
-    // Match the far silhouettes to the sky. The height pass supplies the gradient.
-    this.scene.background = cinematic
-      ? new Color(this.environment.fog.color)
-      : this.assets.getTexture(this.environment.sky);
-
-    // this.scene.environment = this.assets.getTexture(this.environment.environmentMap);
-
-    this.scene.fog = new Fog(
+    const fog = (this.scene.fog = new Fog(
       this.environment.fog.color,
       this.environment.fog.start,
       this.environment.fog.end,
-    );
+    ));
+    // Match the far silhouettes to the sky. The height pass supplies the gradient.
+    this.scene.background = cinematic ? fog.color : this.assets.getTexture(this.environment.sky);
+    if (cinematic && this.heightFog) this.heightFog.fog = fog;
+
+    // this.scene.environment = this.assets.getTexture(this.environment.environmentMap);
 
     // lights
 
