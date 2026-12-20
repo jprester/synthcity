@@ -1,6 +1,6 @@
 // Shot list for visual regression. Frames are counted in fixed 1/60 s steps
-// after launch. Shots show the default city (planned buildings, Cinematic)
-// unless they set architecture=v1.5. Keep the list small: software rendering is slow.
+// after launch. Shots show the default city (architecture=hybrid, Cinematic)
+// unless they set another architecture. Keep the list small: software rendering is slow.
 export const VIEWPORT = { width: 960, height: 540 };
 
 export const SHOTS = [
@@ -18,7 +18,8 @@ export const SHOTS = [
     name: 'block-infill',
     mode: 'freeroam',
     seed: 4217,
-    view: { alt: 265, at: '-1760,-81', yaw: 0, pitch: -61, fov: 52, rain: 0 },
+    // the low city: in the default one a tower stands here
+    view: { architecture: 'next', alt: 265, at: '-1760,-81', yaw: 0, pitch: -61, fov: 52, rain: 0 },
     frames: [2],
   },
   {
@@ -339,19 +340,20 @@ SHOTS.push({
   view: { street: '1' },
   frames: [2],
 });
+// Two shops of the city without towers; the tall city has other buildings here.
 SHOTS.push(
   {
     name: 'retail-ramen',
     mode: 'freeroam',
     seed: 4217,
-    view: { street: 1, at: '-2522,-2309', yaw: 180, pitch: 5, fov: 62, rain: 0 },
+    view: { architecture: 'next', street: 1, at: '-2522,-2309', yaw: 180, pitch: 5, fov: 62, rain: 0 },
     frames: [2],
   },
   {
     name: 'retail-rain',
     mode: 'freeroam',
     seed: 4217,
-    view: { street: 1, at: '-2540,-2307', yaw: 119, pitch: 3, fov: 68, rain: 1 },
+    view: { architecture: 'next', street: 1, at: '-2540,-2307', yaw: 119, pitch: 3, fov: 68, rain: 1 },
     frames: [2],
   },
 );

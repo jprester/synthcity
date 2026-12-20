@@ -14,8 +14,8 @@
 //   hold=1                  load, then wait for window.__synthcityLaunch() (capture harness)
 //   gui=0|1                 dev tweak panel (default: on under `npm run dev`)
 //   look=cinematic|classic   night treatment (default cinematic)
-//   architecture=next|hybrid|v1.5|legacy   which city: procedural SynthCity 2.0 buildings (default),
-//                           2.0 streets with the older models' towers, the original models with the
+//   architecture=next|hybrid|v1.5|legacy   which city: hybrid (default) is the tall SynthCity 2.0,
+//                           next the same without its towers; v1.5 the original models with the
 //                           towers, districts' mixes and structures added to them, or the originals alone
 //   rain=0|1|<0..1>         rain intensity (Cinematic Night only; default 0, dry)
 //   fov=<degrees>           vertical field of view (30–70 drive, 30–90 freeroam)
@@ -108,7 +108,7 @@ export const curatedWorldSeeds = [9746, 6362, 4217, 5794];
 export const userSettings: UserSettings = {
   worldSeed: curatedWorldSeeds[Math.floor(Math.random() * curatedWorldSeeds.length)],
   cinematic: true,
-  architecture: 'next',
+  architecture: 'hybrid',
 };
 
 // the value if it is one of the allowed ones

@@ -15,8 +15,8 @@ The city launches as soon as it has loaded; there is no boot screen. Click the c
 
 The default is SynthCity 2.0: planned buildings from the generated families, chosen by district, in the Cinematic look. `look=classic` brings back the original night treatment, and `architecture` selects one of four cities:
 
-- `next`: SynthCity 2.0, the default.
-- `hybrid`: the tall city. 2.0 streets, shops and low buildings, with procedural towers rising out of many blocks ([canyon](http://localhost:5173/?architecture=hybrid&mode=freeroam&seed=9746&at=-12,200&alt=95&yaw=0&pitch=12&fov=70&music=0&sfx=0), [low flight](http://localhost:5173/?architecture=hybrid&mode=freeroam&seed=4217&at=-12,-1420&alt=75&yaw=35&pitch=-12&fov=60&music=0&sfx=0)).
+- `hybrid`: the tall city, the default. Streets, shops and low buildings, with procedural towers rising out of many blocks ([canyon](http://localhost:5173/?mode=freeroam&seed=9746&at=-12,200&alt=95&yaw=0&pitch=12&fov=70&music=0&sfx=0), [low flight](http://localhost:5173/?mode=freeroam&seed=4217&at=-12,-1420&alt=75&yaw=35&pitch=-12&fov=60&music=0&sfx=0)).
+- `next`: the same streets and buildings without the towers.
 - `v1.5`: the original models plus the commercial towers, highrises, skyscrapers, rooftops and structures added to them. Links that said `architecture=legacy` before the split showed this city.
 - `legacy`: the original SynthCity models and mix alone.
 
@@ -24,7 +24,7 @@ The default is SynthCity 2.0: planned buildings from the generated families, cho
 
 Open [the sidewalk](http://localhost:5173/?seed=4217&street=1&gui=0) or [the same view in rain](http://localhost:5173/?seed=4217&street=1&rain=1&gui=0). Alternatively select **street** in the dev panel's Launch mode list and reload.
 
-For storefronts, try [the noodle bar](http://localhost:5173/?seed=4217&street=1&at=-2522,-2309&yaw=180&pitch=5&fov=62&gui=0) or [the arcade in rain](http://localhost:5173/?seed=4217&street=1&at=-2540,-2307&yaw=119&pitch=3&fov=68&rain=1&gui=0). Move sideways to see the parallax behind the glass. These are exterior displays on selected ground-floor bays of planned buildings. Shops stream with street furniture and are absent from legacy and lab views.
+For storefronts, try [the noodle bar](http://localhost:5173/?seed=4217&architecture=next&street=1&at=-2522,-2309&yaw=180&pitch=5&fov=62&gui=0) or [the arcade in rain](http://localhost:5173/?seed=4217&architecture=next&street=1&at=-2540,-2307&yaw=119&pitch=3&fov=68&rain=1&gui=0). Move sideways to see the parallax behind the glass. These are exterior displays on selected ground-floor bays of planned buildings. Shops stream with street furniture and are absent from legacy and lab views.
 
 `street=1` starts a slower freeroam camera at 1.85 m above the city datum, about 1.63 m above the sidewalk. Click to look around. Use WASD to move, Shift to hurry, R/F to rise and descend, and the wheel to zoom. This is a free camera without pedestrian collisions. Supply `at=x,z`, `alt`, `yaw`, `pitch` and `fov` for a custom view. Explicit drive mode and lab poses take precedence.
 
@@ -97,7 +97,7 @@ Lab parameters: `scene=architecture-lab`, `family=corporate|industrial|residenti
 | Parameter      | Values                             | What it does                                                           |
 | -------------- | ---------------------------------- | ---------------------------------------------------------------------- |
 | `look`         | `cinematic`, `classic`             | Night treatment. Cinematic (default) or the original Classic.          |
-| `architecture` | `next`, `hybrid`, `v1.5`, `legacy` | Which city (see above).                                                |
+| `architecture` | `hybrid`, `next`, `v1.5`, `legacy` | Which city (see above).                                                |
 | `rain`         | `0`–`1` (e.g. `1`, `0.4`)          | Rain and all weather effects. Cinematic only.                          |
 | `mode`         | `drive`, `freeroam`                | Fly the car, or roam freely.                                           |
 | `seed`         | any number                         | World seed: same seed, same city.                                      |
