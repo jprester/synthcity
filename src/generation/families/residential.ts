@@ -181,7 +181,7 @@ export function planResidential(ctx: PlanContext): BuildingPlan {
       'roof',
     );
     box(
-      'lamp',
+      'canopy',
       'shop-light',
       { x0: podium.x0 + 2.4, x1: podium.x1 - 2.4, z0: podium.z1 + 2, z1: podium.z1 + 2.25 },
       y - 0.06,

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { HEIGHT_CLASSES, VARIANTS, cataloguePlan, catalogueKey, generatePlannedBlock, plannedBuildingAt, type CatalogueEntry } from '../src/generation/cityPlan.ts'; // prettier-ignore
 import { TOWER_LIMIT } from '../src/generation/planContext.ts';
-import { towerReach, generateCityBlock, cityBuildingAt, insideTower, towersAt } from '../src/generation/cityBlock.ts'; // prettier-ignore
+import { TOWER_AD_LIMIT, towerReach, generateCityBlock, cityBuildingAt, insideTower, towersAt } from '../src/generation/cityBlock.ts'; // prettier-ignore
 import { CELL_SIZE, CITY_BLOCK_SIZE, createDistrictNoise } from '../src/generation/world.ts';
 import { TOWER_REACH } from '../src/generation/families/tower.ts';
 
@@ -78,6 +78,44 @@ describe('city blocks', () => {
     expect(at('downtown', 0.5)).toBeGreaterThan(300);
     expect(at('all', 0.5)).toBeGreaterThan(130);
     expect(at('all', 0.15)).toBeLessThan(90);
+  });
+
+  it('retains the outer screens of a lone colossus and limits campaigns by district', () => {
+    let outer = 0;
+    for (const [x, z] of blocks(16)) {
+      const towers = towersAt(SEED, noise, x, z);
+      if (towers.length !== 1) continue;
+      const [host] = towers;
+      const { district, building } = cityBuildingAt(SEED, noise, x, z, towers);
+      const roof = Math.max(...plans(building).tiers.map((t) => t.y1));
+      const ads = generateCityBlock(SEED, noise, x, z, plans).filter(
+        (o) => o.kind === 'sign' && o.y > roof + 3,
+      );
+      let campaigns = 0,
+        logos = 0;
+      const faces = new Map<number, number>();
+      for (const ad of ads) {
+        if (ad.kind !== 'sign') continue;
+        if (ad.atlas === 'neon') {
+          logos++;
+          continue;
+        }
+        campaigns++;
+        faces.set(ad.yaw, (faces.get(ad.yaw) ?? 0) + 1);
+        // Previously discarded because the host counted as an obstruction.
+        if (Math.hypot(ad.x - host.x, ad.z - host.z) > 23 && insideTower(towers, ad.x, ad.z)) outer++;
+        expect(Math.abs(ad.x - host.x) + (Math.abs(Math.cos(ad.yaw)) * ad.width) / 2).toBeLessThan(
+          CITY_BLOCK_SIZE / 2,
+        );
+        expect(Math.abs(ad.z - host.z) + (Math.abs(Math.sin(ad.yaw)) * ad.width) / 2).toBeLessThan(
+          CITY_BLOCK_SIZE / 2,
+        );
+      }
+      expect(logos).toBeLessThanOrEqual(2);
+      expect(campaigns).toBeLessThanOrEqual(TOWER_AD_LIMIT[district.kind]);
+      expect(Math.max(0, ...faces.values())).toBeLessThanOrEqual(district.kind === 'neon' ? 2 : 1);
+    }
+    expect(outer).toBeGreaterThan(0);
   });
 
   it('leaves no signs inside a tower and changes nothing in the city without them', () => {

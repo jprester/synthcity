@@ -883,6 +883,13 @@ const surfaces = /* glsl */ `
       float lamp = (1. - smoothstep(R * .6, R, length(spot))) * (.09 * .09) / (R * R) * on;
       lamp = mix(lamp, .55 * 3.1416 * .09 * .09 / (4.8 * 4.8), smoothstep(1.2, 2.4, pix));
       S.emit = lamp * vec3(1., .74, .45) * 2.2;
+    } else if (role == 19) {
+      // Recessed diffuser with a dark join between each length of glass.
+      float gap = smoothstep(.015,.05,abs(fract(p.x / 3.) - .5));
+      S.albedo = vec3(.12,.09,.07);
+      S.rough = .44;
+      S.metal = 0.;
+      S.emit = vec3(.49,.26,.115) * mix(gap,1.,smoothstep(.04,.22,pix)) * min(1.,.15/pix);
     } else if (role == 6) {
       S.albedo = vec3(.8);
       S.rough = .3;
@@ -1015,7 +1022,7 @@ const surfaces = /* glsl */ `
         S.emit = tint * 2.2 * slit * (1. - away);
       }
     } else if (role == 18) {
-      // light channel: a column of short red tubes in a dark recess, some out,
+      // light channel: a column of short tubes in a dark recess, some out,
       // brighter and dimmer along its height. Each axis is filtered over its
       // own footprint, so it fades into a steady line far off
       float wx = max(fwidth(p.x), 1e-4), wy = max(fwidth(p.y), 1e-4);
@@ -1033,7 +1040,9 @@ const surfaces = /* glsl */ `
       S.albedo = vec3(.03, .008, .008);
       S.rough = .4;
       S.metal = 0.;
-      S.emit = vec3(1., .03, .018) * level * (2.8 * tube * lit * on + .16 * halo);
+      float hue = hash3(vec3(vStyle.z, 42., 15.));
+      vec3 tubes = hue < .54 ? vec3(1.,.03,.018) : hue < .84 ? vec3(.02,.42,.78) : vec3(.9,.24,.025);
+      S.emit = tubes * level * (2.8 * tube * lit * on + .16 * halo);
     } else if (role == 15) {
       // ochre timber louvres
       float sl = fract(p.y / .07);
@@ -1088,10 +1097,10 @@ const surfaces = /* glsl */ `
     int mode = int(uDebug + .5);
     int role = int(vRole + .5);
     if (mode == 1) {
-      vec3 colors[19] = vec3[19](vec3(.1,.5,1.), vec3(.5), vec3(.7,.65,.55), vec3(.2,.8,.3), vec3(.9,.8,.1),
+      vec3 colors[20] = vec3[20](vec3(.1,.5,1.), vec3(.5), vec3(.7,.65,.55), vec3(.2,.8,.3), vec3(.9,.8,.1),
         vec3(.6,.2,.8), vec3(1.), vec3(1.,0.,0.), vec3(.9,.4,.1), vec3(.3,.3,.4), vec3(1.,.2,.5),
         vec3(.8,.3,.1), vec3(.3,.6,.5), vec3(.1,.6,.1), vec3(.15,.15,.25), vec3(.8,.6,.1),
-        vec3(1.,.5,.2), vec3(.35,.4,.5), vec3(1.,.1,.1));
+        vec3(1.,.5,.2), vec3(.35,.4,.5), vec3(1.,.1,.1), vec3(.9,.6,.3));
       return colors[role] * (.4 + .6 * clamp(dot(normalize(vEyeLocal), vec3(0., 0., 1.)), 0., 1.));
     }
     if (mode == 2) return vec3(S.aperture);

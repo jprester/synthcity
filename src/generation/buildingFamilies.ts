@@ -77,6 +77,7 @@ export const ROLES = {
   timber: 15, // ochre folding shutters
   furnace: 16, // warm glass lit from deep inside (the megatower's slot): a broad, steady glow
   plate: 17, // large armour panels with grooves, vents and the odd lit slit (monolith, machine)
+  canopy: 19, // warm, low-output diffuser over a shopfront
   channel: 18, // stacked red light tubes in a dark recess
 } as const;
 export type SurfaceRole = keyof typeof ROLES;

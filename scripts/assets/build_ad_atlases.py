@@ -33,6 +33,8 @@ under the additive ad material).
   python3 scripts/assets/build_ad_atlases.py --neon assets-src/signs
       rebuild only the neon atlas, from the images in a folder (each trimmed
       to its lit part plus a margin); the other atlases stay as they are
+  python3 scripts/assets/build_ad_atlases.py --campaigns <original-screens.webp>
+      repack screens with the three product ads (assets-src/campaigns/README.md)
   python3 scripts/assets/build_ad_atlases.py --lights
       measure light from the atlases already built (no sources needed) and
       write it into adAtlases.json
@@ -76,7 +78,46 @@ def load_entries(src: Path):
     for f in sorted((src / 'signs-src' / 'ads').glob('*vertical_digital_billboard*.png')):
         if f.name not in excluded:
             groups['screens'].append((f.stem, 'picture', Image.open(f).convert('RGB')))
+    groups['screens'].extend(campaigns())
     return groups
+
+
+def campaigns():
+    # GPT Image triptych, equal columns in reading order.
+    sheet = Image.open(REPO / 'assets-src/campaigns/products.png').convert('RGB')
+    w = sheet.width // 3
+    return [(f'product_{name}', 'picture', sheet.crop((i*w, 0, (i+1)*w, sheet.height)))
+            for i, name in enumerate(('ocula', 'kori', 'volt'))]
+
+
+def build_campaigns(original):
+    # Repack without external sources. Always read the original (before campaigns)
+    # so successive builds don't accumulate WebP compression artefacts.
+    path = REPO / 'src/assets/adAtlases.json'
+    data = json.loads(path.read_text())
+    atlas = Image.open(original).convert('RGB')
+    base = [e for e in data['screens']['entries'] if not e['id'].startswith('product_')]
+    images = []
+    for e in base:
+        u, v, r, t = e['uv']
+        box = (round(u*SIZE-.5), round((1-t)*SIZE-.5), round(r*SIZE+.5), round((1-v)*SIZE+.5))
+        images.append((e['id'], e['kind'], atlas.crop(box)))
+    combined = images + campaigns()
+    placements = pack(combined, data['screens']['longSide'])
+    if atlas.size != (SIZE, SIZE) or not placements or any(
+        placements[i] != (round(e['uv'][0]*SIZE-.5), round((1-e['uv'][3])*SIZE-.5), *images[i][2].size)
+        for i, e in enumerate(base)
+    ):
+        raise ValueError('Expected the original screen atlas and matching layout')
+    out = {}
+    build('screens', combined, out)
+    entries = out['screens']['entries']
+    assert all(a['uv'] == b['uv'] for a, b in zip(entries, base))
+    target = np.median([e['brightness']*e['gain'] for e in base if GAIN_RANGE[0] < e['gain'] < GAIN_RANGE[1]])
+    for e in entries[len(base):]:
+        e['gain'] = round(float(np.clip(target / e['brightness'], *GAIN_RANGE)), 4)
+    data['screens']['entries'] = base + entries[len(base):]
+    path.write_text(json.dumps(data, indent=1) + '\n')
 
 
 def pack(images, long_side):
@@ -358,6 +399,9 @@ def build_neon(folder: Path):
 
 
 def main():
+    if sys.argv[1] == '--campaigns':
+        build_campaigns(Path(sys.argv[2]))
+        return
     if sys.argv[1] == '--lights':
         measure_lights()
         return

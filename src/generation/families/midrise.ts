@@ -291,7 +291,7 @@ export function planMidrise(ctx: PlanContext): BuildingPlan {
       'roof',
     );
     box(
-      'lamp',
+      'canopy',
       'shop-light',
       { x0: podium.x0 + 1.9, x1: podium.x1 - 1.9, z0: podium.z1 + 1.8, z1: podium.z1 + 2.05 },
       y - 0.06,

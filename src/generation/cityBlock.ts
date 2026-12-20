@@ -33,6 +33,15 @@ import { dropOverlappingSigns, placeSigns, type FacadeRect, type SignObject } fr
 import { CITY_BLOCK_SIZE, districtAt, pick } from './world.ts';
 
 const TOWER_SCREENS = 1.3; // towers carry more big screens than other buildings
+// Limit advertising independently of how many wall segments a shape has.
+// One screen per direction by default. Neon can stack a second campaign.
+export const TOWER_AD_LIMIT: Record<DistrictKind, number> = {
+  downtown: 3,
+  neon: 5,
+  mixed: 2,
+  residential: 1,
+  industrial: 1,
+};
 const SLOT = 23; // centres of the four tower places on a shared block
 
 export interface TowerObject extends CatalogueEntry {
@@ -164,8 +173,9 @@ export function generateCityBlock(
         const y0 = Math.max(r.y0, roof + 3);
         return r.y1 - y0 < 12 ? [] : [{ ...r, y0 }];
       });
+    const candidates: SignObject[] = [];
     placeSigns(
-      signs,
+      candidates,
       { x: t.x, z: t.z, rotation: t.rotation },
       seed,
       { ...district, bannerChance: Math.min(0.97, district.bannerChance * TOWER_SCREENS) },
@@ -181,22 +191,53 @@ export function generateCityBlock(
       },
       t.family === 'colossus' ? 0.85 : 0.55,
     );
+    // placeSigns checks the host's own volumes. Only other towers can
+    // obstruct its screens here, including when a screen is off-centre.
+    const facing = new Map<number, number>();
+    const limit = TOWER_AD_LIMIT[district.kind];
+    let campaigns = 0;
+    let logos = 0;
+    // Prefer monumental vertical art over small posters. A crown carries
+    // its own company name on at most two sides, outside the ad budget.
+    candidates.sort((a, b) => b.width * b.height - a.width * a.height);
+    for (const s of candidates) {
+      const logo = s.atlas === 'neon';
+      const count = facing.get(s.yaw) ?? 0;
+      if (logo ? logos >= 2 : campaigns >= limit || count >= (district.kind === 'neon' ? 2 : 1)) continue;
+      if (towers.some((other) => other !== t && blockedByTower(s, other, plans(other).height))) continue;
+      if (blockedByStreet(s, building)) continue;
+      if (spectacle.some((o) => o.kind === 'hologram' && behindHologram(s, o))) continue;
+      if (
+        !logo &&
+        signs.some((o) => o.atlas === s.atlas && o.art === s.art && Math.cos(o.yaw - s.yaw) > 0.999)
+      )
+        continue;
+      if (logo) logos++;
+      else {
+        campaigns++;
+        facing.set(s.yaw, count + 1);
+      }
+      signs.push(s);
+    }
   }
-  // none inside a neighbouring tower, or over the street
-  const lot = CITY_BLOCK_SIZE / 2;
-  const clear = signs.filter(
-    (s, i) =>
-      !towers.some((t) => Math.hypot(s.x - t.x, s.z - t.z) > SLOT && insideTower([t], s.x, s.z)) &&
-      Math.max(Math.abs(s.x - building.x), Math.abs(s.z - building.z)) < lot &&
-      !spectacle.some((o) => o.kind === 'hologram' && behindHologram(s, o)) &&
-      // the same ad once per direction
-      !signs.slice(0, i).some((o) => sameAd(o, s)),
-  );
-  return dropOverlappingSigns([...kept, ...towers, ...clear, ...spectacle]);
+  return dropOverlappingSigns([...kept, ...towers, ...signs, ...spectacle]);
 }
 
-const sameAd = (a: SignObject, b: SignObject) =>
-  a.atlas !== 'neon' && a.atlas === b.atlas && a.art === b.art && Math.abs(a.yaw - b.yaw) < 0.01;
+// A sign spans a segment perpendicular to its normal. Check the full
+// segment, including the corners, not just the centre of the sign.
+function signExtent(s: SignObject) {
+  return { x: (Math.abs(Math.cos(s.yaw)) * s.width) / 2, z: (Math.abs(Math.sin(s.yaw)) * s.width) / 2 };
+}
+function blockedByStreet(s: SignObject, b: PlannedBuildingObject) {
+  const e = signExtent(s);
+  return Math.max(Math.abs(s.x - b.x) + e.x, Math.abs(s.z - b.z) + e.z) >= CITY_BLOCK_SIZE / 2;
+}
+function blockedByTower(s: SignObject, t: TowerObject, height: number) {
+  if (s.y - s.height / 2 >= height) return false;
+  const e = signExtent(s),
+    reach = towerReach(t);
+  return Math.abs(s.x - t.x) < reach + e.x && Math.abs(s.z - t.z) < reach + e.z;
+}
 
 // does a sign look straight at a hologram on its block? The two would clash.
 const behindHologram = (s: SignObject, o: HologramObject) => {

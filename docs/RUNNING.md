@@ -15,6 +15,10 @@ The city launches as soon as it has loaded; there is no boot screen. Click the c
 
 The city is SynthCity 2.0: planned buildings from the generated families, chosen by district, with procedural towers rising out of many blocks ([canyon](http://localhost:5173/?mode=freeroam&seed=9746&at=-12,200&alt=95&yaw=0&pitch=12&fov=70&music=0&sfx=0), [low flight](http://localhost:5173/?mode=freeroam&seed=4217&at=-12,-1420&alt=75&yaw=35&pitch=-12&fov=60&music=0&sfx=0)). It opens in the Cinematic look; `look=classic` brings back the original night treatment.
 
+## Tower advertising
+
+To inspect the product campaigns at launch, open [OCULA](http://localhost:5173/?mode=freeroam&seed=9746&at=-772,-1693&alt=426&yaw=31&pitch=0&fov=72&gui=0&music=0&sfx=0), [KORI](http://localhost:5173/?mode=freeroam&seed=9746&at=-12,133&alt=402&yaw=32&pitch=0&fov=72&gui=0&music=0&sfx=0) or [VOLT](http://localhost:5173/?mode=freeroam&seed=9746&at=-476,1204&alt=412&yaw=122&pitch=0&fov=72&gui=0&music=0&sfx=0). Some screens cycle their artwork over time. See [campaign sources](../assets-src/campaigns/README.md) for rebuild instructions.
+
 ## Street inspection
 
 Open [the sidewalk](http://localhost:5173/?seed=4217&street=1&gui=0) or [the same view in rain](http://localhost:5173/?seed=4217&street=1&rain=1&gui=0). Alternatively select **street** in the dev panel's Launch mode list and reload.

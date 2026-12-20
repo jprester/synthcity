@@ -46,6 +46,7 @@ const PANELS: Record<SurfaceRole, [number, number]> = {
   roof: [6, 6],
   soffit: [1.2, 1.2],
   lamp: [1, 1],
+  canopy: [1, 1],
   beacon: [1, 1],
   shutter: [4, 0.16],
   frame: [0.5, 4],
@@ -486,7 +487,7 @@ class Builder {
   box(s: Solid): void {
     this.sides(s, s.y0, s.y1, s.role);
     this.flat(s, s.y1, true, s.top ?? s.role);
-    if (s.bottom) this.flat(s, s.y0, false, s.role === 'lamp' ? 'lamp' : 'soffit');
+    if (s.bottom) this.flat(s, s.y0, false, s.role === 'lamp' || s.role === 'canopy' ? s.role : 'soffit');
   }
 
   curved(plan: BuildingPlan, t: Tier, step: 1 | 5 = 1) {
@@ -599,7 +600,7 @@ class Builder {
 // a pixel there (trim, ribs, parapets, pipes). Lights and masts always stay.
 export type BuildingDetail = -1 | 0 | 1;
 const PIXEL = 1.3; // metres a pixel covers at 1.2 km (1080p)
-const GLOWS = new Set<SurfaceRole>(['lamp', 'accent', 'furnace', 'channel', 'beacon', 'glass']);
+const GLOWS = new Set<SurfaceRole>(['lamp', 'canopy', 'accent', 'furnace', 'channel', 'beacon', 'glass']);
 
 function showsFarOff(s: Solid): boolean {
   if (GLOWS.has(s.role) || s.tag.includes('mast')) return true;
