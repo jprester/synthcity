@@ -14,9 +14,9 @@ import { hashFloat, hashRandom } from '../hash.ts';
 import type { Random } from '../hash.ts';
 import { AD_ATLASES, AD_MATERIALS, SIGN_MODELS, signData } from '../rendering/adArt.ts';
 import type { AdArt } from '../rendering/adArt.ts';
-import { generatePlannedBlock, type PlannedBuildingObject } from '../generation/cityPlan.ts';
+import type { PlannedBuildingObject } from '../generation/cityPlan.ts';
 import type { PlanLight, PlanPlume } from '../generation/planContext.ts';
-import { generateHybridBlock, insideTower, type TowerObject } from '../generation/hybridCity.ts';
+import { generateCityBlock, insideTower, type TowerObject } from '../generation/cityBlock.ts';
 import type { HologramObject } from '../generation/spectacle.ts';
 import { roofFrame } from '../generation/signs.ts';
 import type { SignObject } from '../generation/signs.ts';
@@ -31,7 +31,7 @@ type Placed = PlannedBuildingObject | TowerObject; // a catalogue plan standing 
 // a mesh with one material
 type SingleMesh = Mesh<BufferGeometry, Material>;
 
-// Builds one city block from the generated data (cityPlan.ts, hybridCity.ts):
+// Builds one city block from the generated data (cityPlan.ts, cityBlock.ts):
 // its planned building and towers as instances of their catalogue geometry,
 // the ground and the signs, all drawn through the shared InstancePool. Each
 // building has an off-scene Mesh as its collision proxy.
@@ -62,8 +62,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
   build(): void {
     const { x, z, context } = this;
     const kit = context.planned!;
-    const generate = context.hybrid ? generateHybridBlock : generatePlannedBlock;
-    const objects = generate(context.seed, context.noise, x, z, (e) => kit.plan(e));
+    const objects = generateCityBlock(context.seed, context.noise, x, z, (e) => kit.plan(e));
     const towers = objects.filter((o) => o.kind === 'tower');
     if (context.furniture)
       this.furniture = new BlockFurniture(

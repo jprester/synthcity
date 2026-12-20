@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { HEIGHT_CLASSES, VARIANTS, cataloguePlan, catalogueKey, generatePlannedBlock, plannedBuildingAt, type CatalogueEntry } from '../src/generation/cityPlan.ts'; // prettier-ignore
-import { TOWER_LIMIT, towerReach, generateHybridBlock, hybridBuildingAt, insideTower, towersAt } from '../src/generation/hybridCity.ts'; // prettier-ignore
+import { TOWER_LIMIT, towerReach, generateCityBlock, cityBuildingAt, insideTower, towersAt } from '../src/generation/cityBlock.ts'; // prettier-ignore
 import { CELL_SIZE, CITY_BLOCK_SIZE, createDistrictNoise } from '../src/generation/world.ts';
 import { TOWER_REACH } from '../src/generation/families/tower.ts';
 
@@ -18,7 +18,7 @@ const blocks = (n: number) =>
     (Math.floor(i / n) - n / 2) * CELL_SIZE,
   ]);
 
-describe('hybrid city', () => {
+describe('city blocks', () => {
   it('keeps every tower within its reach, with all of its shapes', () => {
     for (const family of ['spire', 'colossus'] as const)
       HEIGHT_CLASSES[family].forEach((_, heightClass) => {
@@ -36,7 +36,7 @@ describe('hybrid city', () => {
       throw new Error('world randomness');
     });
     try {
-      const at = ([x, z]: number[]) => generateHybridBlock(SEED, noise, x, z, plans);
+      const at = ([x, z]: number[]) => generateCityBlock(SEED, noise, x, z, plans);
       const sample = blocks(8);
       const forwards = sample.map(at);
       expect([...sample].reverse().map(at).reverse()).toEqual(forwards);
@@ -67,7 +67,7 @@ describe('hybrid city', () => {
     const tops: Record<string, number[]> = {};
     for (const [x, z] of blocks(50)) {
       const towers = towersAt(SEED, noise, x, z);
-      const { building, district } = hybridBuildingAt(SEED, noise, x, z, towers);
+      const { building, district } = cityBuildingAt(SEED, noise, x, z, towers);
       const top = Math.max(...plans(building).tiers.map((t) => t.y1), ...towers.map((t) => plans(t).height));
       for (const k of [district.kind, 'all']) (tops[k] ??= []).push(top);
     }
@@ -82,7 +82,7 @@ describe('hybrid city', () => {
   it('leaves no signs inside a tower and changes nothing in the city without them', () => {
     let onTowers = 0;
     for (const [x, z] of blocks(16)) {
-      const objects = generateHybridBlock(SEED, noise, x, z, plans);
+      const objects = generateCityBlock(SEED, noise, x, z, plans);
       const towers = objects.filter((o) => o.kind === 'tower');
       for (const o of objects)
         if (o.kind === 'sign' && towers.length) {

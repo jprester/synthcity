@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BuildingPlan } from '../src/generation/buildingPlan.ts';
 import { cataloguePlan, catalogueKey, type CatalogueEntry } from '../src/generation/cityPlan.ts';
-import { generateHybridBlock, insideTower, type TowerObject } from '../src/generation/hybridCity.ts';
+import { generateCityBlock, insideTower, type TowerObject } from '../src/generation/cityBlock.ts';
 import {
   HOLOGRAM_ART,
   HOLOGRAM_LAYOUT,
@@ -23,7 +23,7 @@ const plans = (e: CatalogueEntry) => {
 const blocks = Array.from({ length: 196 }, (_, i) => {
   const x = ((i % 14) - 7) * CELL_SIZE;
   const z = (Math.floor(i / 14) - 7) * CELL_SIZE;
-  return { x, z, objects: generateHybridBlock(seed, noise, x, z, plans) };
+  return { x, z, objects: generateCityBlock(seed, noise, x, z, plans) };
 });
 
 describe('holograms and searchlights', () => {

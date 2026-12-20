@@ -3,7 +3,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { seedMathRandom } from './helpers.ts';
 import type { BuildingPlan } from '../src/generation/buildingPlan.ts';
 import { cataloguePlan, catalogueKey, type CatalogueEntry } from '../src/generation/cityPlan.ts';
-import { generateHybridBlock, type HybridBlockObject } from '../src/generation/hybridCity.ts';
+import { generateCityBlock, type CityBlockObject } from '../src/generation/cityBlock.ts';
 import { generateTrafficCell } from '../src/generation/traffic.ts';
 import type { CarSpawn } from '../src/generation/traffic.ts';
 import { cityLightHue } from '../src/generation/cityLight.ts';
@@ -15,7 +15,7 @@ import { DISTRICT_STYLES, districtKindAt, districtStyleAt } from '../src/generat
 // not its atlas index: rebuilding or reordering an atlas must not rewrite
 // every sign.
 const n = (v: number) => Math.round(v * 100) / 100;
-function describe1(o: HybridBlockObject): string {
+function describe1(o: CityBlockObject): string {
   const at = `@${n(o.x)},${n(o.z)}`;
   if (o.kind === 'ground') return `ground ${at}`;
   if (o.kind === 'sign')
@@ -34,10 +34,10 @@ function city(seed: number, range: number) {
     if (!plans.has(key)) plans.set(key, cataloguePlan(seed, e));
     return plans.get(key)!;
   };
-  const out: Record<string, HybridBlockObject[]> = {};
+  const out: Record<string, CityBlockObject[]> = {};
   for (let i = -range; i <= range; i++)
     for (let j = -range; j <= range; j++)
-      out[`${i},${j}`] = generateHybridBlock(seed, noise, i * CELL, j * CELL, plan);
+      out[`${i},${j}`] = generateCityBlock(seed, noise, i * CELL, j * CELL, plan);
   return out;
 }
 

@@ -30,7 +30,7 @@ interface Parcel {
   style: Style;
   street: Set<Face>; // faces on the block's edge
   setback: number; // floors in a stepped top (0: none)
-  anchor: boolean; // the hybrid's tower
+  anchor: boolean; // the anchored family's tower
   ground?: Tier;
   body?: Tier;
   top?: Tier;
@@ -38,7 +38,7 @@ interface Parcel {
 
 const EPS = 1e-6;
 
-// anchored (the hybrid family): one larger parcel holds a tower, its floors
+// anchored (the anchored family): one larger parcel holds a tower, its floors
 // the plan's floor count, with the small buildings round it.
 export function planCluster(ctx: PlanContext, anchored = false): BuildingPlan {
   const { plan, spec, h, fh, pitch, overrides, width, depth } = ctx;

@@ -160,7 +160,7 @@ export class ArchitectureLab {
             floors:
               settings.family === 'walkup' || settings.family === 'arcade'
                 ? 2 + Math.floor(hashFloat(seed, x, z, 'lab-context-floors') * 5)
-                : settings.family === 'cluster' || settings.family === 'hybrid'
+                : settings.family === 'cluster' || settings.family === 'anchored'
                   ? 6 + Math.floor(hashFloat(seed, x, z, 'lab-context-floors') * 12)
                   : 8 + Math.floor(hashFloat(seed, x, z, 'lab-context-floors') * (ring === 1 ? 18 : 26)),
           },

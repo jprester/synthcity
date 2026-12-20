@@ -26,7 +26,7 @@ const ITEMS: Partial<Record<FamilyName, readonly Item[]>> = {
   residential: HOMES,
   walkup: HOMES,
   cluster: HOMES,
-  hybrid: HOMES,
+  anchored: HOMES,
   midrise: HOMES,
   industrial: WORKS,
   machine: WORKS,

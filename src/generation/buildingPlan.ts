@@ -88,7 +88,7 @@ function planFamily(ctx: PlanContext): BuildingPlan {
       return planMachine(ctx);
     case 'cluster':
       return planCluster(ctx);
-    case 'hybrid':
+    case 'anchored':
       return planCluster(ctx, true);
     case 'walkup':
       return planWalkup(ctx);

@@ -27,7 +27,7 @@ export const HEIGHT_CLASSES: Record<FamilyName, readonly number[]> = {
   walkup: [3, 4, 5, 7],
   arcade: [1, 2, 3, 4],
   cluster: [7, 10, 14, 20],
-  hybrid: [18, 26, 36, 48],
+  anchored: [18, 26, 36, 48],
   monolith: [60, 80, 105],
   machine: [48, 66, 88],
   spire: [26, 36, 48, 62, 78, 94],
@@ -64,7 +64,7 @@ export function cataloguePlan(seed: Seed, e: CatalogueEntry): BuildingPlan {
 
 // family shares by district kind
 const FAMILY_MIX: Record<DistrictKind, Partial<Record<FamilyName, number>>> = {
-  downtown: { corporate: 0.36, office: 0.2, residential: 0.08, midrise: 0.1, hybrid: 0.26 },
+  downtown: { corporate: 0.36, office: 0.2, residential: 0.08, midrise: 0.1, anchored: 0.26 },
   neon: {
     corporate: 0.1,
     office: 0.04,
@@ -73,7 +73,7 @@ const FAMILY_MIX: Record<DistrictKind, Partial<Record<FamilyName, number>>> = {
     midrise: 0.07,
     arcade: 0.04,
     cluster: 0.34,
-    hybrid: 0.32,
+    anchored: 0.32,
   },
   industrial: {
     corporate: 0.04,
@@ -84,7 +84,7 @@ const FAMILY_MIX: Record<DistrictKind, Partial<Record<FamilyName, number>>> = {
     walkup: 0.03,
     arcade: 0.04,
     cluster: 0.1,
-    hybrid: 0.06,
+    anchored: 0.06,
   },
   residential: {
     corporate: 0.01,
@@ -93,7 +93,7 @@ const FAMILY_MIX: Record<DistrictKind, Partial<Record<FamilyName, number>>> = {
     midrise: 0.04,
     walkup: 0.05,
     cluster: 0.52,
-    hybrid: 0.3,
+    anchored: 0.3,
   },
   mixed: {
     corporate: 0.05,
@@ -104,7 +104,7 @@ const FAMILY_MIX: Record<DistrictKind, Partial<Record<FamilyName, number>>> = {
     walkup: 0.03,
     arcade: 0.04,
     cluster: 0.4,
-    hybrid: 0.29,
+    anchored: 0.29,
   },
 };
 // height bias by district kind, in classes
@@ -224,7 +224,7 @@ export function generatePlannedBlock(
   x: number,
   z: number,
   plans: (e: CatalogueEntry) => BuildingPlan,
-  found = plannedBuildingAt(seed, noise, x, z), // the hybrid city chooses its own
+  found = plannedBuildingAt(seed, noise, x, z), // cityBlock.ts chooses its own
 ): PlannedBlockObject[] {
   const objects: PlannedBlockObject[] = [];
   const { building, district } = found;
@@ -272,7 +272,7 @@ export function cachedSignWalls(plan: BuildingPlan): SignWalls {
 
 // the families of small street buildings, whose windowed upper floors also
 // carry neon (signWalls)
-const FABRIC = new Set<FamilyName>(['cluster', 'hybrid', 'walkup']);
+const FABRIC = new Set<FamilyName>(['cluster', 'anchored', 'walkup']);
 
 // landmarks whose shafts carry armour plates instead of signs
 const ARMOURED = new Set<FamilyName>(['monolith', 'machine']);
@@ -311,7 +311,7 @@ const SCREEN_TOWERS = new Set<FamilyName>([
   'residential',
   'office',
   'megatower',
-  'hybrid',
+  'anchored',
   'spire',
   'colossus',
 ]);

@@ -1,6 +1,6 @@
 // Shot list for visual regression. Frames are counted in fixed 1/60 s steps
-// after launch. Shots show the default city (architecture=hybrid, Cinematic)
-// unless they set another architecture. Keep the list small: software rendering is slow.
+// after launch. Shots show the city in the Cinematic look unless they say
+// otherwise. Keep the list small: software rendering is slow.
 export const VIEWPORT = { width: 960, height: 540 };
 
 export const SHOTS = [
@@ -18,8 +18,8 @@ export const SHOTS = [
     name: 'block-infill',
     mode: 'freeroam',
     seed: 4217,
-    // the low city: in the default one a tower stands here
-    view: { architecture: 'next', alt: 265, at: '-1760,-81', yaw: 0, pitch: -61, fov: 52, rain: 0 },
+    // a quiet neighbourhood where every block stays low
+    view: { alt: 265, at: '-2976,-81', yaw: 0, pitch: -61, fov: 52, rain: 0 },
     frames: [2],
   },
   {
@@ -181,7 +181,7 @@ SHOTS.push({
 // cluster (docs/concepts/architecture-03), a walk-up perimeter block and a
 // shopping arcade, a dense cluster and a tower among one (the low
 // districts).
-for (const family of ['office', 'midrise', 'walkup', 'arcade', 'cluster', 'hybrid']) {
+for (const family of ['office', 'midrise', 'walkup', 'arcade', 'cluster', 'anchored']) {
   SHOTS.push({
     name: 'lab-' + family + '-street',
     mode: 'freeroam',
@@ -299,20 +299,20 @@ SHOTS.push({
   view: { street: '1' },
   frames: [2],
 });
-// Two shops of the city without towers; the tall city has other buildings here.
+// A row of shops under a mid-rise: from the front, and along it in the rain.
 SHOTS.push(
   {
     name: 'retail-ramen',
     mode: 'freeroam',
     seed: 4217,
-    view: { architecture: 'next', street: 1, at: '-2522,-2309', yaw: 180, pitch: 5, fov: 62, rain: 0 },
+    view: { street: 1, at: '-3024,-1701', yaw: 180, pitch: 5, fov: 62, rain: 0 },
     frames: [2],
   },
   {
     name: 'retail-rain',
     mode: 'freeroam',
     seed: 4217,
-    view: { architecture: 'next', street: 1, at: '-2540,-2307', yaw: 119, pitch: 3, fov: 68, rain: 1 },
+    view: { street: 1, at: '-2930,-1699', yaw: -119, pitch: 3, fov: 68, rain: 1 },
     frames: [2],
   },
 );
@@ -331,16 +331,16 @@ for (const [name, at, yaw, rain] of [
   });
 }
 
-// The hybrid city (architecture=hybrid): a canyon, and towers meeting the low buildings.
+// The tall city: a canyon, and towers meeting the low buildings.
 for (const [name, seed, at, alt, yaw, pitch] of [
   ['canyon', 9746, '-12,200', 95, 0, 12],
   ['blocks', 4217, '-12,-1420', 75, 35, -12],
 ]) {
   SHOTS.push({
-    name: 'hybrid-' + name,
+    name: 'city-' + name,
     mode: 'freeroam',
     seed,
-    view: { architecture: 'hybrid', at, alt, yaw, pitch, fov: 65 },
+    view: { at, alt, yaw, pitch, fov: 65 },
     frames: [1],
   });
 }

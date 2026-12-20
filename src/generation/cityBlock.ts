@@ -1,9 +1,10 @@
-// The tall city (architecture=hybrid): SynthCity 2.0 streets and low buildings
+// The blocks of the city: the planned streets and low buildings (cityPlan.ts)
 // with procedural towers (families/tower.ts) rising out of the middle of many
 // blocks, several to a block. The towers are set back behind the planned street
 // fronts, so the shops, pavements and furniture stay as they are. Blocks without
 // towers keep their planned building, taller in the tall districts. Plain data,
-// no three.js.
+// no three.js. The 'hybrid:' hash purposes keep their old name: changing one
+// would move every tower.
 
 import { hashFloat, type Seed } from '../hash.ts';
 import type { Perlin } from '../lib/perlin.js';
@@ -44,7 +45,7 @@ export interface TowerObject extends CatalogueEntry {
   rotation: number; // degrees
   variation: number; // 0..1, as for planned buildings
 }
-export type HybridBlockObject = PlannedBlockObject | TowerObject | SpectacleObject;
+export type CityBlockObject = PlannedBlockObject | TowerObject | SpectacleObject;
 
 export const towerReach = (t: TowerObject) => TOWER_REACH[t.family]!;
 
@@ -105,9 +106,9 @@ export function towersAt(seed: Seed, noise: Perlin, x: number, z: number): Tower
   return out;
 }
 
-// The planned building of a hybrid block: low round towers, else its own,
+// The planned building of a block: low round towers, else its own,
 // two height classes up downtown and in the neon districts.
-export function hybridBuildingAt(
+export function cityBuildingAt(
   seed: Seed,
   noise: Perlin,
   x: number,
@@ -139,16 +140,16 @@ export const insideTower = (towers: readonly TowerObject[], x: number, z: number
 
 // The block at corner (x, z): the planned block's objects, and the towers with
 // their signs.
-export function generateHybridBlock(
+export function generateCityBlock(
   seed: Seed,
   noise: Perlin,
   x: number,
   z: number,
   plans: (e: CatalogueEntry) => BuildingPlan,
-): HybridBlockObject[] {
+): CityBlockObject[] {
   const towers = towersAt(seed, noise, x, z);
-  const found = hybridBuildingAt(seed, noise, x, z, towers);
-  const objects: HybridBlockObject[] = generatePlannedBlock(seed, noise, x, z, plans, found);
+  const found = cityBuildingAt(seed, noise, x, z, towers);
+  const objects: CityBlockObject[] = generatePlannedBlock(seed, noise, x, z, plans, found);
   const { building, district } = found;
   const spectacle = spectacleAt(seed, x, z, district.kind, building, towers, plans);
   if (!towers.length) return [...objects, ...spectacle];

@@ -1,4 +1,4 @@
-// The skyline towers of the tall city (hybridCity.ts): slim spires that stand
+// The skyline towers of the tall city (cityBlock.ts): slim spires that stand
 // in groups and colossi that have a block to themselves. They rise out of a
 // low planned building, so they have a plain lobby and no street front; their
 // footprint stays within TOWER_REACH of the origin, not the whole lot.

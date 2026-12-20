@@ -1,7 +1,7 @@
 // District kinds: a second, lower-frequency noise channel splits the city into
 // areas (roughly 1-2 km across) that each shape their blocks differently:
 // ads and light colour here, building families and heights in cityPlan.ts and
-// hybridCity.ts.
+// cityBlock.ts.
 //
 // The density map (districtAt, DISTRICT_NOISE_FACTOR) still decides where the
 // city is sparse or dense; the kind decides what that density looks like.

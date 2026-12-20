@@ -600,7 +600,6 @@ export class Game {
           : null) ?? undefined,
       plumes: this.plumes ?? undefined,
       spectacle: this.spectacle ?? undefined,
-      hybrid: userSettings.architecture === 'hybrid',
       time: this.assets.time,
     };
 

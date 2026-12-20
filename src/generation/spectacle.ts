@@ -1,4 +1,4 @@
-// The skyline's big gestures, over the tall city's roofs (hybridCity.ts):
+// The skyline's big gestures, over the tall city's roofs (cityBlock.ts):
 // giant holograms, a picture floating in a projector's beam, and pairs of
 // searchlights sweeping the sky. Plain data; src/rendering/spectacle.ts draws
 // them.

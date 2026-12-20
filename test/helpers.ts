@@ -52,7 +52,6 @@ export function makeWorld({ worldSeed = 9746 } = {}): WorldContext {
     cityLights: [],
     instances: { add: () => ({}), setData() {}, setBrightness() {}, remove() {} },
     planned: makePlannedKit(worldSeed),
-    hybrid: true,
     time: { value: 0 },
   };
 }

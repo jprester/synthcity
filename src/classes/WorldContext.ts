@@ -76,6 +76,5 @@ export interface WorldContext {
   spectacle?: SpectaclePass; // holograms and searchlights (at night)
   furniture?: StreetFurnitureKit; // on the pavements of the planned city
   planned?: PlannedKit; // the city's buildings (absent in the lab)
-  hybrid?: boolean; // the tall city: planned blocks with towers (hybridCity.ts)
   time: { readonly value: number }; // world time in seconds, the shaders' animation clock
 }

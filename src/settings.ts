@@ -14,13 +14,11 @@
 //   hold=1                  load, then wait for window.__synthcityLaunch() (capture harness)
 //   gui=0|1                 dev tweak panel (default: on under `npm run dev`)
 //   look=cinematic|classic   night treatment (default cinematic)
-//   architecture=hybrid|next   which city: hybrid (default) is the tall SynthCity 2.0,
-//                           next the same without its towers
 //   rain=0|1|<0..1>         rain intensity (Cinematic Night only; default 0, dry)
 //   fov=<degrees>           vertical field of view (30–70 drive, 30–90 freeroam)
 //   env=night|day           environment (day is the original's unused alternative)
 //   at=<x>,<z>              start position (world units); freeroam also takes
-//   alt=<y> yaw=<deg> pitch=<deg>   height and view direction (yaw 0 looks along -z)
+//   alt=<y> yaw=<deg> pitch=<deg>   height and view direction (yaw 0 looks along +z)
 //   videos=0                video ads hold their first frame (deterministic captures)
 //
 // Architecture lab (SynthCity 2.0 procedural buildings, see docs/ARCHITECTURE_LAB.md):
@@ -41,8 +39,6 @@ import { FAMILY_NAMES, type FamilyName } from './generation/buildingFamilies.ts'
 export type Mode = 'drive' | 'freeroam';
 export type WindshieldShader = 'simple' | 'advanced';
 export type EnvironmentName = 'night' | 'day';
-export const ARCHITECTURES = ['hybrid', 'next'] as const;
-export type ArchitectureName = (typeof ARCHITECTURES)[number];
 
 // a start view from ?at=&alt=&yaw=&pitch=
 export interface StartView {
@@ -88,7 +84,6 @@ export interface UserSettings {
   stats?: boolean;
   hold?: boolean;
   cinematic?: boolean;
-  architecture?: ArchitectureName;
   rain?: number;
   fov?: number;
   environment?: EnvironmentName;
@@ -103,7 +98,6 @@ export const curatedWorldSeeds = [9746, 6362, 4217, 5794];
 export const userSettings: UserSettings = {
   worldSeed: curatedWorldSeeds[Math.floor(Math.random() * curatedWorldSeeds.length)],
   cinematic: true,
-  architecture: 'hybrid',
 };
 
 // the value if it is one of the allowed ones
@@ -124,8 +118,6 @@ export function applyQueryParams(search = window.location.search): UserSettings 
   if (windshield) userSettings.windshieldShader = windshield;
   if (q.has('stats')) userSettings.stats = q.get('stats') == '1';
   if (q.has('hold')) userSettings.hold = q.get('hold') == '1';
-  const architecture = oneOf(q.get('architecture'), ARCHITECTURES);
-  if (architecture) userSettings.architecture = architecture;
   const look = oneOf(q.get('look'), ['classic', 'cinematic'] as const);
   if (look) userSettings.cinematic = look === 'cinematic';
   const rain = Number(q.get('rain'));

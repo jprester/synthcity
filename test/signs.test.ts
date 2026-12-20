@@ -13,7 +13,7 @@ import {
   type CatalogueEntry,
 } from '../src/generation/cityPlan.ts';
 import type { BuildingPlan } from '../src/generation/buildingPlan.ts';
-import { generateHybridBlock } from '../src/generation/hybridCity.ts';
+import { generateCityBlock } from '../src/generation/cityBlock.ts';
 import { DISTRICT_STYLES } from '../src/generation/districts.ts';
 import { AD_ATLASES, artRect } from '../src/rendering/adArt.ts';
 import { CELL_SIZE, createDistrictNoise } from '../src/generation/world.ts';
@@ -142,7 +142,7 @@ describe('wall signs', () => {
       };
       for (let i = -5; i <= 5; i++) {
         for (let j = -5; j <= 5; j++) {
-          const objects = generateHybridBlock(seed, noise, i * CELL_SIZE, j * CELL_SIZE, plans);
+          const objects = generateCityBlock(seed, noise, i * CELL_SIZE, j * CELL_SIZE, plans);
           if (!objects.some((o) => o.kind === 'tower')) continue;
           const signs = objects.filter((o) => o.kind === 'sign');
           for (let a = 0; a < signs.length; a++)

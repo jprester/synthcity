@@ -86,4 +86,3 @@ The office and midrise families (references in [concepts/architecture-03](concep
 2. Interior back walls still look slightly flat close up, with one atlas cell repeated per suite.
 3. `metal.webp` is almost uniform; the metal reads through the per-panel tilt, not the texture.
 4. **Fixed:** window occupancy now varies per building around the plan's zone value (`buildingOccupancy` in `facade.ts`), so repeated catalogue copies are not identical at distance. The far mean also keeps a portion of the suite's lit state while suites are still several pixels wide, so detail-0 grids do not collapse to uniform bands.
-5. Holograms and searchlights are only in the tall city (`architecture=hybrid`), not in `architecture=next`.

@@ -15,7 +15,7 @@ export type FamilyName =
   | 'drum'
   | 'galleria'
   | 'cluster'
-  | 'hybrid'
+  | 'anchored'
   | 'monolith'
   | 'machine'
   | 'spire'
@@ -33,7 +33,7 @@ export const FAMILY_NAMES: readonly FamilyName[] = [
   'drum',
   'galleria',
   'cluster',
-  'hybrid',
+  'anchored',
   'monolith',
   'machine',
   'spire',
@@ -488,8 +488,8 @@ export const FAMILIES: Record<FamilyName, FamilySpec> = {
       groupFloors: [1, 2],
     },
   },
-  hybrid: {
-    name: 'hybrid',
+  anchored: {
+    name: 'anchored',
     floorHeight: [3.1, 3.4],
     bayPitch: [2.4, 3],
     recess: [0.15, 0.3],
