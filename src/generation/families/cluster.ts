@@ -20,6 +20,7 @@ import {
   type PlanContext,
   type Rect,
   type Tier,
+  TOWER_LIMIT,
 } from '../planContext.ts';
 
 type Style = 'apartments' | 'balconies' | 'punched' | 'ribbon' | 'glass' | 'tiled';
@@ -104,7 +105,24 @@ export function planCluster(ctx: PlanContext, anchored = false): BuildingPlan {
     cut(a, depthLeft - 1, key * 2 + 1);
     cut(b, depthLeft - 1, key * 2 + 2);
   };
-  cut(P, 8, 0);
+  if (overrides.towerBase) {
+    // under towers: a row of houses along each street, round a low deck
+    const L = TOWER_LIMIT;
+    const row = (a: number, b: number, key: number, at: (a: number, b: number) => Rect) => {
+      for (let x = a, i = 0; x < b - EPS; i++) {
+        let end = x + round(7 + (maxSide - 9) * h('row-cut', key, i), 0.1);
+        if (b - end < 7) end = b;
+        const gap = end < b && h('row-alley', key, i) < alleyShare / 2 ? 1.6 : 0;
+        leaves.push(at(x, end - gap));
+        x = end;
+      }
+    };
+    row(P.x0, P.x1, 0, (x0, x1) => ({ x0, x1, z0: L, z1: P.z1 }));
+    row(P.x0, P.x1, 1, (x0, x1) => ({ x0, x1, z0: P.z0, z1: -L }));
+    row(-L, L, 2, (z0, z1) => ({ x0: P.x0, x1: -L, z0, z1 }));
+    row(-L, L, 3, (z0, z1) => ({ x0: L, x1: P.x1, z0, z1 }));
+    leaves.push(plan.core!);
+  } else cut(P, 8, 0);
 
   const plannedFloors = Math.max(4, Math.round(overrides.floors ?? intRange(spec.floors, h('floors'))));
   // with an anchor the plan's floors are the tower's; the fabric round it stays low
@@ -123,7 +141,8 @@ export function planCluster(ctx: PlanContext, anchored = false): BuildingPlan {
     const d = r.z1 - r.z0;
     const isAnchor = r === anchor;
     if (w < 6 || d < 6) return; // too small to build on: a yard
-    if (!isAnchor && !onEdge(r) && h('yard', k) < 0.12) return;
+    const isDeck = r === plan.core;
+    if (!isAnchor && !isDeck && !onEdge(r) && h('yard', k) < 0.12) return;
     const street = new Set<Face>();
     if (r.z1 >= P.z1 - EPS) street.add(0);
     if (r.x1 >= P.x1 - EPS) street.add(1);
@@ -132,11 +151,13 @@ export function planCluster(ctx: PlanContext, anchored = false): BuildingPlan {
     // mostly low, skewed; slim towers on a few small parcels
     const u = h('height', k);
     const slim = Math.min(w, d) < 16 && h('tower', k) < 0.12;
-    const floors = isAnchor
-      ? Math.max(plannedFloors, F + 6)
-      : slim
-        ? Math.round(F * (1 + 0.6 * h('tower-h', k)))
-        : Math.max(2, Math.round(2 + (F - 2) * u ** 1.8 * (street.size > 0 ? 1 : 0.85)));
+    const floors = isDeck
+      ? 1
+      : isAnchor
+        ? Math.max(plannedFloors, F + 6)
+        : slim
+          ? Math.round(F * (1 + 0.6 * h('tower-h', k)))
+          : Math.max(2, Math.round(2 + (F - 2) * u ** 1.8 * (street.size > 0 ? 1 : 0.85)));
     parcels.push({
       rect: r,
       floors,
@@ -313,6 +334,7 @@ export function planCluster(ctx: PlanContext, anchored = false): BuildingPlan {
           box(role, 'slab-edge', inset(t.rect, -out), y - below, y + above, p.style === 'glass' ? 1 : 0);
         }
       for (const run of plan.runs.filter((r) => r.tier === t.id)) {
+        if (plan.core && !p.street.has(run.face)) continue; // towers may stand right behind
         for (let f = 0; f < t.floors; f++) {
           const floor = t.firstFloor + f;
           const y = t.y0 + f * t.floorHeight;
@@ -377,6 +399,7 @@ export function planCluster(ctx: PlanContext, anchored = false): BuildingPlan {
       'parapet',
       p.style === 'tiled' ? 'tile' : p.style === 'glass' ? 'metal' : 'concrete',
     );
+    if (p.rect === plan.core) return;
     const keepOut: Rect[] = [];
     const w = r.x1 - r.x0;
     const d = r.z1 - r.z0;

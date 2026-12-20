@@ -52,6 +52,7 @@ export function furnishRoofs(ctx: PlanContext): void {
     blocked.push({ ...inset(r, -margin), y0, y1 });
   // signs and fins need air in front of the walls that rise past a deck
   for (const t of plan.tiers) block(t.rect, t.y0, t.y1, 2.6);
+  if (plan.core) block(plan.core, 0, Infinity, 1);
   for (const w of plan.wedges) block(w.rect, w.y0, w.yHigh, 1);
   for (const s of plan.solids) block(s, s.y0, s.y1, 0.7);
   for (const c of plan.cylinders) {

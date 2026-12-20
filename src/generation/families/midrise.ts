@@ -46,8 +46,10 @@ export function planMidrise(ctx: PlanContext): BuildingPlan {
   /*----- parcels -----*/
 
   const podium: Rect = { x0: -width / 2 + 4, x1: width / 2 - 4, z0: -depth / 2 + 4, z1: depth / 2 - 5 };
-  const nx = h('split-x') < 0.55 ? 2 : 3;
-  const nz = !overrides.denseBlock && h('split-z') < 0.5 ? 1 : 2;
+  // under towers: one low building over the whole block, its roof their deck
+  const bare = !!overrides.towerBase;
+  const nx = bare ? 1 : h('split-x') < 0.55 ? 2 : 3;
+  const nz = bare ? 1 : !overrides.denseBlock && h('split-z') < 0.5 ? 1 : 2;
   const alley = 3.5 + 3 * h('alley');
   // cut positions along x and z, jittered
   const cuts = (n: number, a: number, b: number, key: string) => {
@@ -61,8 +63,9 @@ export function planMidrise(ctx: PlanContext): BuildingPlan {
   const zs =
     nz === 2
       ? cuts(2, podium.z0, podium.z1, 'cut-z')
-      : [Math.max(podium.z0, podium.z1 - 34 - 8 * h('slab-d')), podium.z1];
-  const F = Math.max(5, Math.round(overrides.floors ?? intRange(spec.floors, h('floors'))));
+      : [bare ? podium.z0 : Math.max(podium.z0, podium.z1 - 34 - 8 * h('slab-d')), podium.z1];
+  const planned = Math.round(overrides.floors ?? intRange(spec.floors, h('floors')));
+  const F = bare ? Math.round(planned * (0.25 + 0.2 * h('base-floors'))) : Math.max(5, planned);
   const tallest = Math.floor(h('tallest') * nx); // in the front row
   const parcels: Parcel[] = [];
   const styles: Style[] = ['grid', 'ribbon', 'apartments', 'glass'];
@@ -318,7 +321,7 @@ export function planMidrise(ctx: PlanContext): BuildingPlan {
       'parapet',
       p.style === 'glass' ? 'metal' : 'concrete',
     );
-    const keepOut: Rect[] = [];
+    const keepOut: Rect[] = plan.core ? [plan.core] : [];
     // access room
     const ax = r.x0 + 2 + (r.x1 - r.x0 - 8) * h('access-x', k);
     const access: Rect = { x0: ax, x1: ax + 3.8, z0: r.z0 + 1.8, z1: r.z0 + 5 };

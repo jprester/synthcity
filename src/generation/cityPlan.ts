@@ -43,9 +43,11 @@ export interface CatalogueEntry {
   family: FamilyName;
   heightClass: number;
   variant: number;
+  towerBase?: boolean; // its low version, with a deck for towers (cityBlock.ts)
 }
 
-export const catalogueKey = (e: CatalogueEntry) => `${e.family}:${e.heightClass}:${e.variant}`;
+export const catalogueKey = (e: CatalogueEntry) =>
+  `${e.family}:${e.heightClass}:${e.variant}${e.towerBase ? ':base' : ''}`;
 
 // The plan of a catalogue entry, for the world seed. Catalogue plans hash a
 // position of their own, far from any block.
@@ -58,7 +60,11 @@ export function cataloguePlan(seed: Seed, e: CatalogueEntry): BuildingPlan {
     width: PLAN_LOT,
     depth: PLAN_LOT,
     family: e.family,
-    overrides: { denseBlock: true, floors: HEIGHT_CLASSES[e.family][e.heightClass] },
+    overrides: {
+      denseBlock: true,
+      floors: HEIGHT_CLASSES[e.family][e.heightClass],
+      towerBase: e.towerBase,
+    },
   });
 }
 

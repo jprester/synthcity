@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { HEIGHT_CLASSES, VARIANTS, cataloguePlan, catalogueKey, generatePlannedBlock, plannedBuildingAt, type CatalogueEntry } from '../src/generation/cityPlan.ts'; // prettier-ignore
-import { TOWER_LIMIT, towerReach, generateCityBlock, cityBuildingAt, insideTower, towersAt } from '../src/generation/cityBlock.ts'; // prettier-ignore
+import { TOWER_LIMIT } from '../src/generation/planContext.ts';
+import { towerReach, generateCityBlock, cityBuildingAt, insideTower, towersAt } from '../src/generation/cityBlock.ts'; // prettier-ignore
 import { CELL_SIZE, CITY_BLOCK_SIZE, createDistrictNoise } from '../src/generation/world.ts';
 import { TOWER_REACH } from '../src/generation/families/tower.ts';
 
@@ -96,4 +97,59 @@ describe('city blocks', () => {
     }
     expect(onTowers).toBeGreaterThan(100);
   });
+});
+
+describe('tower bases', () => {
+  const families = ['cluster', 'arcade', 'midrise', 'galleria'] as const;
+  const bases = families.flatMap((family) =>
+    [0, 1].flatMap((heightClass) =>
+      Array.from({ length: VARIANTS }, (_, variant) =>
+        plans({ family, heightClass, variant, towerBase: true }),
+      ),
+    ),
+  );
+
+  it('leave a flat deck where the towers stand', () => {
+    for (const p of bases) {
+      const inCore = (r: { x0: number; x1: number; z0: number; z1: number }) =>
+        Math.min(r.x1, TOWER_LIMIT) - Math.max(r.x0, -TOWER_LIMIT) > 0.4 &&
+        Math.min(r.z1, TOWER_LIMIT) - Math.max(r.z0, -TOWER_LIMIT) > 0.4;
+      const deck = Math.max(...p.tiers.filter((t) => inCore(t.rect)).map((t) => t.y1));
+      expect(deck, p.family).toBeLessThan(30);
+      for (const t of p.tiers)
+        if (t.y1 > deck - 0.01 && inCore(t.rect)) {
+          // the deck covers all of the core
+          expect(t.rect.x0, p.family).toBeLessThanOrEqual(-TOWER_LIMIT);
+          expect(t.rect.x1, p.family).toBeGreaterThanOrEqual(TOWER_LIMIT);
+          expect(t.rect.z0, p.family).toBeLessThanOrEqual(-TOWER_LIMIT);
+          expect(t.rect.z1, p.family).toBeGreaterThanOrEqual(TOWER_LIMIT);
+        }
+      for (const s of p.solids) if (s.y1 > deck + 0.01) expect(inCore(s), `${p.family} ${s.tag}`).toBe(false);
+    }
+  });
+
+  it('stand under every tower', () => {
+    for (const [x, z] of blocks(30)) {
+      const towers = towersAt(SEED, noise, x, z);
+      expect(!!cityBuildingAt(SEED, noise, x, z, towers).building.towerBase).toBe(towers.length > 0);
+    }
+  });
+});
+
+it('no parapet lies in the plane of a wall', () => {
+  for (const family of Object.keys(HEIGHT_CLASSES) as (keyof typeof HEIGHT_CLASSES)[])
+    for (let variant = 0; variant < VARIANTS; variant++) {
+      const p = plans({ family, heightClass: 0, variant });
+      for (const s of p.solids.filter((q) => q.tag === 'parapet'))
+        for (const { rect: r, y0, y1, radius } of p.tiers) {
+          const y = Math.min(s.y1, y1) - Math.max(s.y0, y0);
+          if (radius || y < 0.02) continue;
+          const along = (a: 'x' | 'z') => Math.min(s[`${a}1`], r[`${a}1`]) - Math.max(s[`${a}0`], r[`${a}0`]);
+          const same = (k: 'x0' | 'x1' | 'z0' | 'z1') => Math.abs(s[k] - r[k]) < 0.005;
+          const fights =
+            ((same('z0') || same('z1')) && along('x') > 0.5) ||
+            ((same('x0') || same('x1')) && along('z') > 0.5);
+          expect(fights, `${family} ${variant} at ${s.y0}`).toBe(false);
+        }
+    }
 });

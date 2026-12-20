@@ -32,9 +32,6 @@ import {
 import { dropOverlappingSigns, placeSigns, type FacadeRect, type SignObject } from './signs.ts';
 import { CITY_BLOCK_SIZE, districtAt, pick } from './world.ts';
 
-// Towers stay this far inside the block: in front of it stand the planned
-// buildings' street fronts (about 52 from the centre).
-export const TOWER_LIMIT = 44;
 const TOWER_SCREENS = 1.3; // towers carry more big screens than other buildings
 const SLOT = 23; // centres of the four tower places on a shared block
 
@@ -106,7 +103,7 @@ export function towersAt(seed: Seed, noise: Perlin, x: number, z: number): Tower
   return out;
 }
 
-// The planned building of a block: low round towers, else its own,
+// The planned building of a block: a low base round towers, else its own,
 // two height classes up downtown and in the neon districts.
 export function cityBuildingAt(
   seed: Seed,
@@ -125,6 +122,7 @@ export function cityBuildingAt(
       r -= share;
     }
     entry.heightClass = hashFloat(seed, x, z, 'hybrid:podium-height') < 0.5 ? 0 : 1;
+    entry.towerBase = true;
   } else if (district.kind === 'downtown' || district.kind === 'neon') {
     entry.heightClass = Math.min(HEIGHT_CLASSES[entry.family].length - 1, entry.heightClass + 2);
   }
@@ -221,6 +219,14 @@ function worldPoint(o: { x: number; z: number; rotation: number }, x: number, z:
     z: o.z - x * Math.sin(a) + z * Math.cos(a),
   };
 }
+// height of the roof at a point in the world
+const roofAt = (plan: BuildingPlan, o: PlannedBuildingObject, x: number, z: number) =>
+  plan.tiers.reduce((top, { rect, y1 }) => {
+    const a = worldPoint(o, rect.x0, rect.z0);
+    const b = worldPoint(o, rect.x1, rect.z1);
+    const inside = (x - a.x) * (x - b.x) <= 0 && (z - a.z) * (z - b.z) <= 0;
+    return inside ? Math.max(top, y1) : top;
+  }, 0);
 const highestTier = (plan: BuildingPlan) => plan.tiers.reduce((a, b) => (b.y1 > a.y1 ? b : a));
 
 // The block's hologram and searchlights. A hologram stands in a tower place
@@ -253,8 +259,7 @@ function spectacleAt(
         .map((i) => ({ x: building.x + (i % 2 ? SLOT : -SLOT), z: building.z + (i < 2 ? -SLOT : SLOT) }))
         .filter((p) => !insideTower(towers, p.x, p.z));
       const p = free[Math.floor(h('place') * free.length)];
-      const roof = Math.max(...low.tiers.map((t) => t.y1));
-      if (p) hologram = hologramAt(seed, p.x, roof, p.z, 2 * SLOT);
+      if (p) hologram = hologramAt(seed, p.x, roofAt(low, building, p.x, p.z), p.z, 2 * SLOT);
     }
     if (hologram) out.push(hologram);
   }
