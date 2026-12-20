@@ -344,3 +344,17 @@ for (const [name, seed, at, alt, yaw, pitch] of [
     frames: [1],
   });
 }
+
+// Rare colossi in their real blocks, including the surrounding skyline.
+for (const [name, at, yaw, alt] of [
+  ['bastion', '-1249,-398', 32, 343],
+  ['exchange', '1223,376', -33, 330],
+]) {
+  SHOTS.push({
+    name: 'city-' + name,
+    mode: 'freeroam',
+    seed: 9746,
+    view: { at, alt, yaw, pitch: -11, fov: 78 },
+    frames: [1],
+  });
+}

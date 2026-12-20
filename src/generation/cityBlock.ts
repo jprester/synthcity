@@ -30,7 +30,7 @@ import {
   type SpectacleObject,
 } from './spectacle.ts';
 import { dropOverlappingSigns, placeSigns, type FacadeRect, type SignObject } from './signs.ts';
-import { CITY_BLOCK_SIZE, districtAt, pick } from './world.ts';
+import { CELL_SIZE, CITY_BLOCK_SIZE, districtAt, pick } from './world.ts';
 
 const TOWER_SCREENS = 1.3; // towers carry more big screens than other buildings
 // Limit advertising independently of how many wall segments a shape has.
@@ -96,7 +96,15 @@ export function towersAt(seed: Seed, noise: Perlin, x: number, z: number): Tower
       variation: h('variation', i),
     };
   };
-  if (roll < share.one) return [tower('colossus', 0, 0, 0, h('height') * share.tall)];
+  if (roll < share.one) {
+    const host = tower('colossus', 0, 0, 0, h('height') * share.tall);
+    // Only the two stockiest classes suit these silhouettes. A local
+    // minimum keeps even diagonally adjacent blocks from repeating them.
+    if (host.heightClass <= 1 && landmarkSite(seed, host.x, host.z)) {
+      host.landmark = h('landmark-model') < 0.5 ? 'bastion' : 'exchange';
+    }
+    return [host];
+  }
   if (roll >= share.one + share.group) return [];
   // two to four places taken, one tower clearly the highest
   const count = 2 + Math.floor(h('count') * 3);
@@ -110,6 +118,16 @@ export function towersAt(seed: Seed, noise: Perlin, x: number, z: number): Tower
     out.push(tower('spire', i, dx, dz, height * share.tall));
   }
   return out;
+}
+
+function landmarkSite(seed: Seed, x: number, z: number) {
+  const rank = (dx: number, dz: number) =>
+    hashFloat(seed, x + dx * CELL_SIZE, z + dz * CELL_SIZE, 'landmark-site');
+  const here = rank(0, 0);
+  if (here >= 0.1) return false;
+  for (let dx = -1; dx <= 1; dx++)
+    for (let dz = -1; dz <= 1; dz++) if ((dx || dz) && rank(dx, dz) <= here) return false;
+  return true;
 }
 
 // The planned building of a block: a low base round towers, else its own,
@@ -166,6 +184,8 @@ export function generateCityBlock(
   const roof = Math.max(...plans(building).tiers.map((t) => t.y1));
   const signs: SignObject[] = [];
   for (const [i, t] of towers.entries()) {
+    // Keep the recessed glazing and exposed braces clear of wall screens.
+    if (t.landmark) continue;
     // the tower's walls above the low building
     const walls = cachedSignWalls(plans(t));
     const above = (rects: readonly FacadeRect[]) =>

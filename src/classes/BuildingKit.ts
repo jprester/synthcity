@@ -608,6 +608,20 @@ function showsFarOff(s: Solid): boolean {
   return middle >= PIXEL;
 }
 
+// The landmark shells and exposed trusses extend beyond the occupied
+// tiers. Reuse their triangles so the gaps between braces stay flyable.
+export function appendLandmarkCollision(plan: BuildingPlan, positions: number[]): void {
+  const b = new Builder([0, 0, 0]);
+  for (const w of plan.wedges) b.wedge(w);
+  for (const p of plan.prisms) b.prism(p);
+  for (const s of plan.solids)
+    if (s.tag === 'shell' || s.tag === 'neck' || s.tag === 'jamb' || s.tag === 'lintel') b.box(s);
+  for (let i = 0; i < b.indices; i++) {
+    const j = buffers.index[i] * 3;
+    positions.push(buffers.positions[j], buffers.positions[j + 1], buffers.positions[j + 2]);
+  }
+}
+
 export function buildBuildingGeometry(plan: BuildingPlan, detail: number = 1): BufferGeometry {
   const seed = typeof plan.seed === 'number' ? plan.seed : Number(plan.seed) || 0;
   const b = new Builder([plan.palette, plan.wear, (seed % 997) + plan.lot.x * 0.013 + plan.lot.z * 0.007]);

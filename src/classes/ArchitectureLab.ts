@@ -11,6 +11,7 @@
 import { Matrix4, Mesh, PointLight, Vector3 } from 'three';
 import type { BufferGeometry, Material, Scene, Texture } from 'three';
 import { generateBuildingPlan, type BuildingPlan, type PlanOverrides } from '../generation/buildingPlan.ts';
+import { planPrototype } from '../generation/families/prototypes.ts';
 import { CELL_SIZE, CITY_BLOCK_SIZE, ROAD_WIDTH } from '../generation/world.ts';
 import { hashFloat, type Seed } from '../hash.ts';
 import { createFacadeMaterial, type FacadeMaterial } from '../rendering/facade.ts';
@@ -105,7 +106,7 @@ export class ArchitectureLab {
 
   buildHero(): void {
     const { seed, settings } = this.lab;
-    this.plan = generateBuildingPlan({
+    const input = {
       seed,
       lotX: LAB_LOT.x,
       lotZ: LAB_LOT.z,
@@ -113,7 +114,8 @@ export class ArchitectureLab {
       depth: LAB_LOT.depth,
       family: settings.family,
       overrides: this.overrides,
-    });
+    };
+    this.plan = settings.prototype ? planPrototype(input, settings.prototype) : generateBuildingPlan(input);
     this.hero = new Mesh(buildBuildingGeometry(this.plan, this.detail), this.material);
     this.hero.position.set(LAB_LOT.x, 0, LAB_LOT.z);
     this.hero.name = 'lab-hero';
@@ -272,6 +274,15 @@ export class ArchitectureLab {
         return look(from, at, 66);
       }
       case 'skyline': {
+        if (this.lab.settings.prototype) {
+          const a = this.lab.settings.prototype === 'exchange' ? -0.55 : 0.53;
+          const distance = top * 1.65;
+          return look(
+            new Vector3(ox + Math.sin(a) * distance, top * 0.53, oz + Math.cos(a) * distance),
+            new Vector3(ox, top * 0.49, oz),
+            40,
+          );
+        }
         const distance = Math.max(480, top * 2.4);
         const a = (35 * Math.PI) / 180;
         const from = new Vector3(ox + Math.sin(a) * distance, top * 0.72, oz + Math.cos(a) * distance);

@@ -9,6 +9,7 @@ import { hashFloat, type Seed } from '../hash.ts';
 import type { Perlin } from '../lib/perlin.js';
 import { FAMILY_NAMES, type FamilyName } from './buildingFamilies.ts';
 import { generateBuildingPlan, type BuildingPlan, type FacadeRun, type Wall } from './buildingPlan.ts';
+import { planPrototype, type LandmarkModel } from './families/prototypes.ts';
 import { FACES, faceAlong, faceFrame, faceNormal } from './planContext.ts';
 import { districtStyleAt, type DistrictKind, type DistrictStyle } from './districts.ts';
 import { placeSigns, type FacadeRect, type NeonSlot, type SignObject, type SignWalls } from './signs.ts';
@@ -43,17 +44,18 @@ export interface CatalogueEntry {
   family: FamilyName;
   heightClass: number;
   variant: number;
+  landmark?: LandmarkModel;
   towerBase?: boolean; // its low version, with a deck for towers (cityBlock.ts)
 }
 
 export const catalogueKey = (e: CatalogueEntry) =>
-  `${e.family}:${e.heightClass}:${e.variant}${e.towerBase ? ':base' : ''}`;
+  `${e.family}:${e.heightClass}:${e.variant}${e.towerBase ? ':base' : ''}${e.landmark ? ':' + e.landmark : ''}`;
 
 // The plan of a catalogue entry, for the world seed. Catalogue plans hash a
 // position of their own, far from any block.
 export function cataloguePlan(seed: Seed, e: CatalogueEntry): BuildingPlan {
   const f = FAMILY_NAMES.indexOf(e.family);
-  return generateBuildingPlan({
+  const input = {
     seed,
     lotX: -1e6 - e.variant * 7919,
     lotZ: -1e6 - (f * 16 + e.heightClass) * 104729,
@@ -65,7 +67,10 @@ export function cataloguePlan(seed: Seed, e: CatalogueEntry): BuildingPlan {
       floors: HEIGHT_CLASSES[e.family][e.heightClass],
       towerBase: e.towerBase,
     },
-  });
+  };
+  return e.landmark
+    ? planPrototype({ ...input, overrides: { ...input.overrides, silhouette: 'broad' } }, e.landmark)
+    : generateBuildingPlan(input);
 }
 
 // family shares by district kind

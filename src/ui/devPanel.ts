@@ -286,10 +286,12 @@ function createLabFolder(gui: GUI, game: Game): GUI {
   const plan = lab.plan;
   const folder = gui.addFolder('Architecture lab');
   const state = {
-    family: settings.family,
+    family: settings.prototype ?? settings.family,
     seed: String(game.settings.worldSeed),
     pose: settings.view,
-    floors: plan.tiers.filter((t) => t.kind === 'section' && t.stack === 1).reduce((n, t) => n + t.floors, 0),
+    floors: settings.prototype
+      ? plan.floors.length
+      : plan.tiers.filter((t) => t.kind === 'section' && t.stack === 1).reduce((n, t) => n + t.floors, 0),
     bay: plan.bayPitch,
     recess: plan.recess,
     shape: plan.silhouette,
@@ -297,7 +299,11 @@ function createLabFolder(gui: GUI, game: Game): GUI {
     detail: settings.detail ?? -1,
     relaunch() {
       const q = new URLSearchParams(window.location.search);
-      q.set('family', state.family);
+      if (state.family === 'bastion' || state.family === 'exchange') q.set('prototype', state.family);
+      else {
+        q.delete('prototype');
+        q.set('family', state.family);
+      }
       q.set('seed', state.seed);
       for (const key of ['floors', 'bay', 'recess', 'shape', 'at', 'alt', 'yaw', 'pitch']) q.delete(key);
       window.location.search = q.toString();
@@ -329,14 +335,17 @@ function createLabFolder(gui: GUI, game: Game): GUI {
   };
   const rebuild = () =>
     lab.rebuild({ floors: state.floors, bayPitch: state.bay, recess: state.recess, silhouette: state.shape });
-  folder.add(state, 'family', [...FAMILY_NAMES]).name('family (relaunch)');
+  folder.add(state, 'family', [...FAMILY_NAMES, 'bastion', 'exchange']).name('family (relaunch)');
   folder.add(state, 'seed').name('seed (relaunch)');
   folder.add(state, 'relaunch').name('relaunch with family + seed');
   folder
     .add(state, 'pose', ['detail', 'street', 'skyline', 'roof'])
     .name('camera pose')
     .onChange((view: LabView) => game.applyLabPose(view));
-  folder.add(state, 'floors', 6, 90, 1).name('floors above podium').onFinishChange(rebuild);
+  folder
+    .add(state, 'floors', settings.prototype ? 32 : 6, settings.prototype ? 120 : 90, 1)
+    .name(settings.prototype ? 'floors' : 'floors above podium')
+    .onFinishChange(rebuild);
   folder.add(state, 'bay', 1.8, 6, 0.05).name('bay pitch (m)').onFinishChange(rebuild);
   folder.add(state, 'recess', 0, 0.8, 0.01).name('window recess (m)').onFinishChange(rebuild);
   folder.add(state, 'shape', ['narrow', 'broad']).name('silhouette').onFinishChange(rebuild);

@@ -11,7 +11,12 @@ import type { Seed } from '../hash.ts';
 import { FACES, type BuildingPlan } from '../generation/buildingPlan.ts';
 import { cataloguePlan, catalogueKey, type CatalogueEntry } from '../generation/cityPlan.ts';
 import { createFacadeMaterial, type FacadeMaterial } from '../rendering/facade.ts';
-import { buildBuildingGeometry, perimeter, type BuildingDetail } from './BuildingKit.ts';
+import {
+  appendLandmarkCollision,
+  buildBuildingGeometry,
+  perimeter,
+  type BuildingDetail,
+} from './BuildingKit.ts';
 
 export interface ArchitectureTextures {
   interiors: Texture;
@@ -189,6 +194,7 @@ export class PlannedKit {
           p.push(...c[a], ...c[bb], ...c[cc], ...c[a], ...c[cc], ...c[d]);
         }
       }
+      if (e.landmark) appendLandmarkCollision(plan, p);
       g = new BufferGeometry();
       g.setAttribute('position', new Float32BufferAttribute(p, 3));
       g.computeBoundingSphere();

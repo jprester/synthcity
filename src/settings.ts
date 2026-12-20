@@ -56,6 +56,7 @@ export const LAB_DEBUG_VIEWS = ['role', 'aperture', 'emission', 'room', 'occupan
 export type LabDebugView = (typeof LAB_DEBUG_VIEWS)[number];
 
 export interface LabSettings {
+  prototype?: 'bastion' | 'exchange';
   family: FamilyName;
   view: LabView;
   floors?: number;
@@ -159,6 +160,7 @@ export function labSettings(q: URLSearchParams): LabSettings {
   const detail = bounded(q, 'detail', 0, 2);
   const floors = bounded(q, 'floors', 6, 120);
   return {
+    prototype: oneOf(q.get('prototype'), ['bastion', 'exchange'] as const),
     family: oneOf(q.get('family'), FAMILY_NAMES) ?? 'corporate',
     view: oneOf(q.get('labView'), LAB_VIEWS) ?? 'street',
     floors: floors === undefined ? undefined : Math.round(floors),
