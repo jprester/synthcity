@@ -18,5 +18,7 @@ export default defineConfig({
   },
   test: {
     include: ['test/**/*.test.ts'],
+    // some tests build whole districts; CI machines need several times longer
+    testTimeout: 30_000,
   },
 });
