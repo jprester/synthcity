@@ -14,7 +14,9 @@
 //   hold=1                  load, then wait for window.__synthcityLaunch() (capture harness)
 //   gui=0|1                 dev tweak panel (default: on under `npm run dev`)
 //   look=cinematic|classic   night treatment (default cinematic)
-//   architecture=next|legacy  procedural SynthCity 2.0 buildings (default) or the original models
+//   architecture=next|hybrid|v1.5|legacy   which city: procedural SynthCity 2.0 buildings (default),
+//                           2.0 streets with the older models' towers, the original models with the
+//                           towers, districts' mixes and structures added to them, or the originals alone
 //   rain=0|1|<0..1>         rain intensity (Cinematic Night only; default 0, dry)
 //   fov=<degrees>           vertical field of view (30–70 drive, 30–90 freeroam)
 //   env=night|day           environment (day is the original's unused alternative)
@@ -41,7 +43,10 @@ import { FAMILY_NAMES, type FamilyName } from './generation/buildingFamilies.ts'
 export type Mode = 'drive' | 'freeroam';
 export type WindshieldShader = 'simple' | 'advanced';
 export type EnvironmentName = 'night' | 'day';
-export type ArchitectureName = 'next' | 'legacy';
+export const ARCHITECTURES = ['next', 'hybrid', 'v1.5', 'legacy'] as const;
+export type ArchitectureName = (typeof ARCHITECTURES)[number];
+// built from OBJ models alone, without planned buildings or their streets
+export const isModelCity = (a: ArchitectureName | undefined) => a === 'legacy' || a === 'v1.5';
 
 // a start view from ?at=&alt=&yaw=&pitch=
 export interface StartView {
@@ -124,7 +129,7 @@ export function applyQueryParams(search = window.location.search): UserSettings 
   if (windshield) userSettings.windshieldShader = windshield;
   if (q.has('stats')) userSettings.stats = q.get('stats') == '1';
   if (q.has('hold')) userSettings.hold = q.get('hold') == '1';
-  const architecture = oneOf(q.get('architecture'), ['next', 'legacy'] as const);
+  const architecture = oneOf(q.get('architecture'), ARCHITECTURES);
   if (architecture) userSettings.architecture = architecture;
   const look = oneOf(q.get('look'), ['classic', 'cinematic'] as const);
   if (look) userSettings.cinematic = look === 'cinematic';

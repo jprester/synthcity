@@ -1,6 +1,6 @@
 // Shot list for visual regression. Frames are counted in fixed 1/60 s steps
 // after launch. Shots show the default city (planned buildings, Cinematic)
-// unless they set architecture=legacy. Keep the list small: software rendering is slow.
+// unless they set architecture=v1.5. Keep the list small: software rendering is slow.
 export const VIEWPORT = { width: 960, height: 540 };
 
 export const SHOTS = [
@@ -48,7 +48,7 @@ export const SHOTS = [
 // Matched lenses and poses isolate the treatment from changes in framing.
 // Classic is the original city: the original look and buildings.
 for (const look of ['classic', 'cinematic']) {
-  const architecture = look === 'classic' ? { architecture: 'legacy' } : {};
+  const architecture = look === 'classic' ? { architecture: 'v1.5' } : {};
   SHOTS.push({
     name: look + '-downtown',
     mode: 'freeroam',
@@ -96,7 +96,7 @@ SHOTS.push({
 });
 // The original landmarks (spire, gateway, refinery, trim, skybridge) and the
 // original models' materials below keep guarding the legacy buildings
-// (architecture=legacy); the window view shows the planned city.
+// (architecture=v1.5); the window view shows the planned city.
 for (const [name, seed, at, alt, yaw, pitch, fov, legacy] of [
   ['spire', 9746, '292,-245', 818, -15, 2, 86, true],
   ['gateway', 9746, '-12,550', 676, -28, 4, 73, true],
@@ -109,7 +109,7 @@ for (const [name, seed, at, alt, yaw, pitch, fov, legacy] of [
     name: 'cinematic-' + name,
     seed,
     mode: 'freeroam',
-    view: { look: 'cinematic', ...(legacy ? { architecture: 'legacy' } : {}), at, alt, yaw, pitch, fov },
+    view: { look: 'cinematic', ...(legacy ? { architecture: 'v1.5' } : {}), at, alt, yaw, pitch, fov },
     frames: [1],
   });
 }
@@ -147,7 +147,7 @@ for (const [name, at, alt, yaw] of [
     name: 'material-' + name,
     mode: 'freeroam',
     seed: 9746,
-    view: { look: 'cinematic', architecture: 'legacy', at, alt, yaw, pitch: '9', fov: '51' },
+    view: { look: 'cinematic', architecture: 'v1.5', at, alt, yaw, pitch: '9', fov: '51' },
     frames: [1],
   });
 }
@@ -161,7 +161,7 @@ for (const [name, at, alt, yaw, pitch] of [
     name: 'material-' + name,
     mode: 'freeroam',
     seed: 9746,
-    view: { look: 'cinematic', architecture: 'legacy', at, alt, yaw, pitch, fov: '54' },
+    view: { look: 'cinematic', architecture: 'v1.5', at, alt, yaw, pitch, fov: '54' },
     frames: [1],
   });
 }
@@ -367,5 +367,19 @@ for (const [name, at, yaw, rain] of [
     seed: 4217,
     view: { street: '1', at, yaw, pitch: -3, fov: 60, ...(rain ? { rain } : {}) },
     frames: [2],
+  });
+}
+
+// The hybrid city (architecture=hybrid): a canyon, and towers meeting the low buildings.
+for (const [name, seed, at, alt, yaw, pitch] of [
+  ['canyon', 9746, '-12,200', 95, 0, 12],
+  ['blocks', 4217, '-12,-1420', 75, 35, -12],
+]) {
+  SHOTS.push({
+    name: 'hybrid-' + name,
+    mode: 'freeroam',
+    seed,
+    view: { architecture: 'hybrid', at, alt, yaw, pitch, fov: 65 },
+    frames: [1],
   });
 }

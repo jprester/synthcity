@@ -19,7 +19,13 @@ import {
 import type { Fog, Material, MeshPhongMaterial, PointLight } from 'three';
 import type { AssetManager } from '../classes/AssetManager.ts';
 import type { Game } from '../Game.ts';
-import { LAB_DEBUG_VIEWS, userSettings, type LabDebugView, type LabView } from '../settings.ts';
+import {
+  ARCHITECTURES,
+  LAB_DEBUG_VIEWS,
+  userSettings,
+  type LabDebugView,
+  type LabView,
+} from '../settings.ts';
 
 const materialsMatching = <M extends Material = MeshPhongMaterial>(
   assets: AssetManager,
@@ -76,7 +82,7 @@ export function createDevPanel(game: Game): GUI {
   launchFolder.add(launch, 'env', ['night', 'day']);
   launchFolder.add(launch, 'look', ['classic', 'cinematic']).name('night look');
   launchFolder.add(launch, 'rain', 0, 1, 0.05).name('rain (cinematic)');
-  launchFolder.add(launch, 'architecture', ['next', 'legacy']).name('buildings');
+  launchFolder.add(launch, 'architecture', [...ARCHITECTURES]).name('buildings');
   launchFolder.add(launch, 'reload').name('reload with these');
   if (params.has('seed')) launchFolder.close();
 

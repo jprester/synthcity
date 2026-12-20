@@ -75,7 +75,7 @@ import { CITY_BLOCK_SIZE, ROAD_WIDTH, CELL_SIZE, createDistrictNoise } from './g
 import { districtKindAt } from './generation/districts.ts';
 import type { Perlin } from './lib/perlin.js';
 import { launchAssets } from './assets/manifest.ts';
-import { userSettings } from './settings.ts';
+import { isModelCity, userSettings } from './settings.ts';
 import type { EnvironmentName, Mode, StartView, WindshieldShader } from './settings.ts';
 import type { Seed } from './hash.ts';
 import type { CityLight, WorldContext } from './classes/WorldContext.ts';
@@ -230,7 +230,7 @@ export class Game {
     // The lab's module and textures load alongside the city assets, so the
     // launch button (and the first captured frame) waits for both.
     const lab = userSettings.scene === 'architecture-lab';
-    const planned = !lab && userSettings.architecture !== 'legacy';
+    const planned = !lab && !isModelCity(userSettings.architecture);
     let pending = lab || planned ? 2 : 1;
     const done = () => {
       if (--pending === 0) this.onLoad();
@@ -586,7 +586,7 @@ export class Game {
             )
           : undefined,
       architecture:
-        cinematic && !this.labTextures
+        cinematic && !this.labTextures && userSettings.architecture !== 'legacy'
           ? new ArchitectureKit(
               this.assets.time,
               (id) => this.assets.getMaterial('building_' + id) as MeshPhongMaterial,
@@ -612,18 +612,23 @@ export class Game {
             )
           : undefined,
       vehicles:
-        userSettings.architecture !== 'legacy' && cinematic ? new VehicleKit(this.assets.time) : undefined,
+        !isModelCity(userSettings.architecture) && cinematic ? new VehicleKit(this.assets.time) : undefined,
       signLights: (this.signLights = cinematic ? new SignLightMap() : null) ?? undefined,
       lampLights:
         (this.lampLights = cinematic
           ? new SignLightMap(lampLightUniforms.uLampLight, lampLightUniforms.uLampLightRect)
           : null) ?? undefined,
       plumes: this.plumes ?? undefined,
-      rooftops: new RooftopKit(
-        this.settings.worldSeed,
-        this.environment.name === 'night',
-        cinematic ? this.assets.time : undefined,
-      ),
+      rooftops:
+        userSettings.architecture !== 'legacy'
+          ? new RooftopKit(
+              this.settings.worldSeed,
+              this.environment.name === 'night',
+              cinematic ? this.assets.time : undefined,
+            )
+          : undefined,
+      hybrid: userSettings.architecture === 'hybrid',
+      original: userSettings.architecture === 'legacy',
       time: this.assets.time,
     };
 

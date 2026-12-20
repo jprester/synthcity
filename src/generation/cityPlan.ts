@@ -213,9 +213,10 @@ export function generatePlannedBlock(
   x: number,
   z: number,
   plans: (e: CatalogueEntry) => BuildingPlan,
+  found = plannedBuildingAt(seed, noise, x, z), // the hybrid city chooses its own
 ): PlannedBlockObject[] {
   const objects: PlannedBlockObject[] = [];
-  const { building, district } = plannedBuildingAt(seed, noise, x, z);
+  const { building, district } = found;
   objects.push(building);
   const plan = plans(building);
   const signs: SignObject[] = [];

@@ -19,7 +19,8 @@ import { generateBlock } from '../generation/cityBlock.ts';
 import { generatePlannedBlock, type PlannedBuildingObject } from '../generation/cityPlan.ts';
 import type { PlanLight, PlanPlume } from '../generation/planContext.ts';
 import { windowBrightness } from '../generation/buildingDetails.ts';
-import { districtKindAt } from '../generation/districts.ts';
+import { DISTRICT_STYLES, districtKindAt } from '../generation/districts.ts';
+import { generateHybridBlock, insideTower, type TowerObject } from '../generation/hybridCity.ts';
 import type { SmokeObject, SpotlightObject, TopperObject } from '../generation/cityBlock.ts';
 import { roofFrame } from '../generation/signs.ts';
 import type { SignObject } from '../generation/signs.ts';
@@ -68,7 +69,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
     }
 
     const { assets, collider } = context;
-    const district = districtKindAt(context.noise, x, z);
+    const district = context.original ? 'mixed' : districtKindAt(context.noise, x, z);
     const brightness = new Map<SingleMesh, number>();
     const objects = generateBlock({
       seed: context.seed,
@@ -77,6 +78,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
       z,
       architecture: !!context.architecture,
       spotLights: context.spotLights,
+      style: context.original ? DISTRICT_STYLES.mixed : undefined, // the original generator's mix everywhere
     });
     const occupiedRoofs = new Set(
       objects
@@ -184,14 +186,25 @@ class GeneratorItem_CityBlock implements GeneratorItem {
   buildPlanned(): void {
     const { x, z, context } = this;
     const kit = context.planned!;
-    const objects = generatePlannedBlock(context.seed, context.noise, x, z, (e) => kit.plan(e));
-    if (context.furniture) this.furniture = new BlockFurniture(x, z, context, objects);
+    const generate = context.hybrid ? generateHybridBlock : generatePlannedBlock;
+    const objects = generate(context.seed, context.noise, x, z, (e) => kit.plan(e));
+    const towers = objects.filter((o) => o.kind === 'tower');
+    if (context.furniture)
+      this.furniture = new BlockFurniture(
+        x,
+        z,
+        context,
+        objects.filter((o) => o.kind !== 'tower'),
+      );
     for (const o of objects) {
       switch (o.kind) {
         case 'planned':
           this.planned = new PlannedInstance(o, context);
           this.addPlanLights(kit.plan(o).lights, o);
-          this.addPlumes(kit.plan(o).plumes, o);
+          this.addPlumes(kit.plan(o).plumes, o, towers);
+          break;
+        case 'tower':
+          this.addTower(o);
           break;
         case 'ground': {
           const mesh = new Mesh(context.assets.getModel(o.model), context.assets.getMaterial(o.material));
@@ -219,6 +232,23 @@ class GeneratorItem_CityBlock implements GeneratorItem {
     for (const mesh of this.detailMeshes) context.collider.add(mesh);
   }
 
+  // a tower of the older models in a hybrid block
+  addTower(o: TowerObject): void {
+    const { assets, instances, seed, noise } = this.context;
+    const mesh = new Mesh(assets.getModel(o.model), assets.getMaterial(o.material));
+    mesh.position.set(o.x, 0, o.z);
+    mesh.scale.set(o.scale, o.scaleY, o.scale);
+    mesh.rotateY((o.rotation * Math.PI) / 180);
+    mesh.updateMatrixWorld();
+    const brightness = windowBrightness(seed, o.x, o.z, districtKindAt(noise, this.x, this.z));
+    this.instances.push(instances.add(mesh.geometry, mesh.material, mesh.matrixWorld, brightness));
+    if (o.beacons)
+      this.instances.push(
+        instances.add(assets.getModel(o.beacons), assets.getMaterial('beacon_red'), mesh.matrixWorld),
+      );
+    this.detailMeshes.push(mesh); // collides
+  }
+
   // the pools of light under a building's rooftop lamps
   addPlanLights(lights: readonly PlanLight[], o: PlannedBuildingObject): void {
     if (!this.context.lampLights) return;
@@ -236,18 +266,17 @@ class GeneratorItem_CityBlock implements GeneratorItem {
   }
 
   // the steam and smoke off its roofs
-  addPlumes(plumes: readonly PlanPlume[], o: PlannedBuildingObject): void {
+  addPlumes(plumes: readonly PlanPlume[], o: PlannedBuildingObject, towers: readonly TowerObject[]): void {
     if (!this.context.plumes) return;
     const a = (o.rotation * Math.PI) / 180;
     const cos = Math.cos(a);
     const sin = Math.sin(a);
-    const out = plumes.flatMap((p, i) => [
-      o.x + p.x * cos + p.z * sin,
-      p.y,
-      o.z - p.x * sin + p.z * cos,
-      p.strength,
-      hashFloat(this.context.seed, o.x, o.z, 'plume-phase', i),
-    ]);
+    const out = plumes.flatMap((p, i) => {
+      const x = o.x + p.x * cos + p.z * sin;
+      const z = o.z - p.x * sin + p.z * cos;
+      if (insideTower(towers, x, z)) return [];
+      return [x, p.y, z, p.strength, hashFloat(this.context.seed, o.x, o.z, 'plume-phase', i)];
+    });
     this.plumeHandle = this.context.plumes.add(new Float32Array(out));
   }
 
