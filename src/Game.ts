@@ -59,6 +59,7 @@ import { PlannedKit, loadArchitectureTextures } from './classes/PlannedKit.ts';
 import { StorefrontKit } from './classes/StorefrontKit.ts';
 import { StreetFurnitureKit } from './classes/StreetFurnitureKit.ts';
 import { cinematicGrade } from './rendering/cinematicGrade.ts';
+import { applyLook, LOOKS, type Look } from './rendering/looks.ts';
 import { SignLightMap, lampLightUniforms } from './rendering/signLight.ts';
 import { HeightFogPass } from './rendering/HeightFogPass.ts';
 import { PlumePass } from './rendering/plumes.ts';
@@ -160,6 +161,8 @@ export class Game {
   fxaa!: ShaderPass;
   bloomPass!: UnrealBloomPass;
   grade: ShaderPass | null = null;
+  look: Look | null = null; // Cinematic only
+  readonly skyColor = new Color();
   signLights: SignLightMap | null = null; // the light signs spill (Cinematic)
   lampLights: SignLightMap | null = null; // and rooftop lamps
   heightFog: HeightFogPass | null = null;
@@ -296,13 +299,14 @@ export class Game {
     const { cinematic, mode } = this.settings;
     if (cinematic) this.settings.rain = userSettings.rain ?? 0;
     if (cinematic) {
-      // A dark night: the city's own lights carry the picture. The fog colour is
-      // the sky at the horizon; HeightFogPass darkens it towards the zenith.
-      this.environment.fog.color = 0x0d1c28;
-      this.environment.sun.color = 0x89b6cf;
-      this.environment.sun.intensity = 0.24;
-      this.environment.ambient.color = 0x18323e;
-      this.environment.ambient.intensity = 0.18;
+      // The look (src/rendering/looks.ts) sets the sky, the light and the post
+      // effects. The fog colour is the sky at the horizon; HeightFogPass darkens
+      // it towards the zenith.
+      const look = (this.look = LOOKS[userSettings.look ?? 'night']);
+      this.environment.fog.color = look.sky;
+      this.environment.fog.end = look.fogEnd;
+      this.environment.sun = { ...this.environment.sun, ...look.sun };
+      this.environment.ambient = look.ambient;
     }
     console.log('Game: World seed: ' + this.settings.worldSeed);
 
@@ -399,7 +403,7 @@ export class Game {
           this.player.camera,
           this.assets.time,
           this.settings.rain,
-          new Color(this.environment.fog.color),
+          this.skyColor.setHex(this.environment.fog.color),
           this.assets.streetSeed !== undefined,
         );
         this.composer.addPass(this.wet);
@@ -525,6 +529,8 @@ export class Game {
       this.environment.fog.start,
       this.environment.fog.end,
     ));
+    // one colour for the fog, the sky and the wet reflections of it
+    fog.color = this.skyColor.copy(fog.color);
     // Match the far silhouettes to the sky. The height pass supplies the gradient.
     this.scene.background = cinematic ? fog.color : this.assets.getTexture(this.environment.sky);
     if (cinematic && this.heightFog) this.heightFog.fog = fog;
@@ -549,6 +555,7 @@ export class Game {
       this.environment.ambient.intensity,
     ));
     this.scene.add(light_ambient);
+    if (this.look) applyLook(this, this.look);
 
     /*----- generators -----*/
 

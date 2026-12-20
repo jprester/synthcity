@@ -19,6 +19,7 @@ import {
 import type { Fog, Material, MeshPhongMaterial, PointLight } from 'three';
 import type { AssetManager } from '../classes/AssetManager.ts';
 import type { Game } from '../Game.ts';
+import { applyLook, LOOK_NAMES, LOOKS, type LookName } from '../rendering/looks.ts';
 import { LAB_DEBUG_VIEWS, userSettings, type LabDebugView, type LabView } from '../settings.ts';
 
 const materialsMatching = <M extends Material = MeshPhongMaterial>(
@@ -49,7 +50,7 @@ export function createDevPanel(game: Game): GUI {
     seed: String(game.settings.worldSeed),
     mode: userSettings.street ? 'street' : game.settings.mode,
     env: game.environment.name,
-    look: game.settings.cinematic ? 'cinematic' : 'classic',
+    look: game.settings.cinematic ? (userSettings.look ?? 'cinematic') : 'classic',
     rain: game.settings.rain,
     reload() {
       const q = new URLSearchParams(window.location.search);
@@ -72,7 +73,7 @@ export function createDevPanel(game: Game): GUI {
     game.settings.lab ? ['drive', 'freeroam'] : ['drive', 'freeroam', 'street'],
   );
   launchFolder.add(launch, 'env', ['night', 'day']);
-  launchFolder.add(launch, 'look', ['classic', 'cinematic']).name('night look');
+  launchFolder.add(launch, 'look', ['classic', 'cinematic', ...LOOK_NAMES]).name('night look');
   launchFolder.add(launch, 'rain', 0, 1, 0.05).name('rain (cinematic)');
   launchFolder.add(launch, 'reload').name('reload with these');
   if (params.has('seed')) launchFolder.close();
@@ -95,6 +96,18 @@ export function createDevPanel(game: Game): GUI {
     });
   if (game.grade) {
     const grade = gui.addFolder('Cinematic Night');
+    // switch looks live: every control shows the new look's values
+    const looks = { look: userSettings.look ?? 'night' };
+    grade
+      .add(looks, 'look', LOOK_NAMES)
+      .name('look')
+      .onChange((name: LookName) => {
+        applyLook(game, LOOKS[name]);
+        for (const c of gui.controllersRecursive()) c.updateDisplay();
+        const q = new URLSearchParams(window.location.search);
+        q.set('look', name);
+        history.replaceState(null, '', '?' + q.toString());
+      });
     for (const key of ['contrast', 'saturation', 'highlights'])
       grade.add(game.grade.uniforms[key], 'value', 0, 2, 0.01).name(key);
     grade.add(game.grade, 'enabled').name('colour grade');

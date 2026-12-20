@@ -14,6 +14,7 @@
 //   hold=1                  load, then wait for window.__synthcityLaunch() (capture harness)
 //   gui=0|1                 dev tweak panel (default: on under `npm run dev`)
 //   look=cinematic|classic   night treatment (default cinematic)
+//   look=night|midnight|noir|neon|amber|smog   a Cinematic look (src/rendering/looks.ts; cinematic is night)
 //   rain=0|1|<0..1>         rain intensity (Cinematic Night only; default 0, dry)
 //   fov=<degrees>           vertical field of view (30–70 drive, 30–90 freeroam)
 //   env=night|day           environment (day is the original's unused alternative)
@@ -34,6 +35,7 @@
 //   occupancy=<0..2> interior=<metres> gain=<float>   facade shading
 
 import type { Seed } from './hash.ts';
+import { LOOK_NAMES, type LookName } from './rendering/looks.ts';
 import { FAMILY_NAMES, type FamilyName } from './generation/buildingFamilies.ts';
 
 export type Mode = 'drive' | 'freeroam';
@@ -85,6 +87,7 @@ export interface UserSettings {
   stats?: boolean;
   hold?: boolean;
   cinematic?: boolean;
+  look?: LookName; // Cinematic only
   rain?: number;
   fov?: number;
   environment?: EnvironmentName;
@@ -119,8 +122,9 @@ export function applyQueryParams(search = window.location.search): UserSettings 
   if (windshield) userSettings.windshieldShader = windshield;
   if (q.has('stats')) userSettings.stats = q.get('stats') == '1';
   if (q.has('hold')) userSettings.hold = q.get('hold') == '1';
-  const look = oneOf(q.get('look'), ['classic', 'cinematic'] as const);
-  if (look) userSettings.cinematic = look === 'cinematic';
+  const look = oneOf(q.get('look'), ['classic', 'cinematic', ...LOOK_NAMES] as const);
+  if (look) userSettings.cinematic = look !== 'classic';
+  if (look && look !== 'classic' && look !== 'cinematic') userSettings.look = look;
   const rain = Number(q.get('rain'));
   if (q.has('rain') && Number.isFinite(rain)) userSettings.rain = Math.max(0, Math.min(1, rain));
   const fov = Number(q.get('fov'));

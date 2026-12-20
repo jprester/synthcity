@@ -84,6 +84,7 @@ assets-src/facades/     seamless wall and window sources (AI-generated); the pla
 assets-src/architecture/  sources of the planned buildings' textures (MANIFEST.md): room interiors, tiles, lit windows (scripts/assets/build_windows.py) and wall materials (scripts/assets/build_walls.py)
 assets-src/blender-exported/  earlier building models exported from Blender; not used by the game
 src/rendering/adArt.ts  the ad atlases; sign quads read their art rectangle and animation per instance
+src/rendering/looks.ts  the Cinematic looks (?look=night|midnight|noir|neon|amber|smog): sky, haze, light, bloom and grade per look
 src/rendering/rain.ts   RainPass: world-anchored rain streaks lit by the blurred scene (Cinematic, ?rain=1)
 src/rendering/steam.ts  street steam plumes around the camera, drawn by RainPass
 src/rendering/streetFurniture.ts  the furniture's one material: paint, lit panels and lamps drawn in the shader

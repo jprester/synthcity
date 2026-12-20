@@ -5,6 +5,7 @@ import {
   RGBAFormat,
   ShaderMaterial,
   Vector2,
+  Vector3,
   UnsignedByteType,
   WebGLRenderTarget,
   HalfFloatType,
@@ -300,6 +301,8 @@ export class HeightFogPass extends Pass {
         skyColor: { value: new Color(0) },
         skyFog: { value: new Vector2(0, 1) }, // the scene fog's near and far
         skyTop: { value: SKY_TOP },
+        airBase: { value: new Vector3() }, // the looks set these (looks.ts)
+        airGlow: { value: new Vector3() },
       },
       vertexShader: this.material.vertexShader,
       fragmentShader: `
@@ -310,6 +313,7 @@ export class HeightFogPass extends Pass {
         uniform vec3 hazeColor, skyColor;
         uniform mat4 cameraWorld;
         uniform float skyTop;
+        uniform vec3 airBase, airGlow;
         uniform vec2 skyFog;
         void main() {
           vec4 scene = texture2D(tDiffuse, vUv);
@@ -334,7 +338,7 @@ export class HeightFogPass extends Pass {
             float fogged = depth >= 1. ? 1. : clamp((-view.z / view.w - skyFog.x) / (skyFog.y - skyFog.x), 0., 1.);
             scene.rgb = max(scene.rgb - skyColor * fogged * (1. - skyTop) * smoothstep(-.02, ${SKY_ZENITH}, up), 0.);
             float glow = dot(vec4(a.b,b.b,c.b,d.b), weights) / dot(weights,vec4(1.));
-            vec3 air = vec3(.0012,.0033,.0055) + glow * vec3(.01,.034,.054);
+            vec3 air = airBase + glow * airGlow;
             // the signs' light in the air in front of the surface (same
             // depth-aware upsampling as the haze)
             vec3 signs = (texture2D(tSign, uv).rgb * weights.x + texture2D(tSign, uv + vec2(stepUv.x, 0.0)).rgb * weights.y

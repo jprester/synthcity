@@ -64,6 +64,16 @@ for (const look of ['classic', 'cinematic']) {
     frames: [1],
   });
 }
+// The other Cinematic looks (src/rendering/looks.ts), on the avenue pose.
+for (const look of ['midnight', 'noir', 'neon', 'amber', 'smog']) {
+  SHOTS.push({
+    name: 'look-' + look,
+    mode: 'freeroam',
+    seed: 4217,
+    view: { look, at: '-12,0', alt: '470', yaw: '0', pitch: '-15', fov: '45' },
+    frames: [1],
+  });
+}
 SHOTS.push({
   name: 'cinematic-drive',
   mode: 'drive',

@@ -13,7 +13,7 @@ Startup loads assets for the selected scene. Freeroam skips the cockpit, and Dri
 
 The city launches as soon as it has loaded; there is no boot screen. Click the canvas to grab the mouse and start the audio. Press Esc to release the mouse (and pause).
 
-The city is SynthCity 2.0: planned buildings from the generated families, chosen by district, with procedural towers rising out of many blocks ([canyon](http://localhost:5173/?mode=freeroam&seed=9746&at=-12,200&alt=95&yaw=0&pitch=12&fov=70&music=0&sfx=0), [low flight](http://localhost:5173/?mode=freeroam&seed=4217&at=-12,-1420&alt=75&yaw=35&pitch=-12&fov=60&music=0&sfx=0)). It opens in the Cinematic look; `look=classic` brings back the original night treatment.
+The city is SynthCity 2.0: planned buildings from the generated families, chosen by district, with procedural towers rising out of many blocks ([canyon](http://localhost:5173/?mode=freeroam&seed=9746&at=-12,200&alt=95&yaw=0&pitch=12&fov=70&music=0&sfx=0), [low flight](http://localhost:5173/?mode=freeroam&seed=4217&at=-12,-1420&alt=75&yaw=35&pitch=-12&fov=60&music=0&sfx=0)). It opens in the Cinematic look; `look=classic` brings back the original night treatment. Cinematic has looks to choose from (`src/rendering/looks.ts`, or live in the dev panel's Cinematic Night folder): [night](http://localhost:5173/?seed=4217&mode=freeroam&at=-2164,-1341&alt=330&yaw=139&pitch=-5&fov=60&music=0&sfx=0) (the default), [midnight](http://localhost:5173/?look=midnight&seed=4217&mode=freeroam&at=-2164,-1341&alt=330&yaw=139&pitch=-5&fov=60&music=0&sfx=0), [noir](http://localhost:5173/?look=noir&seed=4217&mode=freeroam&at=-2164,-1341&alt=330&yaw=139&pitch=-5&fov=60&music=0&sfx=0), [neon](http://localhost:5173/?look=neon&seed=4217&mode=freeroam&at=-2164,-1341&alt=330&yaw=139&pitch=-5&fov=60&music=0&sfx=0), [amber](http://localhost:5173/?look=amber&seed=4217&mode=freeroam&at=-2164,-1341&alt=330&yaw=139&pitch=-5&fov=60&music=0&sfx=0) and [smog](http://localhost:5173/?look=smog&seed=4217&mode=freeroam&at=-2164,-1341&alt=330&yaw=139&pitch=-5&fov=60&music=0&sfx=0).
 
 ## Tower advertising
 
@@ -98,28 +98,28 @@ Lab parameters: `scene=architecture-lab`, `family=corporate|industrial|residenti
 
 ## Query parameters
 
-| Parameter    | Values                    | What it does                                                           |
-| ------------ | ------------------------- | ---------------------------------------------------------------------- |
-| `look`       | `cinematic`, `classic`    | Night treatment. Cinematic (default) or the original Classic.          |
-| `rain`       | `0`–`1` (e.g. `1`, `0.4`) | Rain and all weather effects. Cinematic only.                          |
-| `mode`       | `drive`, `freeroam`       | Fly the car, or roam freely.                                           |
-| `seed`       | any number                | World seed: same seed, same city.                                      |
-| `env`        | `night`, `day`            | Environment.                                                           |
-| `hold`       | `1`                       | Wait for `window.__synthcityLaunch()` after loading (capture scripts). |
-| `music`      | `0`, `1`                  | Radio.                                                                 |
-| `sfx`        | `0`, `1`                  | Sound effects.                                                         |
-| `at`         | `x,z`                     | Start position (world units).                                          |
-| `alt`        | number                    | Start height (freeroam).                                               |
-| `yaw`        | degrees                   | Start heading (freeroam). `yaw=0` looks along +z, `yaw=180` along −z.  |
-| `pitch`      | degrees                   | Start pitch (freeroam); negative looks down.                           |
-| `fov`        | degrees                   | Field of view.                                                         |
-| `gui`        | `0`, `1`                  | Tweak panel (on by default under `npm run dev`).                       |
-| `stats`      | `1`                       | Overlay: fps, draw calls, camera position and district.                |
-| `dpr`        | number (default 1.25)     | Highest device pixel ratio rendered.                                   |
-| `fps`        | number (default 60)       | Frame-rate cap; `0` for none.                                          |
-| `scale`      | number                    | Render scaling.                                                        |
-| `windshield` | `simple`, `advanced`      | Car glass material.                                                    |
-| `videos`     | `0`                       | Hold video ads on their first frame (for repeatable screenshots).      |
+| Parameter    | Values                                                                                  | What it does                                                                                             |
+| ------------ | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `look`       | `cinematic`, `classic`, or a look: `night`, `midnight`, `noir`, `neon`, `amber`, `smog` | Night treatment. Cinematic (default, the `night` look), one of its other looks, or the original Classic. |
+| `rain`       | `0`–`1` (e.g. `1`, `0.4`)                                                               | Rain and all weather effects. Cinematic only.                                                            |
+| `mode`       | `drive`, `freeroam`                                                                     | Fly the car, or roam freely.                                                                             |
+| `seed`       | any number                                                                              | World seed: same seed, same city.                                                                        |
+| `env`        | `night`, `day`                                                                          | Environment.                                                                                             |
+| `hold`       | `1`                                                                                     | Wait for `window.__synthcityLaunch()` after loading (capture scripts).                                   |
+| `music`      | `0`, `1`                                                                                | Radio.                                                                                                   |
+| `sfx`        | `0`, `1`                                                                                | Sound effects.                                                                                           |
+| `at`         | `x,z`                                                                                   | Start position (world units).                                                                            |
+| `alt`        | number                                                                                  | Start height (freeroam).                                                                                 |
+| `yaw`        | degrees                                                                                 | Start heading (freeroam). `yaw=0` looks along +z, `yaw=180` along −z.                                    |
+| `pitch`      | degrees                                                                                 | Start pitch (freeroam); negative looks down.                                                             |
+| `fov`        | degrees                                                                                 | Field of view.                                                                                           |
+| `gui`        | `0`, `1`                                                                                | Tweak panel (on by default under `npm run dev`).                                                         |
+| `stats`      | `1`                                                                                     | Overlay: fps, draw calls, camera position and district.                                                  |
+| `dpr`        | number (default 1.25)                                                                   | Highest device pixel ratio rendered.                                                                     |
+| `fps`        | number (default 60)                                                                     | Frame-rate cap; `0` for none.                                                                            |
+| `scale`      | number                                                                                  | Render scaling.                                                                                          |
+| `windshield` | `simple`, `advanced`                                                                    | Car glass material.                                                                                      |
+| `videos`     | `0`                                                                                     | Hold video ads on their first frame (for repeatable screenshots).                                        |
 
 To find a spot of your own, turn on `stats=1`, fly there, and copy the position the overlay shows into `at=`.
 
