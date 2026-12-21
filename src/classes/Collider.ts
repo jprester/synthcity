@@ -1,4 +1,4 @@
-import { Raycaster, Matrix4, Vector2, Sphere, MeshBasicMaterial } from 'three';
+import { Raycaster, Matrix4, Sphere, MeshBasicMaterial } from 'three';
 import type { Intersection, Mesh, Vector3 } from 'three';
 import type { MeshBVH } from 'three-mesh-bvh';
 
@@ -17,9 +17,7 @@ class Collider {
   maxDist = 600;
   updateDist = 160;
   meshesInRange: Mesh[] = [];
-  vectorFromPrev: Vector2 | null = null;
-  vectorFrom = new Vector2();
-  vectorTo = new Vector2();
+  private rangeFrom: { x: number; z: number } | null = null; // where the set was gathered
 
   // A city block leaving the disc removes a few hundred meshes at once.
   // Removing each from the list (find and splice over every mesh in the
@@ -46,6 +44,16 @@ class Collider {
     // removed and added again before the list was compacted
     if (this.removed.has(mesh.uuid)) void this.meshes;
     this.list.push(mesh);
+    // Blocks that stream in after the set was gathered (a respawn far away
+    // builds its city a frame later) must be solid right away.
+    if (this.rangeFrom && this.isNear(mesh, this.rangeFrom)) this.meshesInRange.push(mesh);
+  }
+
+  // By the world matrix: the building proxies set only their matrix, and
+  // their position stays at the origin.
+  private isNear(mesh: Mesh, from: { x: number; z: number }): boolean {
+    const e = mesh.matrixWorld.elements;
+    return Math.hypot(e[12] - from.x, e[14] - from.z) < this.maxDist;
   }
 
   remove(uuid: string): void {
@@ -84,40 +92,14 @@ class Collider {
   }
 
   updateMeshesInRange(pos: Vector3): void {
-    // determine whether to update meshesInRange
-    let updateMeshesInRange = false;
-    if (this.vectorFromPrev === null) {
-      this.vectorFromPrev = new Vector2(pos.x, pos.z);
-      updateMeshesInRange = true;
-    } else {
-      if (
-        Math.round(pos.x / this.updateDist) * this.updateDist !=
-          Math.round(this.vectorFromPrev.x / this.updateDist) * this.updateDist ||
-        Math.round(pos.z / this.updateDist) * this.updateDist !=
-          Math.round(this.vectorFromPrev.y / this.updateDist) * this.updateDist
-      ) {
-        this.vectorFromPrev.set(pos.x, pos.z);
-        updateMeshesInRange = true;
-      }
-    }
-
-    // update meshesInRange
-    if (updateMeshesInRange) {
-      this.meshesInRange = [];
-      const meshes = this.meshes;
-      for (let i = 0; i < meshes.length; i++) {
-        this.vectorFrom.set(pos.x, pos.z);
-        this.vectorTo.set(meshes[i].position.x, meshes[i].position.z);
-        if (this.vectorFrom.distanceTo(this.vectorTo) < this.maxDist) {
-          this.meshesInRange.push(meshes[i]);
-          // debug
-          if (this.debug) {
-            meshes[i].material = new MeshBasicMaterial({
-              color: 0x444444,
-              wireframe: true,
-            });
-          }
-        }
+    const cell = (v: number) => Math.round(v / this.updateDist);
+    const from = this.rangeFrom;
+    if (from && cell(pos.x) === cell(from.x) && cell(pos.z) === cell(from.z)) return;
+    this.rangeFrom = { x: pos.x, z: pos.z };
+    this.meshesInRange = this.meshes.filter((mesh) => this.isNear(mesh, pos));
+    if (this.debug) {
+      for (const mesh of this.meshesInRange) {
+        mesh.material = new MeshBasicMaterial({ color: 0x444444, wireframe: true });
       }
     }
   }
