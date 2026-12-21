@@ -1,5 +1,7 @@
 # Visual improvements: first pass
 
+> The window brightness and rooftop parts of this pass applied to the original building models, which are gone (last in commit 8526124).
+
 This pass adds window brightness variation, rooftop equipment and antennas,
 and layered night haze. Ad artwork, materials, UVs and switching logic are
 left to the separate ad work. The existing r159 bloom, FXAA ordering, exposure,
@@ -94,53 +96,6 @@ show the street system with the dev server running.
   the vehicle meshes leave the traffic grid.
 - As with flying traffic, vehicles are decorative. The elevated decks,
   rails and supports collide with the player in drive mode.
-
-## Cinematic architecture
-
-The camera links below use generated locations from the regression shots.
-Run `npm run dev` to explore them. Use `gui=1` to pause the simulation or
-adjust the field of view.
-
-| View                                                                                                                        | What to look for                                                     |
-| --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| [Spire](http://localhost:5173/?mode=freeroam&seed=9746&at=292,-245&alt=818&yaw=-15&pitch=2&fov=86&music=0&sfx=0&gui=0)      | Sloping upper floors, offset crown and antenna                       |
-| [Twin towers](http://localhost:5173/?mode=freeroam&seed=9746&at=-12,550&alt=676&yaw=-28&pitch=4&fov=73&music=0&sfx=0&gui=0) | Two lift cores, recessed connecting floors and vertical light strips |
-| [Skybridge](http://localhost:5173/?mode=freeroam&seed=9746&at=292,-22&alt=173&yaw=0&pitch=-6&fov=66&music=0&sfx=0&gui=0)    | Glazed truss above the street, with a second link higher up          |
-| [Refinery](http://localhost:5173/?mode=freeroam&seed=6362&at=276,249&alt=370&yaw=56&pitch=-29&fov=68&music=0&sfx=0&gui=0)   | Exhaust stacks, maintenance galleries and the adjoining plant        |
-
-In Cinematic Night, each 4×4 neighbourhood can reserve one pair of adjacent
-blocks. The selected lots replace their regular buildings and decorations
-while retaining ground, storefronts, trams and roads. The mixed district
-keeps its existing architecture. Other lots can receive service shafts on
-measured walls that have room clear of signs.
-
-- `src/generation/architecture.ts` selects the two lots, orientation, tower
-  family, height, accent colour and links from district and seed. Both blocks
-  calculate the same plan independently. Only the first owns the links.
-- `src/generation/structureParts.ts` describes each model in local coordinates.
-  Dimensions and materials are shared across instances of each model.
-- `src/classes/ArchitectureKit.ts` merges parts once per model. The same
-  geometry supplies collision surfaces for drive mode, including the bridge
-  trusses. The openings between spans remain clear.
-- `src/rendering/architecture.ts` uses the existing building_11 cladding,
-  procedural windows, louvres and world-clock obstruction lighting.
-  The illuminated rooms and bridge interiors are surface effects.
-
-### Close-range glass and fixtures
-
-Use the [window view](http://localhost:5173/?mode=freeroam&seed=9746&at=278,33&alt=183&yaw=-51&pitch=14&fov=53&music=0&sfx=0&gui=0)
-and [bridge trim view](http://localhost:5173/?mode=freeroam&seed=9746&at=292,36&alt=149&yaw=0&pitch=3&fov=54&music=0&sfx=0&gui=0)
-to inspect the materials. Move sideways to see the interior parallax.
-
-The landmark shader intersects viewing rays with a virtual room behind each
-pane. Reflections use the existing night panorama, so they approximate the
-surrounding skyline and do not show passing vehicles. Fine details fade
-to simpler shading as the window grid becomes small on screen.
-
-The merged geometry retains local coordinates for light fixtures. Horizontal
-and vertical strips use the same segmented diffuser, central light, secondary
-line and metal bracket shader. The bridge has projecting lips and mounting
-clips. Beacons use a separate lens profile and the existing world clock.
 
 ## Rain
 

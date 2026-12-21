@@ -1,8 +1,8 @@
-# SynthCity · Cinematic Night handoff
+# SynthCity · Cinematic Night handoff (historical)
 
 14 December 2026 · Branch `epic/2026-agent-rework` · Base `9cf0fa6`
 
-> For the procedural architecture epic, start with [Architecture Lab](ARCHITECTURE_LAB.md). This earlier handoff records the Cinematic Night work.
+> This is the historical handoff for the Cinematic Night pass on the legacy look. The current default city and its planned buildings are covered by [HANDOFF.md](HANDOFF.md) and [ARCHITECTURE_LAB_HANDOFF.md](ARCHITECTURE_LAB_HANDOFF.md); start with those for current work and use [Architecture Lab](ARCHITECTURE_LAB.md) for the original brief.
 
 ## Start here
 

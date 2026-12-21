@@ -14,7 +14,14 @@ describe.each(['drum', 'galleria'] as const)('%s footprint', (family) => {
     const texture = new Texture();
     const kit = new PlannedKit(
       9746,
-      { interiors: texture, metal: texture, concrete: texture, roof: texture },
+      {
+        interiors: texture,
+        windows: texture,
+        walls: texture,
+        metal: texture,
+        concrete: texture,
+        roof: texture,
+      },
       texture,
       { value: 0 },
       true,

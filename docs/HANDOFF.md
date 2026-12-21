@@ -1,12 +1,12 @@
-# Handoff: epic/2026-agent-rework
+# Handoff: SynthCity
 
-Status and next steps for continuing this rework in a local Claude Code session. Read [AGENTS.md](../AGENTS.md) first for the project rules, commands and architecture. This document covers what's done, what's left, and what I learned along the way that isn't obvious from the code.
+Current state and working notes for continuing SynthCity. Read [AGENTS.md](../AGENTS.md) first for the project rules, commands and architecture. [ARCHITECTURE_LAB_HANDOFF.md](ARCHITECTURE_LAB_HANDOFF.md) is the current planned-building handoff; this document started as the `epic/2026-agent-rework` handoff and keeps those earlier notes as history. The original models, the towers later added to them and their code are gone (last in commit 8526124), so sections about `generateBlock`, building models, `facades.json`, toppers, spotlights, light bars and their textures are history only.
 
-`main` keeps the legacy state. All rework happens on `epic/2026-agent-rework`, with no pull requests.
+The active development branch is `synthcity-2.0`; `synthcity-2.0-dsh` carries the local DeepSeek Harness tooling on top. Changes arrive through pull requests (the `check` and `visual` workflows), while the original `main` line is older.
 
 ## Where things stand
 
-The tooling pass is complete, and tasks 1a (seed-driven decorations, traffic and building hues) and 1b (hashed per-lot choices) are done. Before those two deliberate visual changes, the game rendered pixel-for-pixel the same as the original webpack build at `5a4ee0d`.
+SynthCity 2.0 is the default city: planned buildings from the generated families, with signs, traffic and lights driven by the world seed. Its architecture and current trade-offs are in [ARCHITECTURE_LAB_HANDOFF.md](ARCHITECTURE_LAB_HANDOFF.md). It is the only city: `architecture=next` shows it without its towers, and `look=classic` is the original night treatment.
 
 - **Build:**
   - Vite replaces webpack; built output is no longer committed.
@@ -15,18 +15,18 @@ The tooling pass is complete, and tasks 1a (seed-driven decorations, traffic and
   - Launch settings can be preset with query params (`src/settings.ts`).
 - **Checks:**
   - ESLint and Prettier. The one-time reformat commit is listed in `.git-blame-ignore-revs`; enable it locally with `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
-  - Vitest: noise, the streaming grid, and golden layout snapshots.
-  - Deterministic visual regression: `npm run visual:compare`.
+  - Vitest: 27 test files and 170 tests (as of 2026-12-20), including planned-building plans, shop-sign slots, signs, streaming and golden layout snapshots.
+  - Deterministic visual regression: `npm run visual:compare`, currently 63 reference frames.
 - **Docs:** `AGENTS.md` is the guide shared by all agents, and `CLAUDE.md` imports it.
 
 ### Local setup
 
 ```bash
-git checkout epic/2026-agent-rework && git pull
-npm install
+git checkout synthcity-2.0 && git pull
+npm ci
 npx playwright install chromium   # once; Playwright is pinned to 1.56.1
 npm run check                     # lint, format, tests, build (~15 s)
-npm run visual:compare            # ~2.5 min; should report 0.000% on all 7 frames
+npm run visual:compare            # full 63-frame regression (slow; once before merging a rendering change)
 npm run dev                       # http://localhost:5173
 ```
 
@@ -38,8 +38,8 @@ Knowing this helps you tell whether a diff is real.
 
 **Layout snapshots.**
 
-- `test/generation.test.ts` snapshots the plain data from `generateBlock` for a 13×13 block area (seed 9746), with no stubs. It also checks determinism, independence from `Math.random`, and distributions.
-- `test/cityLayout.test.ts` runs the three.js builders (`GeneratorItem_CityBlock`, `GeneratorItem_Traffic`) with a fake context from `test/helpers.ts`. It records every building, ground tile and decoration mesh (model/material, position, rotation, scale) for seeds 9746 and 6362.
+- `test/generation.test.ts` snapshots the plain data of the default city for a 7×7 block area (seed 9746), with no stubs. It also checks independence from `Math.random`, and distributions.
+- `test/cityLayout.test.ts` runs the three.js builders (`GeneratorItem_CityBlock`, `GeneratorItem_Traffic`) with the context from `test/helpers.ts`. It records a fingerprint of every instance per block for seeds 9746 and 6362.
 - If only the builder changes, the data snapshot must stay put; if only generation changes, both move.
 
 **Visual harness** (`scripts/visual/capture.mjs`):
@@ -186,7 +186,7 @@ The repo carries about 105 MB of assets. The two biggest cuts:
 
 ### 9. Optional
 
-- **CI — done.** `.github/workflows/check.yml` runs `npm run check` on pushes to this branch and on pull requests, then `visual:compare` with Playwright's Chromium, uploading diff images when frames differ. It hasn't run yet (nothing pushed).
+- **CI — fast and opt-in.** `.github/workflows/check.yml` runs only `npm run check` on pushes and PRs targeting `synthcity-2.0`, ignoring docs/markdown/screenshot/DSH-only changes; concurrent runs cancel the older one. The 63-frame `visual` workflow is separate and runs when a PR carries the `visual` label (on the label event or the next push). Its manual trigger only appears in Actions once `visual.yml` is also on `main`, the default branch. It is pinned to Ubuntu 24.04 (Playwright 1.56.1 cannot install on 26.04) and has a 30-minute timeout for slow runners. For iteration, use `--only <shot>` locally instead of waiting for the full set.
 - **Type checking — done** (see TypeScript above).
 - **UI.** The terminal UI works but is hand-rolled; leave it unless you want to change it. If you do, keep the DOM ids the harness uses.
 
@@ -210,12 +210,14 @@ The repo carries about 105 MB of assets. The two biggest cuts:
 
 Ads are signs placed on buildings' real walls, sized by their art. They are no longer art stretched onto the old ad-wrap models.
 
-- **Art atlases:** `scripts/assets/build_ad_atlases.py <src>` packs the user's generated art into `ads_neon.webp` (141 neon shop signs) and `ads_posters.webp` (143 posters and ads-v2 designs), with rectangles in `src/assets/adAtlases.json`. Source: `~/Projects/software_dev/my_projects/future-cityscape/code/three-agent-template/art/external/textures/` (`signs/catalog.json`, `ads-v2/PROMPTS.md`, `signs-src/exclude.txt`).
+- **Art atlases (current):** `scripts/assets/build_ad_atlases.py` packs 78 generated neon signs from `assets-src/signs/` into `ads_neon.webp`; `build_ad_atlases.py --neon assets-src/signs` rebuilds only that atlas. The same file packs 143 posters, 21 screens and 5 videos, with rectangles in `src/assets/adAtlases.json`. The old external art folder was for the pre-December-2026 atlas.
 - **Walls:** `node scripts/assets/extract_facades.mjs` (~25 s) finds each building model's flat vertical walls.
   - It samples them on a 3-unit grid and keeps a cell only where the surface is really there and an outward ray leaves the building without hitting it again. That excludes courtyards, notches between wings and inner walls.
   - It covers the usable cells with the largest rectangles (at most 60 per model) and writes `src/assets/facades.json`, in model space: normal, plane offset, extent along the wall, height range.
   - Re-run it when building models change.
 - **Placement** (`src/generation/signs.ts`, pure data): per building that has ads (same district gates as before), per wall rectangle:
+  - **Planned buildings (current):** `signWalls` adds `neonSlots` from plan data (`cityPlan.ts` `neonSlots`): fascia bands over the ground-floor shop glass, spandrels between the lower floors, blades on piers and corners, and flat signs only on opaque walls. No band slot overlaps a real window opening. Shop neon is sized in metres: band signs up to 1.8 m high, blades 2.8–6 m tall, wall art 2.5–5 m long; everything stays under 16 m (blades can reach 20 m) — `SHOP_SIGNS`, `SHOP_BAND`.
+  - **Legacy models** still use the unit-scale rules below:
   - Small neon signs low on the building: 14–28 units on the long side, in the lower half of the height (capped at 200 units), up to 10 per wall, density per district (`neonSigns`).
   - Big posters and designs in the 45–85% band: 35–80 units tall, one chance per ~110 units of band, at the district's `posterChance`.
   - Each sign keeps its art's exact aspect, stays inside an exposed rectangle with 2-unit margins, and never overlaps another. Everything is hashed from (seed, building).
@@ -223,11 +225,11 @@ Ads are signs placed on buildings' real walls, sized by their art. They are no l
 - **Rendering:**
   - Every sign is one instance of a unit quad in `InstancePool`. Its art rectangle is per-instance data (`INSTANCE_DATA`, a vec4 kept on the batch's own geometry, packed through growth, removal and culling).
   - `useInstanceArt` (`src/rendering/adArt.ts`) maps the quad's UVs into it in the material's vertex shader.
-  - Materials `ads_neon` and `ads_posters`: emission only (black diffuse and specular), sRGB atlases, additive, no fog, emissive 0.3 (`signsEmissiveIntensity`).
+  - Materials `ads_neon`, `ads_posters` and `ads_screens`: emission only (black diffuse and specular), sRGB atlases, opaque normal blending and fogged, emissive 0.3 (`signsEmissiveIntensity`). Neon art is tubes on pure black with a soft baked halo, so a sign reads as a dark board.
   - Screens (35% of posters) switch between art of the same aspect.
   - Result: ~240 draw calls instead of ~866, and ~800 scene objects instead of ~2,700, at ~197 fps at 1080p on the M5.
 - **Removed:** the `ads_s_*` ad-wrap models, the panel mapping, `ads_01..05`, and the flat ad-panel toppers `topper_10..12`. Rooftop holograms keep `ads_large_*`.
-- **Tests:** `test/signs.test.ts` checks the art aspect, that each sign lies inside an exposed wall rectangle (transformed back to model space), and that a ray from each sign leaves its building (against the real model). It also checks the zones (neon low, posters in the middle band), no overlaps and determinism.
+- **Tests:** `test/signs.test.ts` checks the art aspect, that each sign lies inside an exposed wall rectangle (transformed back to model space), and that a ray from each sign leaves its building (against the real model). It also checks the zones (neon low, posters in the middle band), no overlaps and determinism. `test/plannedSigns.test.ts` checks the planned-building slots and their placements: band slots avoid every window opening, sign scale stays in metres, and no two signs in a block overlap. Generation snapshots record stable art IDs rather than atlas indices, so rebuilding an atlas no longer rewrites every sign snapshot.
 - **Step 2 — done: banners, blade signs, density.**
   - **Banners:** tall billboards down skyscrapers (buildings of 250+ units). They use tall art from both atlases, 90–360 units high, in 25–97% of the building's height.
     - They hang on a second, coarser wall scan (`banners` in `facades.json`) that treats ribbed facades (surfaces within 4 units) as one wall at their front, so towers whose walls are broken into strips still get them.
@@ -289,4 +291,4 @@ Don't merge that branch. It moved to React/R3F, swapped the bloom for the `postp
 
 - Node 20.19+ (Vite 8).
 - In Claude Code on the web, Chromium is preinstalled and the `playwright install` step isn't needed.
-- `npm run visual:compare -- --only drive-9746` runs a single shot while iterating (about 1 min). Run the full set before committing.
+- `npm run visual:compare -- --only drive-9746` runs a single shot while iterating. Run the full set once, before merging a rendering change.

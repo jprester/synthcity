@@ -3,8 +3,10 @@
 // shopfront and an awning; upper floors are karaoke boxes, clinics and
 // workshops behind small windows, or blank walls for signs. Behind them,
 // across a lit pedestrian lane, stands either a vaulted market hall with
-// glazed walls or a parking deck. Billboards stand on some roofs.
+// glazed walls or a parking deck. City blocks use the glazed hall as a
+// podium for workshops instead. Billboards stand on some roofs.
 
+import { podiumWings } from './infill.ts';
 import { intRange, lerpRange, weighted, type SurfaceRole, type WindowKind } from '../buildingFamilies.ts';
 import {
   faceFrame,
@@ -16,6 +18,7 @@ import {
   type PlanContext,
   type Rect,
   type Tier,
+  TOWER_LIMIT,
 } from '../planContext.ts';
 
 type Upper = 'windows' | 'signwall' | 'glass';
@@ -46,8 +49,10 @@ export function planArcade(ctx: PlanContext): BuildingPlan {
   /*----- layout -----*/
 
   const P: Rect = { x0: -width / 2 + 4, x1: width / 2 - 4, z0: -depth / 2 + 4, z1: depth / 2 - 5 };
-  const D = 12 + 4 * h('shop-depth'); // shop depth
-  const lane = 6 + 3 * h('lane');
+  // under towers the shops are shallow, round a market hall whose roof is the deck
+  const bare = !!overrides.towerBase;
+  const D = bare ? P.z1 - TOWER_LIMIT : 12 + 4 * h('shop-depth'); // shop depth
+  const lane = bare ? 0 : 6 + 3 * h('lane');
   const F = Math.max(1, Math.round(overrides.floors ?? intRange(spec.floors, h('floors'))));
   const uppers: Upper[] = ['windows', 'signwall', 'glass'];
   const shops: Shop[] = [];
@@ -82,13 +87,16 @@ export function planArcade(ctx: PlanContext): BuildingPlan {
   for (let i = 0; i + 1 < zr.length; i++) add({ x0: P.x1 - D, x1: P.x1, z0: zr[i], z1: zr[i + 1] }, 1, 3);
   // the inner lot, across the lane
   const inner: Rect = { x0: P.x0 + D + lane, x1: P.x1 - D - lane, z0: P.z0, z1: P.z1 - D - lane };
-  const hall = h('back') < 0.6;
+  const hall = overrides.denseBlock || h('back') < 0.6;
 
   /*----- levels -----*/
 
   const groundH = lerpRange(spec.lobbyHeight, h('ground-h'));
   level(groundH, 'lobby');
-  const maxFloors = Math.max(...shops.map((s) => s.floors), hall ? 2 : 4);
+  const maxFloors = Math.max(
+    ...shops.map((s) => s.floors),
+    bare ? 1 : overrides.denseBlock ? 7 + F : hall ? 2 : 4,
+  );
   for (let i = 1; i < maxFloors; i++) level(fh, 'workshop');
   // room for billboards over the roofs
   level(fh, 'mechanical');
@@ -246,7 +254,11 @@ export function planArcade(ctx: PlanContext): BuildingPlan {
     box('frame', 'board-frame', inset(r, -0.15), b.y1, b.y1 + 0.25, 0, 'metal');
     box('frame', 'board-frame', inset(r, -0.15), b.y0 - 0.25, b.y0, 0, 'metal');
   }
-  if (hall) {
+  if (bare) {
+    plan.decks.push({ tier: back.id, rect: inner, y: back.y1 });
+  } else if (overrides.denseBlock) {
+    podiumWings(ctx, inner, 1, maxFloors - 1);
+  } else if (hall) {
     // a vaulted roof over the hall, ribbed, with gable ends
     const r = back.rect;
     const alongX = r.x1 - r.x0 >= r.z1 - r.z0;
@@ -312,7 +324,7 @@ export function planArcade(ctx: PlanContext): BuildingPlan {
   /*----- the lane: lit, with planters -----*/
 
   {
-    const n = 3 + Math.floor(h('planters') * 3);
+    const n = bare ? 0 : 3 + Math.floor(h('planters') * 3);
     for (let i = 0; i < n; i++) {
       const x = inner.x0 + ((inner.x1 - inner.x0) * (i + 0.5)) / n;
       const z = inner.z1 + lane / 2;

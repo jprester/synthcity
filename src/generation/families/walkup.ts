@@ -98,6 +98,14 @@ export function planWalkup(ctx: PlanContext): BuildingPlan {
   for (let i = 0; i + 1 < zr.length; i++)
     add({ x0: P.x1 - D, x1: P.x1, z0: zr[i], z1: zr[i + 1] }, [1], [3], false);
   const court: Rect = inset(P, D);
+  if (overrides.denseBlock) {
+    // Leave access around each courtyard house and a central garden.
+    const inner = inset(court, 8);
+    for (const x of [inner.x0, 5])
+      for (const z of [inner.z0, 6]) {
+        add({ x0: x, x1: x < 0 ? -5 : inner.x1, z0: z, z1: z < 0 ? -6 : inner.z1 }, [], [0, 1, 2, 3], false);
+      }
+  }
   const maxFloors = Math.max(...houses.map((p) => p.floors));
 
   /*----- levels and tiers -----*/
@@ -299,7 +307,7 @@ export function planWalkup(ctx: PlanContext): BuildingPlan {
   {
     const n = 2 + Math.floor(h('trees') * 4);
     for (let i = 0; i < n; i++) {
-      const x = court.x0 + 4 + (court.x1 - court.x0 - 8) * h('tree-x', i);
+      const x = overrides.denseBlock ? 0 : court.x0 + 4 + (court.x1 - court.x0 - 8) * h('tree-x', i);
       const z = court.z0 + 4 + (court.z1 - court.z0 - 8) * h('tree-z', i);
       const s = 1.8 + 1.2 * h('tree-size', i);
       const tree = (

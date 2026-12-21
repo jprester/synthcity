@@ -15,7 +15,11 @@ export type FamilyName =
   | 'drum'
   | 'galleria'
   | 'cluster'
-  | 'hybrid';
+  | 'anchored'
+  | 'monolith'
+  | 'machine'
+  | 'spire'
+  | 'colossus';
 // new families go at the end: a family's index keys its catalogue plans
 export const FAMILY_NAMES: readonly FamilyName[] = [
   'corporate',
@@ -29,7 +33,11 @@ export const FAMILY_NAMES: readonly FamilyName[] = [
   'drum',
   'galleria',
   'cluster',
-  'hybrid',
+  'anchored',
+  'monolith',
+  'machine',
+  'spire',
+  'colossus',
 ];
 
 // What a glazed facade run looks like from outside, and which room the
@@ -68,6 +76,9 @@ export const ROLES = {
   tile: 14, // dark glazed mosaic (residential stair cores)
   timber: 15, // ochre folding shutters
   furnace: 16, // warm glass lit from deep inside (the megatower's slot): a broad, steady glow
+  plate: 17, // large armour panels with grooves, vents and the odd lit slit (monolith, machine)
+  canopy: 19, // warm, low-output diffuser over a shopfront
+  channel: 18, // stacked red light tubes in a dark recess
 } as const;
 export type SurfaceRole = keyof typeof ROLES;
 
@@ -118,6 +129,20 @@ export const PALETTES: readonly Palette[] = [
     frame: [0.04, 0.035, 0.032],
     glass: [0.66, 0.68, 0.64],
     concrete: [0.12, 0.11, 0.1],
+  },
+  {
+    name: 'cast plate',
+    metal: [0.05, 0.053, 0.058],
+    frame: [0.035, 0.037, 0.041],
+    glass: [0.6, 0.68, 0.72],
+    concrete: [0.19, 0.197, 0.205],
+  },
+  {
+    name: 'basalt',
+    metal: [0.02, 0.022, 0.026],
+    frame: [0.03, 0.032, 0.037],
+    glass: [0.6, 0.6, 0.62],
+    concrete: [0.06, 0.066, 0.077],
   },
 ];
 
@@ -182,7 +207,37 @@ const corporate: FamilySpec = {
     groupFloors: [2, 6],
   },
 };
+// the towers of the tall city; their shapes are in families/tower.ts
+const spire: FamilySpec = {
+  ...corporate,
+  name: 'spire',
+  floorHeight: [3.6, 4.1],
+  bayPitch: [2.6, 3.4],
+  pier: [0.9, 1.3],
+  lobbyHeight: [6, 8],
+  floors: [26, 92],
+  palettes: [0, 1, 2, 3, 4, 6],
+  occupancy: {
+    busy: [
+      [0.1, 2],
+      [0.3, 3],
+      [0.55, 2.5],
+      [0.85, 1],
+    ],
+    warmth: [0.2, 0.9],
+    groupFloors: [2, 6],
+  },
+};
 export const FAMILIES: Record<FamilyName, FamilySpec> = {
+  spire,
+  colossus: {
+    ...spire,
+    name: 'colossus',
+    floorHeight: [3.9, 4.3],
+    bayPitch: [2.9, 3.8],
+    floors: [92, 178],
+    occupancy: { ...spire.occupancy, groupFloors: [3, 8] },
+  },
   corporate,
   drum: {
     ...corporate,
@@ -347,6 +402,64 @@ export const FAMILIES: Record<FamilyName, FamilySpec> = {
       groupFloors: [2, 5],
     },
   },
+  monolith: {
+    name: 'monolith',
+    floorHeight: [4, 4.4],
+    bayPitch: [2.6, 3.2],
+    recess: [0.25, 0.4],
+    pier: [0.8, 1.2],
+    sill: [0.5, 0.8],
+    head: [0.6, 0.8],
+    lobbyHeight: [8, 10],
+    podiumFloors: [0, 0], // base, core and legs are planned by the family
+    sections: [1, 1],
+    floors: [60, 105],
+    narrowShaft: [0, 0],
+    broadShaft: [0, 0],
+    setback: [0, 0],
+    structuralBays: [3, 4],
+    mechanicalFloors: [1, 2],
+    crown: [0, 0],
+    palettes: [5],
+    occupancy: {
+      busy: [
+        [0.08, 3],
+        [0.3, 3],
+        [0.6, 1],
+      ],
+      warmth: [0.6, 0.95],
+      groupFloors: [2, 6],
+    },
+  },
+  machine: {
+    name: 'machine',
+    floorHeight: [4, 4.5],
+    bayPitch: [2.6, 3.2],
+    recess: [0.25, 0.4],
+    pier: [0.8, 1.2],
+    sill: [0.5, 0.8],
+    head: [0.6, 0.8],
+    lobbyHeight: [8, 10],
+    podiumFloors: [0, 0],
+    sections: [1, 1],
+    floors: [48, 88],
+    narrowShaft: [0, 0],
+    broadShaft: [0, 0],
+    setback: [0, 0],
+    structuralBays: [3, 4],
+    mechanicalFloors: [1, 2],
+    crown: [0, 0],
+    palettes: [6],
+    occupancy: {
+      busy: [
+        [0.15, 2],
+        [0.4, 3],
+        [0.7, 1],
+      ],
+      warmth: [0.3, 0.8],
+      groupFloors: [1, 4],
+    },
+  },
   cluster: {
     name: 'cluster',
     floorHeight: [3.1, 3.4],
@@ -376,8 +489,8 @@ export const FAMILIES: Record<FamilyName, FamilySpec> = {
       groupFloors: [1, 2],
     },
   },
-  hybrid: {
-    name: 'hybrid',
+  anchored: {
+    name: 'anchored',
     floorHeight: [3.1, 3.4],
     bayPitch: [2.4, 3],
     recess: [0.15, 0.3],

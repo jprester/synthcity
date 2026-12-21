@@ -1,8 +1,9 @@
+import { choices, type Quality } from '../graphics.ts';
 // Dev tweak panel (lil-gui) for checking effects and environment setups by
 // hand. Loaded lazily by Game when enabled: on under `npm run dev`, forced with
 // ?gui=1 or ?gui=0.
 //
-// Changes are live and temporary. Every control starts from the value the game
+// Changes are live and temporary except for saved graphics preferences. Every control starts from the value the game
 // set, so "reset" returns to the art direction; "copy values" puts the current
 // values on the clipboard (and the console) to carry over into the code.
 
@@ -18,6 +19,7 @@ import {
 import type { Fog, Material, MeshPhongMaterial, PointLight } from 'three';
 import type { AssetManager } from '../classes/AssetManager.ts';
 import type { Game } from '../Game.ts';
+import { applyLook, LOOK_NAMES, LOOKS, type LookName } from '../rendering/looks.ts';
 import { LAB_DEBUG_VIEWS, userSettings, type LabDebugView, type LabView } from '../settings.ts';
 
 const materialsMatching = <M extends Material = MeshPhongMaterial>(
@@ -46,30 +48,33 @@ export function createDevPanel(game: Game): GUI {
   const params = new URLSearchParams(window.location.search);
   const launch = {
     seed: String(game.settings.worldSeed),
-    mode: game.settings.mode,
+    mode: userSettings.street ? 'street' : game.settings.mode,
     env: game.environment.name,
-    look: game.settings.cinematic ? 'cinematic' : 'classic',
+    look: game.settings.cinematic ? (userSettings.look ?? 'cinematic') : 'classic',
     rain: game.settings.rain,
-    architecture: userSettings.architecture ?? 'next',
     reload() {
       const q = new URLSearchParams(window.location.search);
       q.set('seed', launch.seed);
-      q.set('mode', launch.mode);
+      q.set('mode', launch.mode === 'street' ? 'freeroam' : launch.mode);
+      if (launch.mode === 'street') q.set('street', '1');
+      else q.delete('street');
       q.set('env', launch.env);
       q.set('look', launch.look);
       q.set('rain', String(launch.rain));
-      q.set('architecture', launch.architecture);
       q.delete('skip');
       window.location.search = q.toString();
     },
   };
   const launchFolder = gui.addFolder('Launch (reloads)');
   launchFolder.add(launch, 'seed');
-  launchFolder.add(launch, 'mode', ['drive', 'freeroam']);
+  launchFolder.add(
+    launch,
+    'mode',
+    game.settings.lab ? ['drive', 'freeroam'] : ['drive', 'freeroam', 'street'],
+  );
   launchFolder.add(launch, 'env', ['night', 'day']);
-  launchFolder.add(launch, 'look', ['classic', 'cinematic']).name('night look');
+  launchFolder.add(launch, 'look', ['classic', 'cinematic', ...LOOK_NAMES]).name('night look');
   launchFolder.add(launch, 'rain', 0, 1, 0.05).name('rain (cinematic)');
-  launchFolder.add(launch, 'architecture', ['next', 'legacy']).name('buildings');
   launchFolder.add(launch, 'reload').name('reload with these');
   if (params.has('seed')) launchFolder.close();
 
@@ -91,6 +96,18 @@ export function createDevPanel(game: Game): GUI {
     });
   if (game.grade) {
     const grade = gui.addFolder('Cinematic Night');
+    // switch looks live: every control shows the new look's values
+    const looks = { look: userSettings.look ?? 'night' };
+    grade
+      .add(looks, 'look', LOOK_NAMES)
+      .name('look')
+      .onChange((name: LookName) => {
+        applyLook(game, LOOKS[name]);
+        for (const c of gui.controllersRecursive()) c.updateDisplay();
+        const q = new URLSearchParams(window.location.search);
+        q.set('look', name);
+        history.replaceState(null, '', '?' + q.toString());
+      });
     for (const key of ['contrast', 'saturation', 'highlights'])
       grade.add(game.grade.uniforms[key], 'value', 0, 2, 0.01).name(key);
     grade.add(game.grade, 'enabled').name('colour grade');
@@ -130,10 +147,21 @@ export function createDevPanel(game: Game): GUI {
 
   const perf = gui.addFolder('Performance');
   perf
+    .add(game.graphics, 'quality', choices)
+    .name('quality')
+    .listen()
+    .onChange((value: Quality) => game.chooseQuality(value));
+  perf
+    .add(game.graphics, 'dynamic')
+    .name('dynamic resolution')
+    .listen()
+    .onChange((on: boolean) => game.chooseDynamic(on));
+  perf
     .add(game, 'maxPixelRatio', 0.5, 3, 0.05)
     .name('max pixel ratio')
+    .listen()
     .onChange((v: number) => game.setMaxPixelRatio(v));
-  perf.add(game, 'maxFps', { '30': 30, '60': 60, '120': 120, unlimited: 0 }).name('max fps');
+  perf.add(game, 'maxFps', { '30': 30, '60': 60, '120': 120, unlimited: 0 }).name('max fps').listen();
 
   /*----- post-processing -----*/
 
@@ -179,6 +207,12 @@ export function createDevPanel(game: Game): GUI {
   if (game.heightFog) {
     skyFolder.add(game.heightFog, 'enabled').name('layered haze');
     skyFolder.add(game.heightFog, 'density', 0, 3, 0.05).name('haze density');
+    if (game.heightFog.cinematic)
+      skyFolder.add(game.heightFog.composite.uniforms.skyTop, 'value', 0, 1, 0.01).name('sky overhead');
+    const glow = game.heightFog.signHaze?.uniforms.glowStrength;
+    if (glow) skyFolder.add(glow, 'value', 0, 0.005, 0.0001).name('district glow');
+    if (game.plumes)
+      skyFolder.add(game.plumes.material.uniforms.density, 'value', 0, 2, 0.05).name('rooftop steam');
     if (game.heightFog.mist) skyFolder.add(game.heightFog, 'mistDensity', 0, 4, 0.05).name('ground mist');
   }
 
@@ -209,22 +243,23 @@ export function createDevPanel(game: Game): GUI {
 
   const glow = gui.addFolder('Glow');
   const emissive = (label: string, pattern: RegExp, max: number) => {
+    const materials = materialsMatching(assets, pattern);
+    if (!materials.length) return;
     const group = groupProxy(
-      materialsMatching(assets, pattern),
+      materials,
       (m) => m.emissiveIntensity,
       (m, v) => void (m.emissiveIntensity = v),
     );
     glow.add(group.proxy, 'value', 0, max, 0.01).name(label).onChange(group.apply);
   };
-  emissive('windows', /^(building_\d+|mega_building_01)$/, 5);
-  emissive('storefronts', /^storefronts$/, 5);
   emissive('ads', /^ads_(neon|posters|screens|videos)$/, 1);
-  emissive('holograms', /^(ads_large|hologram_large)_\d+$/, 1);
   emissive('ground', /^ground$/, 2);
   emissive('traffic', /^cars$/, 3);
   const brightness = (label: string, pattern: RegExp) => {
+    const materials = materialsMatching(assets, pattern);
+    if (!materials.length) return;
     const group = groupProxy(
-      materialsMatching(assets, pattern),
+      materials,
       (m) => m.color.r,
       (m, v) => void m.color.setScalar(v),
     );
@@ -266,10 +301,12 @@ function createLabFolder(gui: GUI, game: Game): GUI {
   const plan = lab.plan;
   const folder = gui.addFolder('Architecture lab');
   const state = {
-    family: settings.family,
+    family: settings.prototype ?? settings.family,
     seed: String(game.settings.worldSeed),
     pose: settings.view,
-    floors: plan.tiers.filter((t) => t.kind === 'section' && t.stack === 1).reduce((n, t) => n + t.floors, 0),
+    floors: settings.prototype
+      ? plan.floors.length
+      : plan.tiers.filter((t) => t.kind === 'section' && t.stack === 1).reduce((n, t) => n + t.floors, 0),
     bay: plan.bayPitch,
     recess: plan.recess,
     shape: plan.silhouette,
@@ -277,7 +314,11 @@ function createLabFolder(gui: GUI, game: Game): GUI {
     detail: settings.detail ?? -1,
     relaunch() {
       const q = new URLSearchParams(window.location.search);
-      q.set('family', state.family);
+      if (state.family === 'bastion' || state.family === 'exchange') q.set('prototype', state.family);
+      else {
+        q.delete('prototype');
+        q.set('family', state.family);
+      }
       q.set('seed', state.seed);
       for (const key of ['floors', 'bay', 'recess', 'shape', 'at', 'alt', 'yaw', 'pitch']) q.delete(key);
       window.location.search = q.toString();
@@ -309,14 +350,17 @@ function createLabFolder(gui: GUI, game: Game): GUI {
   };
   const rebuild = () =>
     lab.rebuild({ floors: state.floors, bayPitch: state.bay, recess: state.recess, silhouette: state.shape });
-  folder.add(state, 'family', [...FAMILY_NAMES]).name('family (relaunch)');
+  folder.add(state, 'family', [...FAMILY_NAMES, 'bastion', 'exchange']).name('family (relaunch)');
   folder.add(state, 'seed').name('seed (relaunch)');
   folder.add(state, 'relaunch').name('relaunch with family + seed');
   folder
     .add(state, 'pose', ['detail', 'street', 'skyline', 'roof'])
     .name('camera pose')
     .onChange((view: LabView) => game.applyLabPose(view));
-  folder.add(state, 'floors', 6, 90, 1).name('floors above podium').onFinishChange(rebuild);
+  folder
+    .add(state, 'floors', settings.prototype ? 32 : 6, settings.prototype ? 120 : 90, 1)
+    .name(settings.prototype ? 'floors' : 'floors above podium')
+    .onFinishChange(rebuild);
   folder.add(state, 'bay', 1.8, 6, 0.05).name('bay pitch (m)').onFinishChange(rebuild);
   folder.add(state, 'recess', 0, 0.8, 0.01).name('window recess (m)').onFinishChange(rebuild);
   folder.add(state, 'shape', ['narrow', 'broad']).name('silhouette').onFinishChange(rebuild);

@@ -35,11 +35,32 @@ const gl = {
   linux: ['--use-angle=vulkan', '--enable-features=Vulkan'],
 }[process.platform];
 
-execSync('npx vite build --logLevel warn', { stdio: 'inherit' });
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], {
-  stdio: ['ignore', 'pipe', 'inherit'],
-  detached: true,
-});
+const isolate = args.isolate === '1';
+if (isolate && (args.uploads === '1' || args.query?.includes('gpuProfile'))) {
+  throw new Error('Run --isolate separately from upload and GPU timer instrumentation.');
+}
+execSync(
+  'npx vite build --logLevel warn' +
+    (isolate ? ' --mode isolate --outDir node_modules/.cache/synthcity-probe' : ''),
+  {
+    stdio: 'inherit',
+  },
+);
+const server = spawn(
+  'npx',
+  [
+    'vite',
+    'preview',
+    ...(isolate ? ['--outDir', 'node_modules/.cache/synthcity-probe'] : []),
+    '--port',
+    String(PORT),
+    '--strictPort',
+  ],
+  {
+    stdio: ['ignore', 'pipe', 'inherit'],
+    detached: true,
+  },
+);
 await new Promise((resolve, reject) => {
   server.stdout.on('data', (d) => d.toString().includes(String(PORT)) && resolve());
   server.on('exit', (code) => reject(new Error(`vite preview exited (${code})`)));
@@ -51,6 +72,9 @@ try {
     args: [...(gl || []), '--ignore-gpu-blocklist', '--disable-frame-rate-limit', '--mute-audio'],
   });
   const page = await browser.newPage({ viewport, deviceScaleFactor: Number(args.device || 1) });
+  page.on('console', (m) => {
+    if (m.text().startsWith('GPU profile:')) console.log(m.text());
+  });
   page.on('pageerror', (e) => {
     if (!e.message.includes('pointer lock')) console.log('page error:', e.message);
   });
@@ -58,8 +82,31 @@ try {
   const dpr = args.dpr ? `&dpr=${args.dpr}` : '';
   const rain = args.rain ? `&rain=${args.rain}` : '';
   const extra = args.query ? `&${args.query}` : '';
+  // Count dynamic buffer submissions separately from timed runs. This
+  // includes all WebGL bufferSubData calls, not texture or initial uploads.
+  if (args.uploads === '1') {
+    await page.addInitScript(() => {
+      const proto = WebGL2RenderingContext.prototype;
+      const submit = proto.bufferSubData;
+      let calls = 0;
+      let frames = 0;
+      proto.bufferSubData = function (...params) {
+        calls++;
+        return submit.apply(this, params);
+      };
+      window.measureUploads = () => {
+        calls = 0;
+        function tick() {
+          frames++;
+          requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+        window.uploadResults = () => ({ calls, frames });
+      };
+    });
+  }
   await page.goto(
-    `http://localhost:${PORT}/?seed=${seed}&mode=${mode}&music=0&sfx=0&stats=1&fps=0&hold=1&look=${args.look || 'cinematic'}${dpr}${rain}${extra}`,
+    `http://localhost:${PORT}/?seed=${seed}&mode=${mode}&music=0&sfx=0&stats=1&fps=0&hold=1&look=${args.look || 'cinematic'}${dpr}${rain}${isolate ? '&videos=0' : ''}${extra}`,
   );
   const renderer = await page.evaluate(() => {
     const c = document.createElement('canvas').getContext('webgl2');
@@ -74,10 +121,61 @@ try {
   await page.evaluate(() => window.__synthcityLaunch());
   await page.addStyleTag({ content: '#blocker { display: none !important; }' });
 
-  for (let s = 1; s <= seconds; s++) {
+  if (isolate) {
+    await page.waitForTimeout(4000);
+    const summary = await page.evaluate(async () => {
+      const { game, detail } = window.synthProbe;
+      const groups = {
+        full: [],
+        bloom: [game.bloomPass],
+        fog: [game.heightFog],
+        wet: [game.wet],
+        rain: [game.rain, game.windshield],
+        fxaa: [game.fxaa],
+        grade: [game.grade],
+      };
+      const cases = Object.keys(groups).filter((k) => groups[k].every((p) => p?.enabled));
+      if (detail) cases.push('rooms');
+      // Driver timers can include unrelated work. Instead, drain a batch
+      // with one synchronous readback, away from the normal gameplay loop.
+      const gl = game.renderer.getContext();
+      const pixel = new Uint8Array(4);
+      const drain = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      const times = Object.fromEntries(cases.map((name) => [name, []]));
+      const count = 12;
+      for (let round = 0; round < 4; round++) {
+        for (const name of round % 2 ? cases.slice().reverse() : cases) {
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          const passes = groups[name] ?? [];
+          for (const p of passes) p.enabled = false;
+          if (name === 'rooms') detail.value = 1;
+          game.composer.render(0);
+          drain();
+          const start = performance.now();
+          for (let i = 0; i < count; i++) game.composer.render(0);
+          drain();
+          times[name].push((performance.now() - start) / count);
+          for (const p of passes) p.enabled = true;
+          if (name === 'rooms') detail.value = -1;
+        }
+      }
+      return times;
+    });
+    console.log('Composer ms/frame, fixed view. Each row after full bypasses one effect.');
+    for (const [name, values] of Object.entries(summary)) {
+      const sorted = values.slice().sort((a, b) => a - b);
+      console.log(name, ((sorted[1] + sorted[2]) / 2).toFixed(2), values.map((x) => x.toFixed(2)).join(' '));
+    }
+  }
+  for (let s = 1; !isolate && s <= seconds; s++) {
     await page.waitForTimeout(1000);
+    if (s === 1 && args.uploads === '1') await page.evaluate(() => window.measureUploads());
     const text = await page.evaluate(() => document.getElementById('stats')?.textContent || '');
     console.log(`t=${String(s).padStart(3)}s  ${text.replaceAll('\n', '  |  ')}`);
+  }
+  if (args.uploads === '1' && seconds > 1) {
+    const { calls, frames } = await page.evaluate(() => window.uploadResults());
+    console.log('bufferSubData calls per animation frame:', (calls / frames).toFixed(1));
   }
   await browser.close();
 } finally {

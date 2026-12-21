@@ -1,3 +1,4 @@
+import { UNBOUNDED } from '../rendering/signLight.ts';
 import {
   BoxGeometry,
   BufferGeometry,
@@ -5,184 +6,82 @@ import {
   Matrix4,
   Mesh,
   MeshStandardMaterial,
-  Object3D,
   Quaternion,
   Vector3,
 } from 'three';
 
-import { hashRandom } from '../hash.ts';
+import { hashFloat, hashRandom } from '../hash.ts';
 import type { Random } from '../hash.ts';
 import { AD_ATLASES, AD_MATERIALS, SIGN_MODELS, signData } from '../rendering/adArt.ts';
 import type { AdArt } from '../rendering/adArt.ts';
-import { generateBlock } from '../generation/cityBlock.ts';
-import { generatePlannedBlock, type PlannedBuildingObject } from '../generation/cityPlan.ts';
-import { windowBrightness } from '../generation/buildingDetails.ts';
-import { districtKindAt } from '../generation/districts.ts';
-import type { SmokeObject, SpotlightObject, TopperObject } from '../generation/cityBlock.ts';
+import type { PlannedBuildingObject } from '../generation/cityPlan.ts';
+import type { PlanLight, PlanPlume } from '../generation/planContext.ts';
+import { generateCityBlock, insideTower, type TowerObject } from '../generation/cityBlock.ts';
+import type { HologramObject } from '../generation/spectacle.ts';
 import { roofFrame } from '../generation/signs.ts';
 import type { SignObject } from '../generation/signs.ts';
-import type { HologramObject } from '../generation/holograms.ts';
-import { beamGeometry, figureGeometry } from '../rendering/hologram.ts';
+import type { BuildingDetail } from './BuildingKit.ts';
 import type { GeneratorItem } from './Generator.ts';
+import { BlockFurniture } from './StreetFurnitureKit.ts';
 import type { InstanceHandle, WorldContext } from './WorldContext.ts';
 import type { Material } from 'three';
+
+type Placed = PlannedBuildingObject | TowerObject; // a catalogue plan standing somewhere
 
 // a mesh with one material
 type SingleMesh = Mesh<BufferGeometry, Material>;
 
-// Builds one city block from generateBlock's data.
-//
-// Buildings, storefronts, ground and wall signs are drawn through the shared
-// InstancePool. Buildings and storefronts still have an off-scene Mesh that
-// holds their transform and serves as the collision proxy. Decorations are
-// ordinary scene meshes.
-//
+// Builds one city block from the generated data (cityPlan.ts, cityBlock.ts):
+// its planned building and towers as instances of their catalogue geometry,
+// the ground and the signs, all drawn through the shared InstancePool. Each
+// building has an off-scene Mesh as its collision proxy.
 class GeneratorItem_CityBlock implements GeneratorItem {
   x: number;
   z: number;
   context: WorldContext;
-  meshes: SingleMesh[] = []; // ground; no collision
-  meshesCollid: SingleMesh[] = []; // buildings and storefronts; collision proxies
   updateables: Updateable[] = [];
   instances: InstanceHandle[] = [];
-  detailMeshes: SingleMesh[] = []; // rooftop and architectural collision proxies
+  detailMeshes: SingleMesh[] = []; // the roads' collision proxies
   planned: PlannedInstance | null = null;
+  towers: PlannedInstance[] = []; // the tall city's, standing in the planned building
+  furniture: BlockFurniture | null = null;
   frames: Matrix4[] = []; // roof sign frame members, drawn while the block is near
   frameHandles: InstanceHandle[] = [];
   lights: number[] = []; // the signs' spill (signLight.ts), LIGHT_FLOATS each
   lightHandle = 0;
+  lampHandles: number[] = [];
+  plumeHandles: number[] = [];
+  spectacleHandle = 0;
 
   constructor(x: number, z: number, context: WorldContext) {
     this.x = x;
     this.z = z;
     this.context = context;
-    if (context.planned) {
-      this.buildPlanned();
-      return;
-    }
-
-    const { assets, collider } = context;
-    const district = districtKindAt(context.noise, x, z);
-    const brightness = new Map<SingleMesh, number>();
-    const objects = generateBlock({
-      seed: context.seed,
-      noise: context.noise,
-      x,
-      z,
-      architecture: !!context.architecture,
-      spotLights: context.spotLights,
-    });
-    const occupiedRoofs = new Set(
-      objects
-        .filter((o) => o.kind === 'topper' || o.kind === 'spotlight' || o.kind === 'hologram')
-        .map((o) => `${o.x},${o.z}`),
-    );
-
-    // create in the generated order (it breaks ties in render sorting for
-    // the decorations)
-    for (const o of objects) {
-      switch (o.kind) {
-        case 'structure': {
-          const mesh = context.architecture!.build(o);
-          this.detailMeshes.push(mesh);
-          brightness.set(mesh, o.variation);
-          break;
-        }
-        case 'building': {
-          const mesh = new Mesh(assets.getModel(o.model), assets.getMaterial(o.material));
-          mesh.position.set(o.x, 0, o.z);
-          mesh.scale.set(1, o.scaleY, 1);
-          mesh.rotateY((o.rotation * Math.PI) / 180);
-          this.meshesCollid.push(mesh);
-          brightness.set(mesh, windowBrightness(context.seed, o.x, o.z, district));
-          // extra parts in other materials (the commercial towers' beacons)
-          if (o.parts) {
-            mesh.updateMatrixWorld();
-            for (const part of o.parts) {
-              this.instances.push(
-                context.instances.add(
-                  assets.getModel(part.model),
-                  assets.getMaterial(part.material),
-                  mesh.matrixWorld,
-                ),
-              );
-            }
-          }
-          if (context.rooftops && !occupiedRoofs.has(`${o.x},${o.z}`)) {
-            this.detailMeshes.push(...context.rooftops.build(o, mesh.geometry, district));
-          }
-          break;
-        }
-        case 'storefront': {
-          const mesh = new Mesh(assets.getModel(o.model), assets.getMaterial(o.material));
-          mesh.position.set(o.x, 0, o.z);
-          this.meshesCollid.push(mesh);
-          break;
-        }
-        case 'lightbars': {
-          // like the original tower ad: building position and height, rotation negated
-          const holder = new Object3D();
-          holder.position.set(o.x, 0, o.z);
-          holder.scale.set(1, o.scaleY, 1);
-          holder.rotateY((-o.rotation * Math.PI) / 180);
-          holder.updateMatrixWorld();
-          this.instances.push(
-            context.instances.add(
-              assets.getModel(o.model),
-              assets.getMaterial(o.material),
-              holder.matrixWorld,
-            ),
-          );
-          break;
-        }
-        case 'ground': {
-          const mesh = new Mesh(assets.getModel(o.model), assets.getMaterial(o.material));
-          mesh.rotateX(-Math.PI / 2);
-          mesh.position.set(o.x, 0, o.z);
-          this.meshes.push(mesh);
-          break;
-        }
-        case 'sign':
-          this.addSign(o);
-          break;
-        case 'topper':
-          this.updateables.push(new Topper(o, context));
-          break;
-        case 'hologram':
-          this.updateables.push(new Hologram(o, context));
-          break;
-        case 'smoke':
-          this.updateables.push(new Smoke(o, context));
-          break;
-        case 'spotlight':
-          this.updateables.push(new Spotlight(o, context));
-          break;
-      }
-    }
-
-    // draw ground and buildings as instances
-    for (const mesh of [...this.meshes, ...this.meshesCollid, ...this.detailMeshes]) {
-      mesh.updateMatrixWorld();
-      this.instances.push(
-        context.instances.add(mesh.geometry, mesh.material, mesh.matrixWorld, brightness.get(mesh)),
-      );
-    }
-    context.roads?.add(x, z, this.instances, this.detailMeshes);
-    // buildings collide
-    for (const mesh of [...this.meshesCollid, ...this.detailMeshes]) {
-      collider.add(mesh);
-    }
+    this.build();
   }
-  // SynthCity 2.0: the block's planned building as an instance of its
-  // catalogue geometry, the ground and the signs.
-  buildPlanned(): void {
+  build(): void {
     const { x, z, context } = this;
     const kit = context.planned!;
-    const objects = generatePlannedBlock(context.seed, context.noise, x, z, (e) => kit.plan(e));
+    const objects = generateCityBlock(context.seed, context.noise, x, z, (e) => kit.plan(e));
+    const towers = objects.filter((o) => o.kind === 'tower');
+    if (context.furniture)
+      this.furniture = new BlockFurniture(
+        x,
+        z,
+        context,
+        objects.filter((o) => o.kind !== 'tower' && o.kind !== 'hologram' && o.kind !== 'searchlight'),
+      );
     for (const o of objects) {
       switch (o.kind) {
         case 'planned':
           this.planned = new PlannedInstance(o, context);
+          this.addPlanLights(kit.plan(o).lights, o);
+          this.addPlumes(kit.plan(o).plumes, o, towers);
+          break;
+        case 'tower':
+          this.towers.push(new PlannedInstance(o, context));
+          this.addPlanLights(kit.plan(o).lights, o);
+          this.addPlumes(kit.plan(o).plumes, o);
           break;
         case 'ground': {
           const mesh = new Mesh(context.assets.getModel(o.model), context.assets.getMaterial(o.material));
@@ -203,11 +102,47 @@ class GeneratorItem_CityBlock implements GeneratorItem {
           break;
       }
     }
+    const spectacle = objects.filter((o) => o.kind === 'hologram' || o.kind === 'searchlight');
+    if (context.spectacle && spectacle.length) {
+      this.spectacleHandle = context.spectacle.add(spectacle);
+      for (const o of spectacle) if (o.kind === 'hologram') this.lights.push(...hologramLight(o));
+    }
     this.showFrames();
     if (context.signLights) this.lightHandle = context.signLights.add(new Float32Array(this.lights));
     // the roads draw themselves; their solid parts collide
     context.roads?.add(x, z, this.instances, this.detailMeshes);
     for (const mesh of this.detailMeshes) context.collider.add(mesh);
+  }
+
+  // the pools of light under a building's rooftop lamps
+  addPlanLights(lights: readonly PlanLight[], o: Placed): void {
+    if (!this.context.lampLights) return;
+    const a = (o.rotation * Math.PI) / 180;
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    const world = (x: number, z: number) => [o.x + x * cos + z * sin, o.z - x * sin + z * cos];
+    const out = lights.flatMap((l) => {
+      const [ax, az] = world(l.deck.x0, l.deck.z0);
+      const [bx, bz] = world(l.deck.x1, l.deck.z1);
+      const area = [Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz)];
+      return [...world(l.x, l.z), l.radius, l.y, ...l.color, ...area];
+    });
+    this.lampHandles.push(this.context.lampLights.add(new Float32Array(out)));
+  }
+
+  // the steam and smoke off its roofs
+  addPlumes(plumes: readonly PlanPlume[], o: Placed, towers: readonly TowerObject[] = []): void {
+    if (!this.context.plumes) return;
+    const a = (o.rotation * Math.PI) / 180;
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    const out = plumes.flatMap((p, i) => {
+      const x = o.x + p.x * cos + p.z * sin;
+      const z = o.z - p.x * sin + p.z * cos;
+      if (insideTower(towers, x, z)) return [];
+      return [x, p.y, z, p.strength, hashFloat(this.context.seed, o.x, o.z, 'plume-phase', i)];
+    });
+    this.plumeHandles.push(this.context.plumes.add(new Float32Array(out)));
   }
 
   // A sign: an instance of the atlas's single-sided sign quad, its art as
@@ -253,19 +188,26 @@ class GeneratorItem_CityBlock implements GeneratorItem {
     const { collider, instances } = this.context;
     for (const h of this.frameHandles) instances.remove(h);
     if (this.lightHandle) this.context.signLights?.remove(this.lightHandle);
+    for (const h of this.lampHandles) this.context.lampLights?.remove(h);
+    for (const h of this.plumeHandles) this.context.plumes?.remove(h);
+    if (this.spectacleHandle) this.context.spectacle?.remove(this.spectacleHandle);
     for (let i = 0; i < this.instances.length; i++) {
       instances.remove(this.instances[i]);
     }
     for (let i = 0; i < this.updateables.length; i++) {
       this.updateables[i].remove();
     }
-    for (const mesh of [...this.meshesCollid, ...this.detailMeshes]) {
+    for (const mesh of this.detailMeshes) {
       collider.remove(mesh.uuid);
     }
     this.planned?.remove();
+    for (const t of this.towers) t.remove();
+    this.furniture?.remove();
   }
   update(k: number): void {
     this.planned?.update();
+    for (const t of this.towers) t.update();
+    this.furniture?.update();
     this.showFrames();
     for (let i = 0; i < this.updateables.length; i++) {
       this.updateables[i].update(k);
@@ -290,7 +232,15 @@ function signLight(o: SignObject, art: AdArt): number[] {
     art.light[0] * k,
     art.light[1] * k,
     art.light[2] * k,
+    ...UNBOUNDED,
   ];
+}
+
+// a hologram's, on the walls and roofs round it
+function hologramLight(o: HologramObject): number[] {
+  const art = AD_ATLASES[o.atlas].entries[o.art];
+  const k = SPILL * art.gain * 0.3;
+  return [o.x, o.z, 45, o.y + o.lift + o.height * 0.4, ...art.light.map((c) => c * k), ...UNBOUNDED];
 }
 
 // the steel of roof sign frames: one unit box, one dark painted steel
@@ -304,17 +254,18 @@ function frameParts() {
 }
 const _euler = new Euler();
 
-// A planned building: an instance of the near or far geometry of its
+// A planned building: an instance of the near, far or distant geometry of its
 // catalogue plan, switched with the camera's distance, and a collision proxy.
 const NEAR = 260; // detail 1 inside this distance from the lot centre
 const FAR = 320; // back to detail 0 beyond this one
+const DISTANT_MARGIN = 60; // detail -1 beyond kit.distant, back to 0 this much nearer
 class PlannedInstance {
   handle: InstanceHandle;
-  detail: 0 | 1;
+  detail: BuildingDetail;
   matrix = new Matrix4();
   proxy: SingleMesh;
   constructor(
-    readonly o: PlannedBuildingObject,
+    readonly o: Placed,
     readonly context: WorldContext,
   ) {
     const kit = context.planned!;
@@ -322,7 +273,8 @@ class PlannedInstance {
     _rotation.setFromAxisAngle(_up, (o.rotation * Math.PI) / 180);
     _scale.set(1, 1, 1);
     this.matrix.compose(_position, _rotation, _scale);
-    this.detail = this.distance() < NEAR ? 1 : 0;
+    const d = this.distance() / kit.detailScale;
+    this.detail = d < NEAR ? 1 : d > kit.distant ? -1 : 0;
     this.handle = context.instances.add(kit.geometry(o, this.detail), kit.material, this.matrix, o.variation);
     this.proxy = new Mesh(kit.collision(o), kit.material);
     this.proxy.matrixAutoUpdate = false;
@@ -335,10 +287,14 @@ class PlannedInstance {
     return Math.hypot(p.x - this.o.x, p.z - this.o.z);
   }
   update(): void {
-    const d = this.distance();
-    const want: 0 | 1 = d < NEAR ? 1 : d > FAR ? 0 : this.detail;
-    if (want === this.detail) return;
+    const d = this.distance() / this.context.planned!.detailScale;
+    const { distant } = this.context.planned!;
+    let want = this.detail;
+    if (d < NEAR) want = 1;
+    else if (d > distant) want = -1;
+    else if ((want === 1 && d > FAR) || (want === -1 && d < distant - DISTANT_MARGIN)) want = 0;
     const { instances, planned } = this.context;
+    if (want === this.detail || !planned!.ready(this.o, want)) return;
     instances.remove(this.handle);
     this.detail = want;
     this.handle = instances.add(
@@ -353,8 +309,6 @@ class PlannedInstance {
     this.context.collider.remove(this.proxy.uuid);
   }
 }
-
-// building decorations
 
 // Emitted light grows with a sign's area, so big signs glow far harder under
 // the bloom than small ones at the same intensity. Scale intensity gently by
@@ -375,21 +329,6 @@ const _position = new Vector3();
 const _rotation = new Quaternion();
 const _scale = new Vector3();
 const _up = new Vector3(0, 1, 0);
-
-abstract class Decoration implements Updateable {
-  context: WorldContext;
-  mesh: Mesh;
-
-  constructor(context: WorldContext, mesh: Mesh) {
-    this.context = context;
-    this.mesh = mesh;
-    context.scene.add(mesh);
-  }
-  remove(): void {
-    this.context.scene.remove(this.mesh);
-  }
-  abstract update(k: number): void;
-}
 
 // A screen that cycles its art, wiping from one ad to the next (the sign
 // shader animates the wipe). It only picks art of the same shape, so the sign
@@ -437,102 +376,6 @@ class SignSwitcher implements Updateable {
   }
   // the instance itself is freed with the block's other instances
   remove(): void {}
-}
-
-// A hologram projection: the figure turns about its upright axis to face the
-// camera (it is flat); the beam is round, so it stays put.
-class Hologram implements Updateable {
-  context: WorldContext;
-  figure: Mesh;
-  beam: Mesh;
-
-  constructor(o: HologramObject, context: WorldContext) {
-    this.context = context;
-    const { assets, scene } = context;
-    const art = AD_ATLASES[o.atlas].entries[o.art];
-    this.figure = new Mesh(
-      figureGeometry(art.uv, o.hue, o.phase, o.height, art.gain),
-      assets.getMaterial('hologram_' + o.atlas),
-    );
-    this.figure.position.set(o.x, o.y + o.lift, o.z);
-    this.figure.scale.set(o.width, o.height, 1);
-    // the beam rises into the figure, at most 50 units across
-    const beamHeight = o.lift + o.height * 0.25;
-    const beamWidth = Math.min(o.width * 0.7, 50);
-    this.beam = new Mesh(beamGeometry(o.hue, o.phase, beamHeight), assets.getMaterial('hologram_beam'));
-    this.beam.position.set(o.x, o.y, o.z);
-    this.beam.scale.set(beamWidth, beamHeight, beamWidth);
-    scene.add(this.beam);
-    scene.add(this.figure);
-  }
-  update(): void {
-    const camera = this.context.player.camera.position;
-    const p = this.figure.position;
-    this.figure.rotation.y = Math.atan2(camera.x - p.x, camera.z - p.z);
-  }
-  remove(): void {
-    for (const mesh of [this.figure, this.beam]) {
-      this.context.scene.remove(mesh);
-      mesh.geometry.dispose();
-    }
-  }
-}
-
-// A spinning rooftop hologram, bobbing gently (hologram shading: AssetManager)
-class Topper extends Decoration {
-  rdir: number;
-  baseY: number;
-  rstep: number;
-
-  constructor(o: TopperObject, context: WorldContext) {
-    const material = context.assets.getMaterial(o.material.replace('ads_large_', 'hologram_large_'));
-    const mesh = new Mesh(context.assets.getModel(o.model), material);
-    mesh.position.set(o.x, o.y, o.z);
-    mesh.scale.set(o.scale, o.scale, o.scale);
-    super(context, mesh);
-    this.rdir = o.spin;
-    this.baseY = o.y;
-    this.rstep = o.spin * 1000; // phase, out of step between toppers
-  }
-  override update(k: number): void {
-    this.mesh.rotation.y = this.mesh.rotation.y + this.rdir * k;
-    this.rstep += 0.02 * k;
-    this.mesh.position.y = this.baseY + Math.sin(this.rstep) * 2.5;
-  }
-}
-
-class Smoke extends Decoration {
-  rstep: number;
-
-  constructor(o: SmokeObject, context: WorldContext) {
-    const mesh = new Mesh(context.assets.getModel(o.model), context.assets.getMaterial(o.material));
-    mesh.position.set(o.x, o.y, o.z);
-    mesh.scale.set(o.scale, o.scaleY, o.scale);
-    super(context, mesh);
-    this.rstep = o.phase;
-  }
-  override update(k: number): void {
-    this.rstep += 0.0025 * k;
-    this.mesh.lookAt(this.context.player.camera.position);
-    this.mesh.rotation.x += Math.cos(this.rstep) * 0.25;
-  }
-}
-
-class Spotlight extends Decoration {
-  rstep: number;
-
-  constructor(o: SpotlightObject, context: WorldContext) {
-    const mesh = new Mesh(context.assets.getModel(o.model), context.assets.getMaterial(o.material));
-    mesh.position.set(o.x, o.y, o.z);
-    mesh.scale.set(o.scale, o.scale, o.scale);
-    super(context, mesh);
-    this.rstep = o.phase;
-  }
-  override update(k: number): void {
-    this.rstep += 0.01 * k;
-    this.mesh.lookAt(this.context.player.camera.position);
-    this.mesh.rotation.x += Math.cos(this.rstep) * 0.4;
-  }
 }
 
 export { GeneratorItem_CityBlock };

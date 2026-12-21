@@ -1,3 +1,4 @@
+import { STREET_GLSL } from './sidewalk.ts';
 import { MeshBasicMaterial } from 'three';
 import { CELL_SIZE } from '../generation/world.ts';
 import { SIGN_LIGHT_GLSL, signLightUniforms } from './signLight.ts';
@@ -120,6 +121,12 @@ const asphalt = `
     float junction=(1.-deck)*(1.-smoothstep(9.8,10.2,z));
     if(road.z>.5 && deck<.5 && z<10.) discard;
     float grain=mix(grit(floor(p*vec2(13.,4.))),.5,smoothstep(.04,.5,aa));
+    #ifdef CITY_CURBS
+    if(deck<.5) {
+      float detail=1.-smoothstep(.045,.38,max(aa,az));
+      grain=mix(.5,streetNoise(p*vec2(5.,2.))*.55+grit(floor(p*68.))*.45,detail);
+    }
+    #endif
     float ripple=sin(p.x*3.+sin(p.y*1.6)+sin(p.y*11.)*.38);
     float wet=(.5+.85*grain+.32*ripple);
     vec3 light=mix(vec3(.018,.075,.12),vec3(.18,.024,.064),smoothstep(.55,.95,road.w));
@@ -127,6 +134,21 @@ const asphalt = `
     // Broken vertical streaks of facade light and regularly spaced lamps.
     float lamp=abs(z-38.);
     c+=light*wet*(.12+.55*pow(x/10.,3.))*(.6+.4*ripple);
+    #ifdef CITY_CURBS
+    if(deck<.5) {
+      vec3 bulb=fixture(vSignP.xz,road.z>.5);
+      c+=bulb*(.55+.65*wet)*.54*exp(-.025*(x-8.2)*(x-8.2)-.011*lamp*lamp);
+      // Slotted storm drains in a darker gutter, broken amber kerb marks.
+      float gutter=smoothstep(9.22-aa,9.24+aa,x)*smoothstep(10.,10.4,z);
+      float grate=stripe(x-9.69,.235,aa)*stripe(mod(z+8.,19.)-9.5,.57,az);
+      float slot=mix(.5,stripe(mod(p.y+.052,.104)-.052,.032,min(.05,az)),1.-smoothstep(.025,.065,az));
+      c*=1.-.39*gutter;
+      c+=vec3(.08,.11,.13)*stripe(x-9.24,.019,aa)*gutter;
+      c=mix(c,vec3(.12,.15,.17)*(.18+.64*wet)*(1.-.91*slot),grate*gutter);
+      float paint=stripe(x-8.94,.054,aa)*stripe(mod(z+1.,3.)-1.5,.73,az)*smoothstep(14.,15.,z);
+      c+=paint*vec3(.57,.30,.045)*(.4+.6*grain);
+    } else
+    #endif
     c+=vec3(.07,.16,.22)*wet*exp(-.2*lamp-.39*abs(x-7.));
     float dash=stripe(mod(p.y+4.75,9.5)-4.75,1.9,az);
     float edge=stripe(x-7.2,.095,aa);
@@ -156,14 +178,16 @@ const asphalt = `
   }
 `;
 
-export function roadMaterial(clock: { readonly value: number }, cars = false) {
+export function roadMaterial(clock: { readonly value: number }, cars = false, streetSeed?: number) {
   const material = new MeshBasicMaterial({
     polygonOffset: !cars,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -2,
   });
+  if (streetSeed !== undefined) material.defines = { CITY_CURBS: 1 };
   material.customProgramCacheKey = () => (cars ? 'road-cars-3' : 'road-deck-3');
   material.onBeforeCompile = (shader) => {
+    if (streetSeed !== undefined) shader.uniforms.streetSeed = { value: streetSeed };
     shader.uniforms.worldTime = clock;
     Object.assign(shader.uniforms, signLightUniforms);
     shader.vertexShader =
@@ -227,6 +251,7 @@ export function roadMaterial(clock: { readonly value: number }, cars = false) {
       flat varying vec4 vCar;
     ` +
       SIGN_LIGHT_GLSL +
+      (streetSeed !== undefined ? STREET_GLSL : '') +
       (cars ? '' : asphalt) +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
@@ -274,6 +299,9 @@ export function roadMaterial(clock: { readonly value: number }, cars = false) {
       if(vPart.x==2.) paint=vec3(.012,.097,.18);
       if(vPart.x==3.) paint=vec3(.65,.069,.004);
       if(vPart.x==4.) paint=vec3(.68,1.3,1.65);
+      #ifdef CITY_CURBS
+      if(vPart.x==4.) paint=fixture(vSignP.xz,vRoad.z>.5)*3.2;
+      #endif
       if(vPart.x==5.){
         float green=step(0.,cos(worldTime*6.2831853/12.)*vPart.y);
         paint=mix(vec3(1.8,.008,.003),vec3(.004,1.1,.56),green);

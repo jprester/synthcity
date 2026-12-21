@@ -176,7 +176,7 @@ export class RainPass extends Pass {
     readonly time: { readonly value: number },
     amount: number,
     readonly nearClip: number,
-    readonly districtAt?: (x: number, z: number) => DistrictKind,
+    districtAt?: (x: number, z: number) => DistrictKind,
   ) {
     super();
     this.needsSwap = false;
@@ -265,7 +265,7 @@ export class RainPass extends Pass {
     if (x === this.shelterX && z === this.shelterZ) return;
     this.shelterX = x;
     this.shelterZ = z;
-    const shelters: Shelter[] = sheltersNear(this.seed, p.x, p.z, SHELTER_RADIUS, this.districtAt);
+    const shelters: Shelter[] = sheltersNear(this.seed, p.x, p.z, SHELTER_RADIUS);
     shelters.sort(
       (a, b) =>
         Math.max(Math.abs(a.cx - p.x) - a.hx, Math.abs(a.cz - p.z) - a.hz) -

@@ -59,7 +59,6 @@ describe('planned city', () => {
     const families = new Map<string, Record<string, number>>();
     for (const [x, z] of blocks(14)) {
       const found = plannedBuildingAt(SEED, noise, x, z);
-      if (!found) continue;
       const { building } = found;
       expect(building.x).toBe(x + CITY_BLOCK_SIZE / 2);
       expect(building.z).toBe(z + CITY_BLOCK_SIZE / 2);
@@ -75,9 +74,67 @@ describe('planned city', () => {
     for (const kind of ['downtown', 'residential']) expect(families.get(kind)?.industrial ?? 0).toBe(0);
   });
 
+  it('builds low-density blocks even where the old planner returned only pavement', () => {
+    for (const seed of [4217, 6362, 9746]) {
+      const map = createDistrictNoise(seed);
+      for (const [x, z] of blocks(16)) {
+        const { building } = plannedBuildingAt(seed, map, x, z);
+        expect(building.kind).toBe('planned');
+      }
+    }
+  });
+
+  it('breaks up large lots with separate buildings and leaves room between them', () => {
+    for (const family of ['office', 'walkup', 'residential', 'arcade', 'midrise'] as const) {
+      for (let heightClass = 0; heightClass < HEIGHT_CLASSES[family].length; heightClass++)
+        for (let variant = 0; variant < VARIANTS; variant++) {
+          const entry = { family, heightClass, variant };
+          const { tiers } = plans(entry);
+          const area = tiers
+            .filter((t) => t.y0 === 0)
+            .reduce((a, { rect: r }) => a + (r.x1 - r.x0) * (r.z1 - r.z0), 0);
+          expect(area / PLAN_LOT ** 2, catalogueKey(entry)).toBeGreaterThan(0.5);
+          // Count independent upper volumes, ignoring signs and cores.
+          // On arcades the street shops themselves can have upper floors.
+          // Count only buildings over the inner hall in that case.
+          const hall =
+            family === 'arcade'
+              ? tiers.find(
+                  (t) => t.y0 === 0 && t.rect.x0 < 0 && t.rect.x1 > 0 && t.rect.z0 < 0 && t.rect.z1 > 0,
+                )
+              : undefined;
+          if (family === 'arcade') expect(hall).toBeDefined();
+          const upper = tiers.filter(
+            (t) =>
+              t.kind === 'section' &&
+              (!hall ||
+                (t.y0 === hall.y1 &&
+                  t.rect.x0 >= hall.rect.x0 &&
+                  t.rect.x1 <= hall.rect.x1 &&
+                  t.rect.z0 >= hall.rect.z0 &&
+                  t.rect.z1 <= hall.rect.z1)),
+          );
+          expect(new Set(upper.map((t) => t.stack)).size, catalogueKey(entry)).toBeGreaterThanOrEqual(4);
+          for (const a of tiers)
+            for (const b of tiers.slice(a.id + 1)) {
+              if (a.y1 <= b.y0 || b.y1 <= a.y0) continue;
+              const r = a.rect,
+                s = b.rect;
+              if (
+                Math.min(r.x1, s.x1) - Math.max(r.x0, s.x0) > 0.001 &&
+                Math.min(r.z1, s.z1) - Math.max(r.z0, s.z0) > 0.001
+              )
+                throw new Error(`${catalogueKey(entry)} overlaps tiers ${a.id} and ${b.id}`);
+            }
+        }
+    }
+  });
+
   it('finds sign walls on every family and places signs on them', () => {
     for (const family of FAMILY_NAMES as readonly FamilyName[]) {
-      const walls = signWalls(plans({ family, heightClass: 1, variant: 0 }));
+      const plan = plans({ family, heightClass: 1, variant: 0 });
+      if (plan.tiers.every((t) => t.radius)) continue; // a round tower has no flat wall
+      const walls = signWalls(plan);
       expect(walls.rects.length, family).toBeGreaterThan(0);
     }
     let signs = 0;

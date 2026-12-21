@@ -1,413 +1,341 @@
-// Pure generation of one city block: returns plain data describing every
-// object, with no three.js objects. GeneratorItem_CityBlock turns it into
-// meshes.
-//
-// Perlin noise only decides the district (low frequency). Every per-lot choice
-// (variant, rotation, height, material, extras) is an independent hash of
-// (seed, lot position, purpose).
-//
-// Objects are listed in the order the builder must create them, because mesh
-// creation order breaks ties in three.js render sorting.
+// The blocks of the city: the planned streets and low buildings (cityPlan.ts)
+// with procedural towers (families/tower.ts) rising out of the middle of many
+// blocks, several to a block. The towers are set back behind the planned street
+// fronts, so the shops, pavements and furniture stay as they are. Blocks without
+// towers keep their planned building, taller in the tall districts. Plain data,
+// no three.js. The 'hybrid:' hash purposes keep their old name: changing one
+// would move every tower.
 
-import { landmarkAt, serviceShaft, type StructurePlacement } from './architecture.ts';
-import { hashFloat, hashRandom } from '../hash.ts';
-import type { Random, Seed } from '../hash.ts';
+import { hashFloat, type Seed } from '../hash.ts';
 import type { Perlin } from '../lib/perlin.js';
-import { CITY_BLOCK_SIZE, ROAD_WIDTH, CELL_SIZE, districtAt, pick } from './world.ts';
-import { districtStyleAt } from './districts.ts';
-import { FACADES, dropOverlappingSigns, placeSigns } from './signs.ts';
-import { hologramAt } from './holograms.ts';
-import type { HologramObject } from './holograms.ts';
-import type { SignObject } from './signs.ts';
-import type { DistrictStyle } from './districts.ts';
+import type { FamilyName } from './buildingFamilies.ts';
+import type { BuildingPlan } from './buildingPlan.ts';
+import {
+  HEIGHT_CLASSES,
+  VARIANTS,
+  cachedSignWalls,
+  generatePlannedBlock,
+  plannedBuildingAt,
+  type CatalogueEntry,
+  type PlannedBlockObject,
+  type PlannedBuildingObject,
+} from './cityPlan.ts';
+import type { DistrictKind } from './districts.ts';
+import { TOWER_REACH } from './families/tower.ts';
+import {
+  SPECTACLE,
+  hologramAt,
+  searchlightAt,
+  type HologramObject,
+  type SpectacleObject,
+} from './spectacle.ts';
+import { dropOverlappingSigns, placeSigns, type FacadeRect, type SignObject } from './signs.ts';
+import { CELL_SIZE, CITY_BLOCK_SIZE, districtAt, pick } from './world.ts';
 
-// Model and material names are asset keys (AssetManager).
-interface Placed {
-  model: string;
-  material: string;
+const TOWER_SCREENS = 1.3; // towers carry more big screens than other buildings
+// Limit advertising independently of how many wall segments a shape has.
+// One screen per direction by default. Neon can stack a second campaign.
+export const TOWER_AD_LIMIT: Record<DistrictKind, number> = {
+  downtown: 3,
+  neon: 5,
+  mixed: 2,
+  residential: 1,
+  industrial: 1,
+};
+const SLOT = 23; // centres of the four tower places on a shared block
+
+export interface TowerObject extends CatalogueEntry {
+  kind: 'tower';
   x: number;
   z: number;
+  rotation: number; // degrees
+  variation: number; // 0..1, as for planned buildings
 }
+export type CityBlockObject = PlannedBlockObject | TowerObject | SpectacleObject;
 
-// a building; collides
-export interface BuildingObject extends Placed {
-  kind: 'building';
-  rotation: number; // degrees about y
-  scaleY: number;
-  parts?: BuildingPart[]; // extra meshes in other materials (beacons), with the building's transform; no collision
-}
+export const towerReach = (t: TowerObject) => TOWER_REACH[t.family]!;
 
-export interface BuildingPart {
-  model: string;
-  material: string;
-}
-
-// storefronts and tramway at a road crossing; collides
-export interface StorefrontObject extends Placed {
-  kind: 'storefront';
-}
-
-export interface GroundObject extends Placed {
-  kind: 'ground';
-}
-
-// Thin vertical light bars up one face of an s_05 tower (the beams of the
-// original tower ad model, ads_s_05_01), in a hologram material. Placed like the
-// original ad: the building's position and height scale, rotation negated.
-export interface LightBarsObject extends Placed {
-  kind: 'lightbars';
-  rotation: number; // degrees about y (applied negated, like the original)
-  scaleY: number;
-}
-
-// a spinning rooftop sign
-export interface TopperObject extends Placed {
-  kind: 'topper';
-  y: number;
-  scale: number;
-  spin: number; // radians per 60 Hz frame
-}
-
-export interface SmokeObject extends Placed {
-  kind: 'smoke';
-  y: number;
-  scale: number;
-  scaleY: number;
-  phase: number;
-}
-
-export interface SpotlightObject extends Placed {
-  kind: 'spotlight';
-  y: number;
-  scale: number;
-  phase: number;
-}
-
-export type BlockObject =
-  | StructurePlacement
-  | BuildingObject
-  | StorefrontObject
-  | GroundObject
-  | SignObject
-  | LightBarsObject
-  | TopperObject
-  | HologramObject
-  | SmokeObject
-  | SpotlightObject;
-
-export interface BlockOptions {
-  seed: Seed;
-  noise: Perlin; // district noise for the seed (createDistrictNoise)
-  x: number; // block corner, a multiple of CELL_SIZE
-  z: number;
-  architecture?: boolean;
-  spotLights?: boolean; // whether the environment has rooftop spotlights
-  style?: DistrictStyle; // override the district kind (tests)
-}
-
-const BUILDING_MATERIALS = [
-  'building_01',
-  'building_02',
-  'building_03',
-  'building_04',
-  'building_05',
-  'building_07',
-];
-const BIG_BUILDING_MATERIALS = ['building_01', 'building_02', 'building_03', 'building_04', 'building_05'];
-const RARE_BUILDING_MATERIALS = ['building_06', 'building_08', 'building_09', 'building_10'];
-// Commercial towers (scripts/assets/generate_towers.mjs, after the user's
-// earlier Blender buildings): tall lot buildings for s_03 lots in some
-// districts, with their beacons. They take building_05 and its lit-panel
-// variants.
-const COMMERCIAL_MODELS: Record<string, BuildingPart[]> = {
-  commercial_06: [],
-  commercial_07: [{ model: 'commercial_07_lights', material: 'beacon_red' }],
-  commercial_08: [{ model: 'commercial_08_lights', material: 'beacon_red' }],
-  commercial_09: [{ model: 'commercial_09_lights', material: 'beacon_red' }],
+// How a district's blocks split: one great tower, a group of towers, or (the
+// rest) a planned building alone. tall: 0..1, how high its towers go.
+const SHARES: Record<DistrictKind, { one: number; group: number; tall: number }> = {
+  downtown: { one: 0.5, group: 0.3, tall: 1 },
+  neon: { one: 0.22, group: 0.48, tall: 0.85 },
+  mixed: { one: 0.12, group: 0.5, tall: 0.75 },
+  residential: { one: 0.02, group: 0.32, tall: 0.5 },
+  industrial: { one: 0.02, group: 0.14, tall: 0.4 },
 };
-// sign chances on the generated highrises and skyscrapers, relative to the
-// district's (so a big lot carries about as many signs as with s_04/s_05)
-const GENERATED_SIGNS = { banner: 0.45, poster: 0.66, neon: 0.5 };
-const COMMERCIAL_MATERIALS = ['building_05', 'building_11', 'building_12', 'building_13'];
-const STOREFRONT_MATERIALS = ['storefronts', 'building_02', 'building_03', 'building_07'];
-const ROTATIONS = [0, 90, 180, 270];
-const MEGA_MODELS = ['mega_01', 'mega_02', 'mega_03', 'mega_04', 'mega_05', 'mega_06'];
+// what stands round the towers' feet: low buildings with shops
+const PODIUMS: Partial<Record<FamilyName, number>> = {
+  cluster: 0.35,
+  arcade: 0.25,
+  midrise: 0.25,
+  galleria: 0.15,
+};
+const LANDMARKS = new Set<FamilyName>(['megatower', 'monolith', 'machine']);
 
-export const ADVERT_MATERIALS_LARGE = [
-  'ads_large_01',
-  'ads_large_02',
-  'ads_large_03',
-  'ads_large_04',
-  'ads_large_05',
-];
-const TOPPER_MODELS = [
-  'topper_01',
-  'topper_02',
-  'topper_03',
-  'topper_04',
-  'topper_05',
-  'topper_06',
-  'topper_07',
-  'topper_08',
-  'topper_09',
-];
-const SMOKE_MATERIALS = ['smoke_01', 'smoke_02', 'smoke_03'];
-const SPOTLIGHT_MATERIALS = ['spotlight_01', 'spotlight_02', 'spotlight_03', 'spotlight_04'];
-
-export function generateBlock({
-  seed,
-  noise,
-  x,
-  z,
-  spotLights = true,
-  style,
-  architecture = false,
-}: BlockOptions): BlockObject[] {
-  const objects: BlockObject[] = [];
-  const h = (lx: number, lz: number, purpose: string) => hashFloat(seed, lx, lz, purpose);
-
-  const typeNoise = districtAt(noise, x, z);
-  const district = style ?? districtStyleAt(noise, x, z);
-
-  const campus = architecture ? landmarkAt(seed, x, z, district.kind) : [];
-  // rare mega building
-  if (
-    !campus.length &&
-    typeNoise < district.megaBelow &&
-    x % (CELL_SIZE * 6) == 0 &&
-    z % (CELL_SIZE * 6) == 0
-  ) {
-    const lotX = x + CITY_BLOCK_SIZE / 2;
-    const lotZ = z + CITY_BLOCK_SIZE / 2;
-    // don't place too close to path of player car
-    if (!(lotX < 128 && lotX > -128)) {
-      objects.push({
-        kind: 'building',
-        model: pick(MEGA_MODELS, h(lotX, lotZ, 'mega-variant')),
-        material: 'mega_building_01',
-        x: lotX,
-        z: lotZ,
-        rotation: pick(ROTATIONS, h(lotX, lotZ, 'mega-rotation')),
-        scaleY: 0.75 + h(lotX, lotZ, 'mega-height') * 0.25,
-      });
+// The towers on the block at corner (x, z); empty for a planned building alone.
+export function towersAt(seed: Seed, noise: Perlin, x: number, z: number): TowerObject[] {
+  const { building, district } = plannedBuildingAt(seed, noise, x, z);
+  // landmarks stand alone, and the quietest blocks stay low: valleys make the
+  // rest look taller
+  if (LANDMARKS.has(building.family) || districtAt(noise, x, z) < district.emptyBelow) return [];
+  const h = (purpose: string, i = 0) => hashFloat(seed, x, z, 'hybrid:' + purpose, i);
+  const share = SHARES[district.kind];
+  const roll = h('kind');
+  // height: 0..1 of the family's classes
+  const tower = (family: FamilyName, i: number, dx: number, dz: number, height: number): TowerObject => {
+    const classes = HEIGHT_CLASSES[family].length;
+    return {
+      kind: 'tower',
+      family,
+      heightClass: Math.min(classes - 1, Math.floor(height * classes)),
+      variant: Math.floor(h('variant', i) * VARIANTS),
+      x: building.x + dx,
+      z: building.z + dz,
+      rotation: pick([0, 90, 180, 270], h('rotation', i)),
+      variation: h('variation', i),
+    };
+  };
+  if (roll < share.one) {
+    const host = tower('colossus', 0, 0, 0, h('height') * share.tall);
+    // Only the two stockiest classes suit these silhouettes. A local
+    // minimum keeps even diagonally adjacent blocks from repeating them.
+    if (host.heightClass <= 1 && landmarkSite(seed, host.x, host.z)) {
+      host.landmark = h('landmark-model') < 0.5 ? 'bastion' : 'exchange';
     }
+    return [host];
   }
-
-  if (campus.length) {
-    objects.push(...campus);
-    const anchor = campus[0];
-    if (anchor.model === 'refinery') {
-      for (const side of [-1, 1]) {
-        const px = anchor.x + side * 42 * Math.cos(anchor.yaw) - 32 * Math.sin(anchor.yaw);
-        const pz = anchor.z - side * 42 * Math.sin(anchor.yaw) - 32 * Math.cos(anchor.yaw);
-        objects.push(smoke(px, 347 * anchor.scaleY, pz, hashRandom(seed, x, z, side, 'refinery-vapour')));
-      }
-    }
-  } else if (typeNoise < district.emptyBelow) {
-    // nothing
-  } else if (typeNoise < district.smallBelow) {
-    for (let i = 0; i < 2; i++) {
-      for (let j = 0; j < 2; j++) {
-        const lotX = x + i * (CITY_BLOCK_SIZE / 2) + CITY_BLOCK_SIZE / 4;
-        const lotZ = z + j * (CITY_BLOCK_SIZE / 2) + CITY_BLOCK_SIZE / 4;
-        smallLot(objects, seed, noise, lotX, lotZ, spotLights, district);
-      }
-    }
-  } else {
-    bigLot(
-      objects,
-      seed,
-      x + CITY_BLOCK_SIZE / 2,
-      z + CITY_BLOCK_SIZE / 2,
-      typeNoise > district.towerAbove,
-      district,
-    );
+  if (roll >= share.one + share.group) return [];
+  // two to four places taken, one tower clearly the highest
+  const count = 2 + Math.floor(h('count') * 3);
+  const first = Math.floor(h('first') * 4);
+  const out: TowerObject[] = [];
+  for (let i = 0; i < count; i++) {
+    // opposite corners first
+    const place = (first + [0, 3, 1, 2][i]) % 4;
+    const [dx, dz] = [place % 2 ? SLOT : -SLOT, place < 2 ? -SLOT : SLOT];
+    const height = i === 0 ? 0.55 + 0.45 * h('height', i) : 0.6 * h('height', i);
+    out.push(tower('spire', i, dx, dz, height * share.tall));
   }
-
-  objects.push({
-    kind: 'ground',
-    model: 'ground',
-    material: 'ground',
-    x: x + CITY_BLOCK_SIZE / 2,
-    z: z + CITY_BLOCK_SIZE / 2,
-  });
-
-  // storefronts and tramways
-  if (x % (CELL_SIZE * 2) == 0 && z % (CELL_SIZE * 2) == 0) {
-    objects.push({
-      kind: 'storefront',
-      model: 'storefronts',
-      material: pick(STOREFRONT_MATERIALS, h(x, z, 'storefront')),
-      x: x + CITY_BLOCK_SIZE + ROAD_WIDTH / 2,
-      z: z + CITY_BLOCK_SIZE + ROAD_WIDTH / 2,
-    });
-  }
-
-  if (architecture && !campus.length && district.kind !== 'mixed') {
-    const signs = objects.filter((o) => o.kind === 'sign');
-    for (const b of objects.filter((o) => o.kind === 'building')) {
-      const shaft = serviceShaft(seed, b, signs);
-      if (shaft) objects.push(shaft);
-    }
-  }
-  return dropOverlappingSigns(objects);
+  return out;
 }
 
-function smallLot(
-  objects: BlockObject[],
+function landmarkSite(seed: Seed, x: number, z: number) {
+  const rank = (dx: number, dz: number) =>
+    hashFloat(seed, x + dx * CELL_SIZE, z + dz * CELL_SIZE, 'landmark-site');
+  const here = rank(0, 0);
+  if (here >= 0.1) return false;
+  for (let dx = -1; dx <= 1; dx++)
+    for (let dz = -1; dz <= 1; dz++) if ((dx || dz) && rank(dx, dz) <= here) return false;
+  return true;
+}
+
+// The planned building of a block: a low base round towers, else its own,
+// two height classes up downtown and in the neon districts.
+export function cityBuildingAt(
   seed: Seed,
   noise: Perlin,
-  lotX: number,
-  lotZ: number,
-  spotLights: boolean,
-  district: DistrictStyle,
-): void {
-  const h = (purpose: string) => hashFloat(seed, lotX, lotZ, purpose);
+  x: number,
+  z: number,
+  towers: readonly TowerObject[],
+): ReturnType<typeof plannedBuildingAt> {
+  const { building, district } = plannedBuildingAt(seed, noise, x, z);
+  const entry: CatalogueEntry = { ...building };
+  if (towers.length) {
+    let r = hashFloat(seed, x, z, 'hybrid:podium');
+    for (const [family, share] of Object.entries(PODIUMS) as [FamilyName, number][]) {
+      entry.family = family;
+      if (r < share) break;
+      r -= share;
+    }
+    entry.heightClass = hashFloat(seed, x, z, 'hybrid:podium-height') < 0.5 ? 0 : 1;
+    entry.towerBase = true;
+  } else if (district.kind === 'downtown' || district.kind === 'neon') {
+    entry.heightClass = Math.min(HEIGHT_CLASSES[entry.family].length - 1, entry.heightClass + 2);
+  }
+  return { building: { ...building, ...entry }, district };
+}
 
-  const rotation = pick(ROTATIONS, h('rotation'));
-  const scale = (0.75 + h('height') * 0.45) * district.heightScale;
-  const variant = Math.floor(h('variant') * 3) + 1; // 1..3
+// is a point inside a tower's footprint, or within margin of it?
+export const insideTower = (towers: readonly TowerObject[], x: number, z: number, margin = 0) =>
+  towers.some((t) => {
+    const reach = towerReach(t) + margin;
+    return Math.abs(x - t.x) < reach && Math.abs(z - t.z) < reach;
+  });
 
-  const typeNoise = districtAt(noise, lotX, lotZ);
-  let group;
-  if (typeNoise < district.groupBounds[0]) group = 1;
-  else if (typeNoise < district.groupBounds[1]) group = 2;
-  else group = 3;
+// The block at corner (x, z): the planned block's objects, and the towers with
+// their signs.
+export function generateCityBlock(
+  seed: Seed,
+  noise: Perlin,
+  x: number,
+  z: number,
+  plans: (e: CatalogueEntry) => BuildingPlan,
+): CityBlockObject[] {
+  const towers = towersAt(seed, noise, x, z);
+  const found = cityBuildingAt(seed, noise, x, z, towers);
+  const objects: CityBlockObject[] = generatePlannedBlock(seed, noise, x, z, plans, found);
+  const { building, district } = found;
+  const spectacle = spectacleAt(seed, x, z, district.kind, building, towers, plans);
+  if (!towers.length) return [...objects, ...spectacle];
 
-  // some districts put a commercial building on s_03 lots
-  const commercial = group == 3 && h('commercial') < district.commercialChance;
-  const model = commercial
-    ? pick(Object.keys(COMMERCIAL_MODELS), h('commercial-variant'))
-    : 's_0' + group + '_0' + variant;
-  // height of toppers and smoke: above the s_03 roofs, or the commercial building's top
-  const roof = commercial ? FACADES[model].height + 10 : 190;
-
-  let topper = false;
-  if (group == 3) {
-    // topper (the old noise threshold hit about 6% of these lots)
-    topper = h('topper') < district.topperChance;
-    // spotlight: sized for the s_03_03 roof
-    if (spotLights && model == 's_03_03' && h('spotlight') < district.spotlightChance && !topper) {
-      objects.push(spotlight(lotX, 160 * scale, lotZ, hashRandom(seed, lotX, lotZ, 'spotlight-look')));
+  // signs of the low building that the towers swallow
+  const kept = objects.filter((o) => o.kind !== 'sign' || !insideTower(towers, o.x, o.z, 1));
+  const roof = Math.max(...plans(building).tiers.map((t) => t.y1));
+  const signs: SignObject[] = [];
+  for (const [i, t] of towers.entries()) {
+    // Keep the recessed glazing and exposed braces clear of wall screens.
+    if (t.landmark) continue;
+    // the tower's walls above the low building
+    const walls = cachedSignWalls(plans(t));
+    const above = (rects: readonly FacadeRect[]) =>
+      rects.flatMap((r) => {
+        const y0 = Math.max(r.y0, roof + 3);
+        return r.y1 - y0 < 12 ? [] : [{ ...r, y0 }];
+      });
+    const candidates: SignObject[] = [];
+    placeSigns(
+      candidates,
+      { x: t.x, z: t.z, rotation: t.rotation },
+      seed,
+      { ...district, bannerChance: Math.min(0.97, district.bannerChance * TOWER_SCREENS) },
+      hashFloat(seed, x, z, 'hybrid:ads', i) >= district.bigAdChance,
+      {
+        height: walls.height,
+        rects: above(walls.rects),
+        banners: above(walls.banners),
+        screens: above(walls.screens),
+        volumes: walls.volumes,
+        crowns: walls.crowns,
+        neonSlots: [], // the street's signs are the low building's
+      },
+      t.family === 'colossus' ? 0.85 : 0.55,
+    );
+    // placeSigns checks the host's own volumes. Only other towers can
+    // obstruct its screens here, including when a screen is off-centre.
+    const facing = new Map<number, number>();
+    const limit = TOWER_AD_LIMIT[district.kind];
+    let campaigns = 0;
+    let logos = 0;
+    // Prefer monumental vertical art over small posters. A crown carries
+    // its own company name on at most two sides, outside the ad budget.
+    candidates.sort((a, b) => b.width * b.height - a.width * a.height);
+    for (const s of candidates) {
+      const logo = s.atlas === 'neon';
+      const count = facing.get(s.yaw) ?? 0;
+      if (logo ? logos >= 2 : campaigns >= limit || count >= (district.kind === 'neon' ? 2 : 1)) continue;
+      if (towers.some((other) => other !== t && blockedByTower(s, other, plans(other).height))) continue;
+      if (blockedByStreet(s, building)) continue;
+      if (spectacle.some((o) => o.kind === 'hologram' && behindHologram(s, o))) continue;
+      if (
+        !logo &&
+        signs.some((o) => o.atlas === s.atlas && o.art === s.art && Math.cos(o.yaw - s.yaw) > 0.999)
+      )
+        continue;
+      if (logo) logos++;
+      else {
+        campaigns++;
+        facing.set(s.yaw, count + 1);
+      }
+      signs.push(s);
     }
   }
-
-  // no ads in the district's quiet band
-  const band = district.noAdsBand;
-  const inQuietBand = band !== null && typeNoise > band[0] && typeNoise < band[1];
-  const hasAds = !inQuietBand && h('ad-chance') < district.smallAdChance;
-
-  // a hologram projection takes the roof instead of a topper
-  const hologram = group == 3 && hasAds && h('hologram') < district.hologramChance;
-  if (hologram) {
-    objects.push(hologramAt(seed, lotX, FACADES[model].height * scale, lotZ));
-  } else if (topper && hasAds) {
-    objects.push(topperAt(lotX, roof * scale, lotZ, hashRandom(seed, lotX, lotZ, 'topper-look')));
-  }
-
-  if (h('smoke') < district.smokeChance) {
-    objects.push(smoke(lotX, roof * scale, lotZ, hashRandom(seed, lotX, lotZ, 'smoke-look')));
-  }
-
-  const building: BuildingObject = {
-    kind: 'building',
-    model,
-    material: pick(commercial ? COMMERCIAL_MATERIALS : BUILDING_MATERIALS, h('material')),
-    x: lotX,
-    z: lotZ,
-    rotation,
-    scaleY: scale,
-  };
-  if (commercial && COMMERCIAL_MODELS[model].length) building.parts = COMMERCIAL_MODELS[model];
-  objects.push(building);
-
-  if (hasAds) placeSigns(objects as SignObject[], building, seed, district);
+  return dropOverlappingSigns([...kept, ...towers, ...signs, ...spectacle]);
 }
 
-function bigLot(
-  objects: BlockObject[],
+// A sign spans a segment perpendicular to its normal. Check the full
+// segment, including the corners, not just the centre of the sign.
+function signExtent(s: SignObject) {
+  return { x: (Math.abs(Math.cos(s.yaw)) * s.width) / 2, z: (Math.abs(Math.sin(s.yaw)) * s.width) / 2 };
+}
+function blockedByStreet(s: SignObject, b: PlannedBuildingObject) {
+  const e = signExtent(s);
+  return Math.max(Math.abs(s.x - b.x) + e.x, Math.abs(s.z - b.z) + e.z) >= CITY_BLOCK_SIZE / 2;
+}
+function blockedByTower(s: SignObject, t: TowerObject, height: number) {
+  if (s.y - s.height / 2 >= height) return false;
+  const e = signExtent(s),
+    reach = towerReach(t);
+  return Math.abs(s.x - t.x) < reach + e.x && Math.abs(s.z - t.z) < reach + e.z;
+}
+
+// does a sign look straight at a hologram on its block? The two would clash.
+const behindHologram = (s: SignObject, o: HologramObject) => {
+  const dx = o.x - s.x;
+  const dz = o.z - s.z;
+  const [nx, nz] = [Math.sin(s.yaw), Math.cos(s.yaw)];
+  return (
+    dx * nx + dz * nz > 0 &&
+    Math.abs(dx * nz - dz * nx) < (o.width + s.width) / 2 &&
+    s.y + s.height / 2 > o.y &&
+    s.y - s.height / 2 < o.y + o.lift + o.height
+  );
+};
+
+// a catalogue plan's point in the world
+function worldPoint(o: { x: number; z: number; rotation: number }, x: number, z: number) {
+  const a = (o.rotation * Math.PI) / 180;
+  return {
+    x: o.x + x * Math.cos(a) + z * Math.sin(a),
+    z: o.z - x * Math.sin(a) + z * Math.cos(a),
+  };
+}
+// height of the roof at a point in the world
+const roofAt = (plan: BuildingPlan, o: PlannedBuildingObject, x: number, z: number) =>
+  plan.tiers.reduce((top, { rect, y1 }) => {
+    const a = worldPoint(o, rect.x0, rect.z0);
+    const b = worldPoint(o, rect.x1, rect.z1);
+    const inside = (x - a.x) * (x - b.x) <= 0 && (z - a.z) * (z - b.z) <= 0;
+    return inside ? Math.max(top, y1) : top;
+  }, 0);
+const highestTier = (plan: BuildingPlan) => plan.tiers.reduce((a, b) => (b.y1 > a.y1 ? b : a));
+
+// The block's hologram and searchlights. A hologram stands in a tower place
+// left free, among the towers, or over the roof of a building without any.
+function spectacleAt(
   seed: Seed,
-  lotX: number,
-  lotZ: number,
-  isTower: boolean,
-  district: DistrictStyle,
-): void {
-  const h = (purpose: string) => hashFloat(seed, lotX, lotZ, purpose);
-
-  const variant = Math.floor(h('variant') * 3) + 1; // 1..3
-  const rare = h('rare-material') < 0.1;
-  const material = pick(rare ? RARE_BUILDING_MATERIALS : BIG_BUILDING_MATERIALS, h('material'));
-  const rotation = pick(ROTATIONS, h('rotation'));
-  const scale = (1 + h('height') * 0.5) * district.heightScale;
-
-  // the generated highrises and skyscrapers (scripts/assets/generate_towers.mjs),
-  // or the original s_04 big blocks and s_05 towers
-  const generated = district.generatedBigLots;
-  const model = generated
-    ? (isTower ? 'skyscraper_0' : 'highrise_0') + variant
-    : (isTower ? 's_05_0' : 's_04_0') + variant;
-  const building: BuildingObject = {
-    kind: 'building',
-    model,
-    material,
-    x: lotX,
-    z: lotZ,
-    rotation,
-    scaleY: scale,
-  };
-  if (generated) building.parts = [{ model: model + '_lights', material: 'beacon_red' }];
-  objects.push(building);
-
-  // the light bars sit on the s_05 model's +x face, turned by the negated rotation
-  let barsFace: [number, number] | null = null;
-  if (isTower && !generated && h('light-bars') < district.lightBarChance) {
-    const a = (-rotation * Math.PI) / 180;
-    barsFace = [Math.cos(a), -Math.sin(a)];
-    objects.push({
-      kind: 'lightbars',
-      model: 'light_bars',
-      material: pick(ADVERT_MATERIALS_LARGE, h('light-bars-material')),
-      x: lotX,
-      z: lotZ,
-      rotation,
-      scaleY: scale,
-    });
+  x: number,
+  z: number,
+  district: DistrictKind,
+  building: PlannedBuildingObject,
+  towers: readonly TowerObject[],
+  plans: (e: CatalogueEntry) => BuildingPlan,
+): SpectacleObject[] {
+  const out: SpectacleObject[] = [];
+  if (LANDMARKS.has(building.family)) return out;
+  const h = (purpose: string, i = 0) => hashFloat(seed, x, z, 'spectacle:' + purpose, i);
+  const chance = SPECTACLE[district];
+  const low = plans(building);
+  if (h('hologram') < chance.hologram) {
+    let hologram = null;
+    if (!towers.length) {
+      const tier = highestTier(low);
+      const { rect } = tier;
+      const p = worldPoint(building, (rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2);
+      // it turns to the viewer, so it needs its width on every side
+      const room = CITY_BLOCK_SIZE / 2 - Math.max(Math.abs(p.x - building.x), Math.abs(p.z - building.z));
+      hologram = hologramAt(seed, p.x, tier.y1, p.z, 2 * room - 8);
+    } else if (towers[0].family === 'spire') {
+      const free = [0, 1, 2, 3]
+        .map((i) => ({ x: building.x + (i % 2 ? SLOT : -SLOT), z: building.z + (i < 2 ? -SLOT : SLOT) }))
+        .filter((p) => !insideTower(towers, p.x, p.z));
+      const p = free[Math.floor(h('place') * free.length)];
+      if (p) hologram = hologramAt(seed, p.x, roofAt(low, building, p.x, p.z), p.z, 2 * SLOT);
+    }
+    if (hologram) out.push(hologram);
   }
-
-  // maybe have ads (the old parity test came out true for about 55%)
-  // skyscrapers without the ads roll still get banners. The generated
-  // buildings' clean walls take more signs than s_04/s_05 did; scale their
-  // chances back to the same number per lot.
-  const signStyle = generated
-    ? {
-        ...district,
-        bannerChance: district.bannerChance * GENERATED_SIGNS.banner,
-        posterChance: district.posterChance * GENERATED_SIGNS.poster,
-        neonSigns: district.neonSigns * GENERATED_SIGNS.neon,
-      }
-    : district;
-  placeSigns(objects as SignObject[], building, seed, signStyle, h('ads') >= district.bigAdChance, barsFace);
-}
-
-function topperAt(x: number, y: number, z: number, random: Random): TopperObject {
-  const material = pick(ADVERT_MATERIALS_LARGE, random());
-  const model = pick(TOPPER_MODELS, random());
-  const scale = 0.8 + random();
-  const spin = random() <= 0.5 ? random() * 0.01 : -random() * 0.01;
-  return { kind: 'topper', model, material, x, y, z, scale, spin };
-}
-
-function smoke(x: number, y: number, z: number, random: Random): SmokeObject {
-  const material = pick(SMOKE_MATERIALS, random());
-  const scale = 1 + random() * 8;
-  const scaleY = scale * (1 + random() * 0.5);
-  const phase = random() * 7;
-  return { kind: 'smoke', model: 'smoke', material, x, y, z, scale, scaleY, phase };
-}
-
-function spotlight(x: number, y: number, z: number, random: Random): SpotlightObject {
-  const material = pick(SPOTLIGHT_MATERIALS, random());
-  const scale = 10 + random() * 10;
-  const phase = random() * 7;
-  return { kind: 'spotlight', model: 'spotlight', material, x, y, z, scale, phase };
+  if (h('searchlights') < chance.searchlights) {
+    const host = towers.length
+      ? towers.reduce((a, b) => (plans(b).height > plans(a).height ? b : a))
+      : building;
+    const { rect, y1 } = highestTier(plans(host));
+    const corners = [
+      [rect.x0 + 2, rect.z0 + 2],
+      [rect.x1 - 2, rect.z1 - 2],
+    ];
+    corners.forEach(([px, pz], i) =>
+      out.push(searchlightAt(seed, host.x, host.z, i, { ...worldPoint(host, px, pz), y: y1 + 1 })),
+    );
+  }
+  return out;
 }

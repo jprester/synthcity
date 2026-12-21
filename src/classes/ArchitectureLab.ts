@@ -11,6 +11,7 @@
 import { Matrix4, Mesh, PointLight, Vector3 } from 'three';
 import type { BufferGeometry, Material, Scene, Texture } from 'three';
 import { generateBuildingPlan, type BuildingPlan, type PlanOverrides } from '../generation/buildingPlan.ts';
+import { planPrototype } from '../generation/families/prototypes.ts';
 import { CELL_SIZE, CITY_BLOCK_SIZE, ROAD_WIDTH } from '../generation/world.ts';
 import { hashFloat, type Seed } from '../hash.ts';
 import { createFacadeMaterial, type FacadeMaterial } from '../rendering/facade.ts';
@@ -44,7 +45,6 @@ export interface LabContext {
   instances: InstancesLike;
   ground: { geometry: BufferGeometry; material: Material };
   roads?: RoadKit;
-  legacy?: { geometry: BufferGeometry; material: Material };
 }
 
 // The test lot: the city block of cell (0, 0), less its sidewalks.
@@ -106,7 +106,7 @@ export class ArchitectureLab {
 
   buildHero(): void {
     const { seed, settings } = this.lab;
-    this.plan = generateBuildingPlan({
+    const input = {
       seed,
       lotX: LAB_LOT.x,
       lotZ: LAB_LOT.z,
@@ -114,29 +114,12 @@ export class ArchitectureLab {
       depth: LAB_LOT.depth,
       family: settings.family,
       overrides: this.overrides,
-    });
-    if (settings.reference === 'legacy' && this.lab.legacy) {
-      this.hero = this.legacyReference(this.lab.legacy);
-    } else {
-      this.hero = new Mesh(buildBuildingGeometry(this.plan, this.detail), this.material);
-    }
+    };
+    this.plan = settings.prototype ? planPrototype(input, settings.prototype) : generateBuildingPlan(input);
+    this.hero = new Mesh(buildBuildingGeometry(this.plan, this.detail), this.material);
     this.hero.position.set(LAB_LOT.x, 0, LAB_LOT.z);
     this.hero.name = 'lab-hero';
     this.lab.scene.add(this.hero);
-  }
-
-  // An existing city tower fitted to the plan's shaft and height (A/B).
-  legacyReference({ geometry, material }: { geometry: BufferGeometry; material: Material }): Mesh {
-    geometry.computeBoundingBox();
-    const box = geometry.boundingBox!;
-    const section = this.plan.tiers.find((t) => t.kind === 'section')!;
-    const w = section.rect.x1 - section.rect.x0;
-    const d = section.rect.z1 - section.rect.z0;
-    const top = Math.max(...this.plan.tiers.map((t) => t.y1));
-    const mesh = new Mesh(geometry, material);
-    const s = Math.min(w / (box.max.x - box.min.x), d / (box.max.z - box.min.z));
-    mesh.scale.set(s, top / (box.max.y - box.min.y), s);
-    return mesh;
   }
 
   buildGround(): void {
@@ -172,12 +155,14 @@ export class ArchitectureLab {
           width: LAB_LOT.width,
           depth: LAB_LOT.depth,
           // a landmark among ordinary blocks, not among its own kind
-          family: ['megatower', 'drum', 'galleria'].includes(settings.family) ? 'office' : settings.family,
+          family: ['megatower', 'monolith', 'machine', 'drum', 'galleria'].includes(settings.family)
+            ? 'office'
+            : settings.family,
           overrides: {
             floors:
               settings.family === 'walkup' || settings.family === 'arcade'
                 ? 2 + Math.floor(hashFloat(seed, x, z, 'lab-context-floors') * 5)
-                : settings.family === 'cluster' || settings.family === 'hybrid'
+                : settings.family === 'cluster' || settings.family === 'anchored'
                   ? 6 + Math.floor(hashFloat(seed, x, z, 'lab-context-floors') * 12)
                   : 8 + Math.floor(hashFloat(seed, x, z, 'lab-context-floors') * (ring === 1 ? 18 : 26)),
           },
@@ -289,6 +274,15 @@ export class ArchitectureLab {
         return look(from, at, 66);
       }
       case 'skyline': {
+        if (this.lab.settings.prototype) {
+          const a = this.lab.settings.prototype === 'exchange' ? -0.55 : 0.53;
+          const distance = top * 1.65;
+          return look(
+            new Vector3(ox + Math.sin(a) * distance, top * 0.53, oz + Math.cos(a) * distance),
+            new Vector3(ox, top * 0.49, oz),
+            40,
+          );
+        }
         const distance = Math.max(480, top * 2.4);
         const a = (35 * Math.PI) / 180;
         const from = new Vector3(ox + Math.sin(a) * distance, top * 0.72, oz + Math.cos(a) * distance);
@@ -340,7 +334,7 @@ export class ArchitectureLab {
     for (const mesh of [this.hero, ...this.context]) {
       if (!mesh) continue;
       this.lab.scene.remove(mesh);
-      if (mesh.geometry !== this.lab.legacy?.geometry) mesh.geometry.dispose();
+      mesh.geometry.dispose();
     }
     for (const light of this.lights) this.lab.scene.remove(light);
     for (const handle of this.handles) this.lab.instances.remove(handle);

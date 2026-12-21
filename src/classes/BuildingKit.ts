@@ -6,7 +6,7 @@
 // grid and occupancy zone, so the shader draws windows exactly where the plan
 // put them. Opaque surfaces get world-scale panel coordinates.
 
-import { BufferGeometry, Float32BufferAttribute, Uint32BufferAttribute } from 'three';
+import { BufferAttribute, BufferGeometry } from 'three';
 import { ROLES, WINDOW_KINDS, type SurfaceRole } from '../generation/buildingFamilies.ts';
 import {
   FACES,
@@ -38,12 +38,15 @@ export const BUILDING_ATTRIBUTES = ['aRole', 'aUv', 'aGrid', 'aZone', 'aWin', 'a
 const PANELS: Record<SurfaceRole, [number, number]> = {
   glass: [1, 1],
   furnace: [2.2, 4.2],
+  plate: [11, 8.4],
+  channel: [1, 1.2],
   metal: [1.5, 1.4],
   concrete: [3, 1.5],
   louver: [1.2, 0.3],
   roof: [6, 6],
   soffit: [1.2, 1.2],
   lamp: [1, 1],
+  canopy: [1, 1],
   beacon: [1, 1],
   shutter: [4, 0.16],
   frame: [0.5, 4],
@@ -66,13 +69,14 @@ const cross = (a: V3, b: V3): V3 => [
 
 // Sweep half a corner, the straight section and half the next corner.
 // The cap and glazing use identical vertices, including at the quarter seams.
-export function perimeter(t: Tier, face: Face) {
+// `step` 5 keeps only the ends and the middle of each corner, for far off.
+export function perimeter(t: Tier, face: Face, step: 1 | 5 = 1) {
   const r = t.radius!;
   const { origin, length } = faceFrame(t.rect, face);
   const [ax, az] = faceAlong(face),
     [nx, nz] = faceNormal(face);
   const points: [number, number][] = [];
-  for (let i = -5; i <= 5; i++) {
+  for (let i = -5; i <= 5; i += step) {
     const angle = (i * Math.PI) / 20;
     const u = (i <= 0 ? r : length - r) + r * Math.sin(angle);
     const v = r * (Math.cos(angle) - 1);
@@ -83,18 +87,97 @@ export function perimeter(t: Tier, face: Face) {
   return points;
 }
 
+// Vertex and index storage, shared by all builds and grown as needed. A tower
+// has up to 100,000 vertices; collecting them in plain arrays took up to 30 ms
+// and 50 MB of garbage, a visible stutter when one is built in flight.
+const buffers = {
+  positions: new Float32Array(0),
+  normals: new Float32Array(0),
+  role: new Uint8Array(0),
+  uv: new Float32Array(0),
+  grid: new Float32Array(0),
+  zone: new Float32Array(0),
+  win: new Float32Array(0),
+  style: new Float32Array(0),
+  index: new Uint32Array(0),
+};
+
+function grown<T extends Float32Array | Uint8Array | Uint32Array>(old: T, length: number): T {
+  const array = new (old.constructor as new (length: number) => T)(length);
+  array.set(old);
+  return array;
+}
+
+function reserve(vertices: number, indices: number): void {
+  if (vertices > buffers.role.length) {
+    const n = Math.max(vertices, buffers.role.length * 2, 16384);
+    buffers.positions = grown(buffers.positions, n * 3);
+    buffers.normals = grown(buffers.normals, n * 3);
+    buffers.role = grown(buffers.role, n);
+    buffers.uv = grown(buffers.uv, n * 2);
+    buffers.grid = grown(buffers.grid, n * 4);
+    buffers.zone = grown(buffers.zone, n * 4);
+    buffers.win = grown(buffers.win, n * 4);
+    buffers.style = grown(buffers.style, n * 4);
+  }
+  if (indices > buffers.index.length) {
+    buffers.index = grown(buffers.index, Math.max(indices, buffers.index.length * 2, 24576));
+  }
+}
+
+const NONE = [0, 0, 0, 0];
+
+// Writes into the shared buffers: finish one builder (geometry()) before
+// starting the next.
 class Builder {
-  positions: number[] = [];
-  normals: number[] = [];
-  role: number[] = [];
-  uv: number[] = [];
-  grid: number[] = [];
-  zone: number[] = [];
-  win: number[] = [];
-  style: number[] = [];
-  index: number[] = [];
+  vertices = 0;
+  indices = 0;
 
   constructor(private readonly styleBase: [number, number, number]) {}
+
+  private vertex(
+    x: number,
+    y: number,
+    z: number,
+    n: ArrayLike<number>,
+    u: number,
+    v: number,
+    role: number,
+    grid: ArrayLike<number>,
+    zone: ArrayLike<number>,
+    win: ArrayLike<number>,
+    runId: number,
+  ): void {
+    const { positions, normals, uv, style } = buffers;
+    const i = this.vertices++;
+    positions[i * 3] = x;
+    positions[i * 3 + 1] = y;
+    positions[i * 3 + 2] = z;
+    normals[i * 3] = n[0];
+    normals[i * 3 + 1] = n[1];
+    normals[i * 3 + 2] = n[2];
+    buffers.role[i] = role;
+    uv[i * 2] = u;
+    uv[i * 2 + 1] = v;
+    for (let k = 0; k < 4; k++) {
+      buffers.grid[i * 4 + k] = grid[k];
+      buffers.zone[i * 4 + k] = zone[k];
+      buffers.win[i * 4 + k] = win[k];
+    }
+    style[i * 4] = this.styleBase[0];
+    style[i * 4 + 1] = this.styleBase[1];
+    style[i * 4 + 2] = this.styleBase[2];
+    style[i * 4 + 3] = runId;
+  }
+
+  // triangles of a convex polygon whose corners start at vertex base
+  private fan(base: number, corners: number): void {
+    for (let i = 1; i < corners - 1; i++) {
+      buffers.index[this.indices++] = base;
+      buffers.index[this.indices++] = base + i;
+      buffers.index[this.indices++] = base + i + 1;
+    }
+  }
 
   // a quad from corner p (u = 0, v = 0) spanned by edge vectors a (u) and b (v)
   quad(
@@ -110,44 +193,48 @@ class Builder {
     win: number[],
     runId: number,
   ): void {
-    const base = this.positions.length / 3;
-    const corners: [number, number][] = [
-      [0, 0],
-      [1, 0],
-      [1, 1],
-      [0, 1],
-    ];
-    for (const [s, t] of corners) {
-      this.positions.push(p[0] + a[0] * s + b[0] * t, p[1] + a[1] * s + b[1] * t, p[2] + a[2] * s + b[2] * t);
-      this.normals.push(...n);
-      this.role.push(role);
-      this.uv.push(uv0[0] + uvSize[0] * s, uv0[1] + uvSize[1] * t);
-      this.grid.push(...grid);
-      this.zone.push(...zone);
-      this.win.push(...win);
-      this.style.push(...this.styleBase, runId);
+    const base = this.vertices;
+    reserve(base + 4, this.indices + 6);
+    for (let i = 0; i < 4; i++) {
+      const s = i === 1 || i === 2 ? 1 : 0;
+      const t = i >= 2 ? 1 : 0;
+      this.vertex(
+        p[0] + a[0] * s + b[0] * t,
+        p[1] + a[1] * s + b[1] * t,
+        p[2] + a[2] * s + b[2] * t,
+        n,
+        uv0[0] + uvSize[0] * s,
+        uv0[1] + uvSize[1] * t,
+        role,
+        grid,
+        zone,
+        win,
+        runId,
+      );
     }
-    this.index.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    this.fan(base, 4);
+  }
+
+  // a convex polygon with world-scale panel coordinates on its own plane
+  private panel(c: V3[], n: V3, role: SurfaceRole): void {
+    const base = this.vertices;
+    reserve(base + c.length, this.indices + (c.length - 2) * 3);
+    const level = Math.abs(n[1]) > 0.5;
+    const len = Math.hypot(n[0], n[2]) || 1;
+    const ax = n[2] / len;
+    const az = -n[0] / len;
+    const grid = [...PANELS[role], 0, 0];
+    for (const p of c) {
+      const u = level ? p[0] : p[0] * ax + p[2] * az;
+      this.vertex(p[0], p[1], p[2], n, u, level ? -p[2] : p[1], ROLES[role], grid, NONE, NONE, -1);
+    }
+    this.fan(base, c.length);
   }
 
   // A planar quad from four corners (counter-clockwise seen from outside),
   // with world-scale panel coordinates projected on its own plane.
   quad4(c: [number, number, number][], n: [number, number, number], role: SurfaceRole): void {
-    const base = this.positions.length / 3;
-    const level = Math.abs(n[1]) > 0.5;
-    const len = Math.hypot(n[0], n[2]) || 1;
-    const along: [number, number] = [n[2] / len, -n[0] / len];
-    for (const p of c) {
-      this.positions.push(...p);
-      this.normals.push(...n);
-      this.role.push(ROLES[role]);
-      this.uv.push(level ? p[0] : p[0] * along[0] + p[2] * along[1], level ? -p[2] : p[1]);
-      this.grid.push(...PANELS[role], 0, 0);
-      this.zone.push(0, 0, 0, 0);
-      this.win.push(0, 0, 0, 0);
-      this.style.push(...this.styleBase, -1);
-    }
-    this.index.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    this.panel(c, n, role);
   }
 
   // A convex planar polygon, turned to face away from `inside`, with
@@ -167,21 +254,7 @@ class Builder {
       c = [...c].reverse();
       n = [-n[0], -n[1], -n[2]];
     }
-    const base = this.positions.length / 3;
-    const level = Math.abs(n[1]) > 0.5;
-    const hl = Math.hypot(n[0], n[2]) || 1;
-    const along: [number, number] = [n[2] / hl, -n[0] / hl];
-    for (const p of c) {
-      this.positions.push(...p);
-      this.normals.push(...n);
-      this.role.push(ROLES[role]);
-      this.uv.push(level ? p[0] : p[0] * along[0] + p[2] * along[1], level ? -p[2] : p[1]);
-      this.grid.push(...PANELS[role], 0, 0);
-      this.zone.push(0, 0, 0, 0);
-      this.win.push(0, 0, 0, 0);
-      this.style.push(...this.styleBase, -1);
-    }
-    for (let i = 1; i < c.length - 1; i++) this.index.push(base, base + i, base + i + 1);
+    this.panel(c, n, role);
   }
 
   prism(p: Prism): void {
@@ -237,6 +310,18 @@ class Builder {
       this.poly(q, centre(c.length / 2), c.role);
     }
     this.poly(r0, centre(c.length), c.role);
+    if (c.dish) {
+      // the bowl's inside: the same faces, seen from the axis
+      for (let i = 0; i < c.sides; i++) {
+        const j = (i + 1) % c.sides;
+        const q = [r0[i], r0[j], r1[j], r1[i]];
+        const m = q.reduce((s, p) => [s[0] + p[0] / 4, s[1] + p[1] / 4, s[2] + p[2] / 4], [0, 0, 0] as V3);
+        const out = sub(m, centre(c.length));
+        this.poly(q, [m[0] + out[0], m[1] + out[1], m[2] + out[2]], c.role);
+      }
+      this.poly(r0, centre(-1), c.role);
+      return;
+    }
     if (!c.open) {
       this.poly(r1, centre(0), c.role);
       return;
@@ -348,10 +433,10 @@ class Builder {
       [u0, y0],
       [len, y1 - y0],
       ROLES[role],
-      // the furnace seam's shading needs the face's start and width
-      [...PANELS[role], role === 'furnace' ? u0 : 0, role === 'furnace' ? len : 0],
-      [0, 0, 0, 0],
-      [0, 0, 0, 0],
+      // glowing seams shade from the face's start and width
+      [...PANELS[role], ...(role === 'furnace' || role === 'channel' ? [u0, len] : [0, 0])],
+      NONE,
+      NONE,
       -1,
     );
   }
@@ -370,8 +455,8 @@ class Builder {
         [w, d],
         ROLES[role],
         [...PANELS[role], 0, 0],
-        [0, 0, 0, 0],
-        [0, 0, 0, 0],
+        NONE,
+        NONE,
         -1,
       );
     } else {
@@ -384,8 +469,8 @@ class Builder {
         [w, d],
         ROLES[role],
         [...PANELS[role], 0, 0],
-        [0, 0, 0, 0],
-        [0, 0, 0, 0],
+        NONE,
+        NONE,
         -1,
       );
     }
@@ -402,17 +487,21 @@ class Builder {
   box(s: Solid): void {
     this.sides(s, s.y0, s.y1, s.role);
     this.flat(s, s.y1, true, s.top ?? s.role);
-    if (s.bottom) this.flat(s, s.y0, false, s.role === 'lamp' ? 'lamp' : 'soffit');
+    if (s.bottom) this.flat(s, s.y0, false, s.role === 'lamp' || s.role === 'canopy' ? s.role : 'soffit');
   }
 
-  curved(plan: BuildingPlan, t: Tier) {
+  curved(plan: BuildingPlan, t: Tier, step: 1 | 5 = 1) {
     const outline: V3[] = [];
     for (const face of FACES) {
-      const ps = perimeter(t, face);
+      const ps = perimeter(t, face, step);
       const run = plan.runs.find((r) => r.tier === t.id && r.face === face);
       const wall = plan.walls.find((w) => w.tier === t.id && w.face === face);
       const lengths = ps.slice(1).map(([x, z], i) => Math.hypot(x - ps[i][0], z - ps[i][1]));
-      const length = lengths.reduce((a, b) => a + b, 0);
+      // the fine outline's length, so every level lays out the same windows
+      const fine = step === 1 ? ps : perimeter(t, face);
+      const length = fine
+        .slice(1)
+        .reduce((a, [x, z], i) => a + Math.hypot(x - fine[i][0], z - fine[i][1]), 0);
       let offset = 0;
       for (const [i, len] of lengths.entries()) {
         const [x, z] = ps[i],
@@ -484,15 +573,20 @@ class Builder {
 
   geometry(): BufferGeometry {
     const g = new BufferGeometry();
-    g.setAttribute('position', new Float32BufferAttribute(this.positions, 3));
-    g.setAttribute('normal', new Float32BufferAttribute(this.normals, 3));
-    g.setAttribute('aRole', new Float32BufferAttribute(this.role, 1));
-    g.setAttribute('aUv', new Float32BufferAttribute(this.uv, 2));
-    g.setAttribute('aGrid', new Float32BufferAttribute(this.grid, 4));
-    g.setAttribute('aZone', new Float32BufferAttribute(this.zone, 4));
-    g.setAttribute('aWin', new Float32BufferAttribute(this.win, 4));
-    g.setAttribute('aStyle', new Float32BufferAttribute(this.style, 4));
-    g.setIndex(new Uint32BufferAttribute(this.index, 1));
+    const n = this.vertices;
+    const set = (name: string, array: Float32Array | Uint8Array, size: number) =>
+      g.setAttribute(name, new BufferAttribute(array.slice(0, n * size), size));
+    set('position', buffers.positions, 3);
+    set('normal', buffers.normals, 3);
+    set('aRole', buffers.role, 1);
+    set('aUv', buffers.uv, 2);
+    set('aGrid', buffers.grid, 4);
+    set('aZone', buffers.zone, 4);
+    set('aWin', buffers.win, 4);
+    set('aStyle', buffers.style, 4);
+    // 16-bit indices where they fit (65535 is reserved for primitive restart)
+    const index = buffers.index.subarray(0, this.indices);
+    g.setIndex(new BufferAttribute(n > 65535 ? index.slice() : new Uint16Array(index), 1));
     g.computeBoundingBox();
     g.computeBoundingSphere();
     return g;
@@ -502,7 +596,33 @@ class Builder {
 // Detail levels: 0 silhouette (tiers, walls, roofs, piers, parapets),
 // 1 adds fins, rooftop plant and small props (detail 1 solids, prisms and
 // cylinders); distant cylinders get at most 8 sides.
-export function buildBuildingGeometry(plan: BuildingPlan, detail = 1): BufferGeometry {
+// -1, for buildings over a kilometre away, also drops whatever is thinner than
+// a pixel there (trim, ribs, parapets, pipes). Lights and masts always stay.
+export type BuildingDetail = -1 | 0 | 1;
+const PIXEL = 1.3; // metres a pixel covers at 1.2 km (1080p)
+const GLOWS = new Set<SurfaceRole>(['lamp', 'canopy', 'accent', 'furnace', 'channel', 'beacon', 'glass']);
+
+function showsFarOff(s: Solid): boolean {
+  if (GLOWS.has(s.role) || s.tag.includes('mast')) return true;
+  const [, middle] = [s.x1 - s.x0, s.y1 - s.y0, s.z1 - s.z0].sort((a, b) => a - b);
+  return middle >= PIXEL;
+}
+
+// The landmark shells and exposed trusses extend beyond the occupied
+// tiers. Reuse their triangles so the gaps between braces stay flyable.
+export function appendLandmarkCollision(plan: BuildingPlan, positions: number[]): void {
+  const b = new Builder([0, 0, 0]);
+  for (const w of plan.wedges) b.wedge(w);
+  for (const p of plan.prisms) b.prism(p);
+  for (const s of plan.solids)
+    if (s.tag === 'shell' || s.tag === 'neck' || s.tag === 'jamb' || s.tag === 'lintel') b.box(s);
+  for (let i = 0; i < b.indices; i++) {
+    const j = buffers.index[i] * 3;
+    positions.push(buffers.positions[j], buffers.positions[j + 1], buffers.positions[j + 2]);
+  }
+}
+
+export function buildBuildingGeometry(plan: BuildingPlan, detail: number = 1): BufferGeometry {
   const seed = typeof plan.seed === 'number' ? plan.seed : Number(plan.seed) || 0;
   const b = new Builder([plan.palette, plan.wear, (seed % 997) + plan.lot.x * 0.013 + plan.lot.z * 0.007]);
   for (const run of plan.runs) if (!plan.tiers[run.tier].radius) b.run(plan, run);
@@ -515,26 +635,31 @@ export function buildBuildingGeometry(plan: BuildingPlan, detail = 1): BufferGeo
   }
   for (const tier of plan.tiers) {
     if (tier.radius) {
-      b.curved(plan, tier);
+      b.curved(plan, tier, detail < 0 ? 5 : 1);
       continue;
     }
     b.flat(tier.rect, tier.y1, true, 'roof');
     if (tier.soffit) b.flat(tier.rect, tier.y0, false, 'soffit');
   }
   for (const wedge of plan.wedges) b.wedge(wedge);
-  for (const solid of plan.solids) if ((solid.detail ?? 0) <= detail) b.box(solid);
-  for (const prism of plan.prisms) if ((prism.detail ?? 0) <= detail) b.prism(prism);
+  const level = Math.max(detail, 0);
+  for (const solid of plan.solids)
+    if ((solid.detail ?? 0) <= level && (detail >= 0 || showsFarOff(solid))) b.box(solid);
+  for (const prism of plan.prisms) if ((prism.detail ?? 0) <= level) b.prism(prism);
   for (const cyl of plan.cylinders) {
-    if ((cyl.detail ?? 0) > detail) continue;
+    if ((cyl.detail ?? 0) > level) continue;
+    if (detail < 0 && !GLOWS.has(cyl.role) && cyl.axis !== 'y' && 2 * Math.max(cyl.r0, cyl.r1) < PIXEL)
+      continue;
     // distant pipes and tanks keep their outline with fewer sides
-    b.cylinder(detail < 1 && cyl.sides > 8 ? { ...cyl, sides: 8 } : cyl);
+    const sides = Math.min(cyl.sides, detail < 0 ? 6 : detail < 1 ? 8 : cyl.sides);
+    b.cylinder(sides < cyl.sides ? { ...cyl, sides } : cyl);
   }
   for (const beacon of plan.beacons) {
     // An obstruction light: small up close, so bloom gives it its size. Its
     // vertices carry its centre and half-size (aGrid), so the shader can
     // keep it from shrinking under a pixel and vanishing far off.
     const s = 0.22;
-    const first = b.grid.length;
+    const first = b.vertices;
     b.box({
       role: 'beacon',
       tag: 'beacon',
@@ -546,7 +671,7 @@ export function buildBuildingGeometry(plan: BuildingPlan, detail = 1): BufferGeo
       z1: beacon.z + s,
       bottom: true,
     });
-    for (let i = first; i < b.grid.length; i += 4) b.grid.splice(i, 4, beacon.x, beacon.y, beacon.z, s);
+    for (let i = first; i < b.vertices; i++) buffers.grid.set([beacon.x, beacon.y, beacon.z, s], i * 4);
   }
   return b.geometry();
 }

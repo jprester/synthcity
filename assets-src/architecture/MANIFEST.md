@@ -40,3 +40,21 @@ Rejected takes (not committed): `metal_dark` seed 11 (read as siding planks), `c
 - Separate foreground silhouettes (desks, chairs, plants) with alpha for a parallax layer; the shader draws furniture procedurally for now.
 - Tangent-space normal maps for the metal and concrete tiles (`texmaps` can derive them); the shader uses per-panel normal tilt instead.
 - Residential and industrial interiors for Milestone 2: more apartment variations (bedroom, curtains drawn), a control room and a loading bay.
+
+## Lit windows → `windows.webp`
+
+What a lit window shows from mid distance on: panes cut from photograph-like images, so light falls unevenly (ceiling lamps, blinds, columns). The facade shader picks the rooms, their brightness and tint. `windows_a.jpg` and `windows_b.jpg` are the project owner's Midjourney office facades (six floors of 22 panes each); the apartment windows come from `../facades/win_housing.jpg`. Rebuild with `python3 scripts/assets/build_windows.py` and copy the printed means to `WINDOW_MEANS` in `src/rendering/facade.ts`.
+
+## Walls → `walls.webp`
+
+Six seamless wall materials from `../facades/wall_*.jpg` (concrete, grime, stone, fluted, cassette, steel), each scaled to the same mean brightness. The facade shader picks one per building and lays it over the palette's wall colour as detail and relief. Rebuild with `python3 scripts/assets/build_walls.py`.
+
+## Street interiors → `shops.webp`
+
+GPT Image generated `shops.png` as a single two-column, four-row sheet of straight-on, illuminated commercial interiors seen from outside. The row pairs from top to bottom are ramen and market, bar and repair, laundry and capsule hotel, club and garage. Keep the order aligned with `BUSINESSES` in `src/generation/storefronts.ts`. The storefront shader crops within each room. Exterior trim, glass, lanterns and signs are separate from the artwork.
+
+Rebuild independently from the lab textures with
+
+```bash
+cwebp -quiet -q 92 -m 6 assets-src/architecture/shops.png -o public/assets/architecture/shops.webp
+```

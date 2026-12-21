@@ -3,9 +3,9 @@
 // buildings of different heights over one row of lit shops, with service
 // alleys between them. Each building has its own facade: a punched concrete
 // grid, ribbon windows, apartments with AC units, or curtain-wall glass.
-// Walls facing a neighbour across an alley are blank. The tallest may carry
-// a solid sign tower that rises over its roof; roofs are crowded with AC
-// units, water tanks and access rooms.
+// Every side has windows, alleys included. The tallest may carry a solid sign
+// tower that rises over its roof; roofs are crowded with AC units, water tanks
+// and access rooms.
 
 import { intRange, lerpRange, weighted, type SurfaceRole, type WindowKind } from '../buildingFamilies.ts';
 import {
@@ -15,7 +15,6 @@ import {
   inset,
   round,
   type BuildingPlan,
-  type Face,
   type FacadeRun,
   type PlanContext,
   type Rect,
@@ -29,7 +28,6 @@ interface Parcel {
   floors: number;
   style: Style;
   tier?: Tier;
-  blank: Set<Face>; // faces towards a neighbour across an alley
 }
 
 export function planMidrise(ctx: PlanContext): BuildingPlan {
@@ -48,8 +46,10 @@ export function planMidrise(ctx: PlanContext): BuildingPlan {
   /*----- parcels -----*/
 
   const podium: Rect = { x0: -width / 2 + 4, x1: width / 2 - 4, z0: -depth / 2 + 4, z1: depth / 2 - 5 };
-  const nx = h('split-x') < 0.55 ? 2 : 3;
-  const nz = h('split-z') < 0.5 ? 1 : 2;
+  // under towers: one low building over the whole block, its roof their deck
+  const bare = !!overrides.towerBase;
+  const nx = bare ? 1 : h('split-x') < 0.55 ? 2 : 3;
+  const nz = bare ? 1 : !overrides.denseBlock && h('split-z') < 0.5 ? 1 : 2;
   const alley = 3.5 + 3 * h('alley');
   // cut positions along x and z, jittered
   const cuts = (n: number, a: number, b: number, key: string) => {
@@ -63,8 +63,9 @@ export function planMidrise(ctx: PlanContext): BuildingPlan {
   const zs =
     nz === 2
       ? cuts(2, podium.z0, podium.z1, 'cut-z')
-      : [Math.max(podium.z0, podium.z1 - 34 - 8 * h('slab-d')), podium.z1];
-  const F = Math.max(5, Math.round(overrides.floors ?? intRange(spec.floors, h('floors'))));
+      : [bare ? podium.z0 : Math.max(podium.z0, podium.z1 - 34 - 8 * h('slab-d')), podium.z1];
+  const planned = Math.round(overrides.floors ?? intRange(spec.floors, h('floors')));
+  const F = bare ? Math.round(planned * (0.25 + 0.2 * h('base-floors'))) : Math.max(5, planned);
   const tallest = Math.floor(h('tallest') * nx); // in the front row
   const parcels: Parcel[] = [];
   const styles: Style[] = ['grid', 'ribbon', 'apartments', 'glass'];
@@ -82,12 +83,7 @@ export function planMidrise(ctx: PlanContext): BuildingPlan {
         front && i === tallest
           ? F
           : Math.max(4, Math.round(F * (0.5 + 0.45 * h('parcel-floors', k)) - (front ? 0 : 1)));
-      const blank = new Set<Face>();
-      if (i > 0) blank.add(3);
-      if (i < nx - 1) blank.add(1);
-      if (j > 0) blank.add(2);
-      if (j < nz - 1) blank.add(0);
-      parcels.push({ rect, floors, style: styles[Math.floor(h('style', k) * styles.length)], blank });
+      parcels.push({ rect, floors, style: styles[Math.floor(h('style', k) * styles.length)] });
     }
   const maxFloors = Math.max(...parcels.map((p) => p.floors));
 
@@ -168,7 +164,7 @@ export function planMidrise(ctx: PlanContext): BuildingPlan {
   for (const p of parcels) {
     const L = look[p.style];
     for (const face of FACES) {
-      if (p.blank.has(face) || !addRun(p.tier!, face, L.kind, L.pitch, L.sill, L.head, L.pier))
+      if (!addRun(p.tier!, face, L.kind, L.pitch, L.sill, L.head, L.pier))
         addWall(p.tier!, face, p.style === 'glass' ? 'metal' : 'concrete');
     }
   }
@@ -295,7 +291,7 @@ export function planMidrise(ctx: PlanContext): BuildingPlan {
       'roof',
     );
     box(
-      'lamp',
+      'canopy',
       'shop-light',
       { x0: podium.x0 + 1.9, x1: podium.x1 - 1.9, z0: podium.z1 + 1.8, z1: podium.z1 + 2.05 },
       y - 0.06,
@@ -325,7 +321,7 @@ export function planMidrise(ctx: PlanContext): BuildingPlan {
       'parapet',
       p.style === 'glass' ? 'metal' : 'concrete',
     );
-    const keepOut: Rect[] = [];
+    const keepOut: Rect[] = plan.core ? [plan.core] : [];
     // access room
     const ax = r.x0 + 2 + (r.x1 - r.x0 - 8) * h('access-x', k);
     const access: Rect = { x0: ax, x1: ax + 3.8, z0: r.z0 + 1.8, z1: r.z0 + 5 };

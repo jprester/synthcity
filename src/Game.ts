@@ -1,4 +1,11 @@
-import { ArchitectureKit } from './classes/ArchitectureKit.ts';
+import {
+  AdaptiveQuality,
+  cappedRatio,
+  loadGraphics,
+  profiles,
+  saveGraphics,
+  type Quality,
+} from './graphics.ts';
 import { RoadKit } from './classes/RoadKit.ts';
 import {
   Scene,
@@ -21,11 +28,11 @@ import {
   UnsignedIntType,
   Vector3,
 } from 'three';
-import type { MeshPhongMaterial } from 'three';
 
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { profileComposer } from './rendering/gpuProfile.ts';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './lib/three-r159/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
@@ -47,12 +54,16 @@ import { GeneratorItem_Traffic } from './classes/GeneratorItem_Traffic.ts';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { Collider } from './classes/Collider.ts';
 import { InstancePool } from './classes/InstancePool.ts';
-import { RooftopKit } from './classes/RooftopKit.ts';
+import { VehicleKit } from './classes/VehicleKit.ts';
 import { PlannedKit, loadArchitectureTextures } from './classes/PlannedKit.ts';
-import { installFacadeLighting } from './rendering/windowLighting.ts';
+import { StorefrontKit } from './classes/StorefrontKit.ts';
+import { StreetFurnitureKit } from './classes/StreetFurnitureKit.ts';
 import { cinematicGrade } from './rendering/cinematicGrade.ts';
-import { SignLightMap } from './rendering/signLight.ts';
+import { applyLook, LOOKS, type Look } from './rendering/looks.ts';
+import { SignLightMap, lampLightUniforms } from './rendering/signLight.ts';
 import { HeightFogPass } from './rendering/HeightFogPass.ts';
+import { PlumePass } from './rendering/plumes.ts';
+import { SpectaclePass } from './rendering/spectacle.ts';
 import { RainPass } from './rendering/rain.ts';
 import { WetPass } from './rendering/wet.ts';
 import { GlassMaskPass, WindshieldPass } from './rendering/windshield.ts';
@@ -61,6 +72,7 @@ import { ease, frameScale, paceFrame } from './classes/frameRate.ts';
 import { CITY_BLOCK_SIZE, ROAD_WIDTH, CELL_SIZE, createDistrictNoise } from './generation/world.ts';
 import { districtKindAt } from './generation/districts.ts';
 import type { Perlin } from './lib/perlin.js';
+import { launchAssets } from './assets/manifest.ts';
 import { userSettings } from './settings.ts';
 import type { EnvironmentName, Mode, StartView, WindshieldShader } from './settings.ts';
 import type { Seed } from './hash.ts';
@@ -75,8 +87,6 @@ export interface Environment {
   sky: string; // texture key
   environmentMap: string;
   cityLights: boolean; // coloured district PointLights
-  windowLights: boolean; // emissive building windows
-  spotLights: boolean; // rooftop spotlights
   fog: { color: number; start: number; end: number };
   sun: { color: number; intensity: number; x: number; y: number; z: number };
   ambient: { color: number; intensity: number };
@@ -101,11 +111,11 @@ export interface GameSettings {
 // about 3x the work of 1080p for little visible gain under the bloom, so the
 // ratio is capped. Above FXAA_MAX_PIXEL_RATIO the pixels are fine enough to
 // skip anti-aliasing.
-export const DEFAULT_MAX_PIXEL_RATIO = 1.25;
+export const DEFAULT_MAX_PIXEL_RATIO = profiles.high.dpr;
 export const FXAA_MAX_PIXEL_RATIO = 1.5;
 // Frame rate cap: on a 120 Hz display the browser would otherwise render twice
 // as often as the 60 Hz the motion was tuned for. 0: no cap.
-export const DEFAULT_MAX_FPS = 60;
+export const DEFAULT_MAX_FPS = profiles.high.fps;
 
 export class Game {
   initialized = false;
@@ -113,8 +123,12 @@ export class Game {
   devPanel: boolean;
   uiOnUnfocus: boolean;
   timeScale = 1; // world speed multiplier (dev panel; 0 pauses)
-  maxPixelRatio = userSettings.maxPixelRatio ?? DEFAULT_MAX_PIXEL_RATIO;
-  maxFps = userSettings.maxFps ?? DEFAULT_MAX_FPS;
+  graphics = loadGraphics(new URLSearchParams(location.search));
+  adaptive = new AdaptiveQuality(this.graphics.quality);
+  private planned?: PlannedKit;
+  private furniture?: StreetFurnitureKit;
+  maxPixelRatio = userSettings.maxPixelRatio ?? profiles[this.adaptive.active].dpr;
+  maxFps = userSettings.maxFps ?? profiles[this.adaptive.active].fps;
   frameClock: number | null = null; // paces frames for the cap (ms)
 
   blocker: HTMLElement;
@@ -147,8 +161,13 @@ export class Game {
   fxaa!: ShaderPass;
   bloomPass!: UnrealBloomPass;
   grade: ShaderPass | null = null;
+  look: Look | null = null; // Cinematic only
+  readonly skyColor = new Color();
   signLights: SignLightMap | null = null; // the light signs spill (Cinematic)
+  lampLights: SignLightMap | null = null; // and rooftop lamps
   heightFog: HeightFogPass | null = null;
+  plumes: PlumePass | null = null; // rooftop steam and smoke (Cinematic)
+  spectacle: SpectaclePass | null = null; // holograms and searchlights (at night)
   rain: RainPass | null = null;
   wet: WetPass | null = null;
   windshield: WindshieldPass | null = null;
@@ -210,15 +229,14 @@ export class Game {
     // The lab's module and textures load alongside the city assets, so the
     // launch button (and the first captured frame) waits for both.
     const lab = userSettings.scene === 'architecture-lab';
-    const planned = !lab && userSettings.architecture !== 'legacy';
-    let pending = lab || planned ? 2 : 1;
+    let pending = 2;
     const done = () => {
       if (--pending === 0) this.onLoad();
     };
     this.assets = new AssetManager({ environment: this.environment, onLoad: done });
     this.assets.setPath('assets/');
-    this.assets.load();
-    if (planned) {
+    this.assets.load(launchAssets(userSettings));
+    if (!lab) {
       loadArchitectureTextures('assets/')
         .then((textures) => {
           this.labTextures = textures;
@@ -281,9 +299,14 @@ export class Game {
     const { cinematic, mode } = this.settings;
     if (cinematic) this.settings.rain = userSettings.rain ?? 0;
     if (cinematic) {
-      this.environment.fog.color = 0x10232d;
-      this.environment.sun.color = 0x89b6cf;
-      this.environment.ambient.color = 0x18323e;
+      // The look (src/rendering/looks.ts) sets the sky, the light and the post
+      // effects. The fog colour is the sky at the horizon; HeightFogPass darkens
+      // it towards the zenith.
+      const look = (this.look = LOOKS[userSettings.look ?? 'night']);
+      this.environment.fog.color = look.sky;
+      this.environment.fog.end = look.fogEnd;
+      this.environment.sun = { ...this.environment.sun, ...look.sun };
+      this.environment.ambient = look.ambient;
     }
     console.log('Game: World seed: ' + this.settings.worldSeed);
 
@@ -340,6 +363,12 @@ export class Game {
         z: userSettings.view?.z ?? 0,
       });
     }
+    if (userSettings.street && this.player instanceof Player) {
+      this.player.min_height = 1.65;
+      this.player.walk_speed = 0.2;
+      this.player.run_speed = 0.8;
+      this.player.camera.near = 0.2;
+    }
     const lens = userSettings.fov ?? (cinematic && mode === 'freeroam' ? 45 : this.player.camera.fov);
     this.player.camera.fov = this.player.camera_fov_to = Math.max(
       30,
@@ -365,15 +394,17 @@ export class Game {
       }
       // Glass must not replace the city's depth with the windshield's depth.
       // It still tests against the cockpit and keeps its existing shading.
-      this.assets.getMaterial('spinner_windows_simple').depthWrite = false;
-      this.assets.getMaterial('spinner_windows_advanced').depthWrite = false;
+      if (mode === 'drive') {
+        this.assets.getMaterial('spinner_windows_' + this.settings.windshieldShader).depthWrite = false;
+      }
       if (this.settings.rain > 0) {
         // Reflections first, so they show the city without the streaks.
         this.wet = new WetPass(
           this.player.camera,
           this.assets.time,
           this.settings.rain,
-          new Color(this.environment.fog.color),
+          this.skyColor.setHex(this.environment.fog.color),
+          this.assets.streetSeed !== undefined,
         );
         this.composer.addPass(this.wet);
         // The cockpit holds the drive camera; keep rain outside its glass.
@@ -402,6 +433,25 @@ export class Game {
         this.assets.time,
       );
       this.composer.addPass(this.heightFog);
+      const { glow, composite } = this.heightFog;
+      if (glow) {
+        glow.enabled = !this.settings.lab;
+        this.plumes = new PlumePass(
+          this.player.camera,
+          this.settings.worldSeed,
+          this.assets.time,
+          glow.texture,
+          () => composite.uniforms.tDepth.value,
+        );
+        this.composer.addPass(this.plumes);
+      }
+      this.spectacle = new SpectaclePass(
+        this.player.camera,
+        this.assets.time,
+        (key) => this.assets.getTexture(key),
+        () => composite.uniforms.tDepth.value,
+      );
+      this.composer.addPass(this.spectacle);
       if (cinematic) {
         this.grade = cinematicGrade();
         this.composer.addPass(this.grade);
@@ -445,24 +495,47 @@ export class Game {
       bloomPass.strength = 0.35;
       bloomPass.radius = 1;
     }
+    const sizeBloom = bloomPass.setSize.bind(bloomPass);
+    bloomPass.setSize = (w, h) => {
+      const scale = profiles[this.adaptive.active].bloom;
+      sizeBloom(Math.max(32, w * scale), Math.max(32, h * scale));
+    };
     this.composer.addPass(bloomPass);
+    if (new URLSearchParams(location.search).get('gpuProfile') === '1') {
+      profileComposer(
+        this.composer,
+        this.composer.passes.map((pass) => {
+          if (pass instanceof RenderPass) return 'scene';
+          if (pass instanceof GlassMaskPass) return 'glass';
+          if (pass === this.wet) return 'wet';
+          if (pass === this.rain) return 'rain';
+          if (pass === this.heightFog) return 'fog';
+          if (pass === this.plumes) return 'plumes';
+          if (pass === this.spectacle) return 'spectacle';
+          if (pass === this.grade) return 'grade';
+          if (pass === this.windshield) return 'windshield';
+          if (pass === this.fxaa) return 'fxaa';
+          return 'bloom';
+        }),
+      );
+    }
 
     /*----- environment -----*/
 
     // sky and fog
 
-    // Match the far silhouettes to the sky. The height pass supplies the gradient.
-    this.scene.background = cinematic
-      ? new Color(this.environment.fog.color)
-      : this.assets.getTexture(this.environment.sky);
-
-    // this.scene.environment = this.assets.getTexture(this.environment.environmentMap);
-
-    this.scene.fog = new Fog(
+    const fog = (this.scene.fog = new Fog(
       this.environment.fog.color,
       this.environment.fog.start,
       this.environment.fog.end,
-    );
+    ));
+    // one colour for the fog, the sky and the wet reflections of it
+    fog.color = this.skyColor.copy(fog.color);
+    // Match the far silhouettes to the sky. The height pass supplies the gradient.
+    this.scene.background = cinematic ? fog.color : this.assets.getTexture(this.environment.sky);
+    if (cinematic && this.heightFog) this.heightFog.fog = fog;
+
+    // this.scene.environment = this.assets.getTexture(this.environment.environmentMap);
 
     // lights
 
@@ -482,19 +555,7 @@ export class Game {
       this.environment.ambient.intensity,
     ));
     this.scene.add(light_ambient);
-
-    if (cinematic) (this.assets.getMaterial('beacon_red') as MeshPhongMaterial).emissiveIntensity = 2.4;
-    this.assets.setBuildingHues(this.settings.worldSeed);
-    for (const [key, material] of Object.entries(this.assets.materials)) {
-      if (key === 'storefronts' || /^(mega_)?building_\d+$/.test(key)) {
-        installFacadeLighting(
-          material as MeshPhongMaterial,
-          this.settings.worldSeed,
-          this.assets.getTexture('roof_panels'),
-          key === 'storefronts' ? 'storefront' : key === 'mega_building_01' ? 'mega' : 'tower',
-        );
-      }
-    }
+    if (this.look) applyLook(this, this.look);
 
     /*----- generators -----*/
 
@@ -506,7 +567,6 @@ export class Game {
     const world: WorldContext = {
       seed: this.settings.worldSeed,
       noise: this.districtNoise,
-      spotLights: this.environment.spotLights,
       assets: this.assets,
       scene: this.scene,
       collider: this.collider,
@@ -523,32 +583,57 @@ export class Game {
               this.environment.name === 'night',
             )
           : undefined,
-      architecture: cinematic
-        ? new ArchitectureKit(
-            this.assets.time,
-            (id) => this.assets.getMaterial('building_' + id) as MeshPhongMaterial,
-            this.assets.getTexture('env_night'),
-          )
+      roads: cinematic
+        ? new RoadKit(this.settings.worldSeed, this.instances, this.assets.time, this.assets.streetSeed)
         : undefined,
-      roads: cinematic ? new RoadKit(this.settings.worldSeed, this.instances, this.assets.time) : undefined,
+      furniture:
+        this.labTextures && !this.settings.lab
+          ? new StreetFurnitureKit(
+              this.assets.time,
+              this.environment.name === 'night',
+              cinematic,
+              this.assets.streetSeed,
+              new StorefrontKit(
+                this.assets.getTexture('shop_rooms'),
+                this.assets.getTexture('ads_neon'),
+                this.assets.getTexture('env_night'),
+                this.environment.name === 'night',
+              ),
+            )
+          : undefined,
+      vehicles: cinematic ? new VehicleKit(this.assets.time) : undefined,
       signLights: (this.signLights = cinematic ? new SignLightMap() : null) ?? undefined,
-      rooftops: new RooftopKit(
-        this.settings.worldSeed,
-        this.environment.name === 'night',
-        cinematic ? this.assets.time : undefined,
-      ),
+      lampLights:
+        (this.lampLights = cinematic
+          ? new SignLightMap(lampLightUniforms.uLampLight, lampLightUniforms.uLampLightRect)
+          : null) ?? undefined,
+      plumes: this.plumes ?? undefined,
+      spectacle: this.spectacle ?? undefined,
       time: this.assets.time,
     };
 
+    this.planned = world.planned;
+    this.furniture = world.furniture;
+    this.furniture?.prepare();
+    this.updateDetail();
+    this.bindGraphics();
+    // Only the local isolation benchmark can pause the world and alter passes.
+    if (import.meta.env.MODE === 'isolate') {
+      this.timeScale = 0;
+      Object.assign(window, { synthProbe: { game: this, detail: world.planned?.material.facade.detail } });
+    }
     if (this.settings.lab) this.createLab(world);
     else
       this.generatorCityBlock = new Generator({
         camera: this.player.camera,
         cell_size: CELL_SIZE,
         cell_count: 40,
-        // A step spawns a row of up to 40 blocks (about 0.2 ms each); spread
-        // it over frames, nearest first. The row is far out in the haze.
-        spawn_budget: 6,
+        // A step spawns a row of up to 40 blocks; spread it over frames, nearest
+        // first. A block is cheap (about 0.2 ms) unless it is the first to use
+        // its building, which is then planned and built (up to 10 ms). The row
+        // is far out in the haze.
+        spawn_budget: 2,
+        yieldAfterSpawn: () => this.planned?.switchBudget === 0,
         spawn_obj: GeneratorItem_CityBlock,
         context: world,
       });
@@ -635,13 +720,6 @@ export class Game {
       instances: this.instances,
       ground: { geometry: this.assets.getModel('ground'), material: this.assets.getMaterial('ground') },
       roads: world.roads,
-      legacy:
-        settings.reference === 'legacy'
-          ? {
-              geometry: this.assets.getModel('skyscraper_01'),
-              material: this.assets.getMaterial('building_01'),
-            }
-          : undefined,
     });
     if (this.player instanceof Player) this.player.min_height = 1.5;
     if (!userSettings.view) this.applyLabPose(settings.view);
@@ -685,7 +763,11 @@ export class Game {
     const p = this.player.camera.position;
     if (this.lab) return `at ${Math.round(p.x)},${Math.round(p.z)} alt ${p.y.toFixed(1)}  ${this.lab.info()}`;
     const kind = districtKindAt(this.districtNoise, p.x, p.z);
-    return `at ${Math.round(p.x)},${Math.round(p.z)} alt ${Math.round(p.y)}  district: ${kind}`;
+    const kit = this.planned;
+    const cache = kit
+      ? `\nmesh cache ${Math.round(kit.geometryBytes / 1048576)}/${profiles[this.adaptive.active].cacheMiB} MiB  builds ${kit.builds}  evictions ${kit.evictions}`
+      : '';
+    return `at ${Math.round(p.x)},${Math.round(p.z)} alt ${Math.round(p.y)}  district: ${kind}${cache}`;
   }
 
   setStats(on: boolean): void {
@@ -806,6 +888,17 @@ export class Game {
     let delta = null;
     if (now !== undefined && this.lastFrameTime !== null) delta = (now - this.lastFrameTime) / 1000;
     if (now !== undefined) this.lastFrameTime = now;
+    const previousProfile = this.adaptive.active;
+    if (
+      delta !== null &&
+      this.adaptive.sample(document.hidden ? 0 : delta, this.maxFps, this.graphics.dynamic)
+    ) {
+      if (previousProfile !== this.adaptive.active) this.applyProfile();
+      else {
+        this.setMaxPixelRatio(this.maxPixelRatio);
+        this.showGraphics();
+      }
+    }
     const k = frameScale(delta);
     delta = k / 60;
     const worldK = k * this.timeScale;
@@ -841,14 +934,17 @@ export class Game {
 
     this.assets.time.value += worldK / 60;
     this.trackCameraVelocity(worldK);
+    if (this.planned) this.planned.switchBudget = 1;
     if (this.generatorCityBlock !== null) this.generatorCityBlock.update(worldK);
     if (this.generatorCityLights !== null) this.generatorCityLights.update(worldK);
     if (this.generatorTraffic !== null) this.generatorTraffic.update(worldK);
 
     // render
 
+    this.planned?.trim(this.instances, profiles[this.adaptive.active].cacheMiB * 1048576);
     this.instances.cull(this.player.camera);
     this.signLights?.update(this.renderer, this.player.camera.position);
+    this.lampLights?.update(this.renderer, this.player.camera.position);
 
     if (this.stats) this.stats.begin();
     this.composer.render();
@@ -888,8 +984,6 @@ export class Game {
         sky: 'sky_night',
         environmentMap: 'env_night',
         cityLights: true,
-        windowLights: true,
-        spotLights: true,
         fog: {
           color: 0x12122a,
           start: 0,
@@ -912,8 +1006,6 @@ export class Game {
         sky: 'sky_day',
         environmentMap: 'env_day',
         cityLights: false,
-        windowLights: false,
-        spotLights: false,
         fog: {
           color: 0xaf6a3b,
           start: -500,
@@ -936,22 +1028,105 @@ export class Game {
     return environments[id];
   }
 
+  private updateDetail() {
+    if (!this.planned) return;
+    const detail = profiles[this.adaptive.active].detail;
+    this.planned.detailScale = detail;
+    this.furniture?.setDetailScale(detail);
+    this.planned.material.facade.detailScale.value = detail;
+  }
+
+  private bindGraphics() {
+    const controls = document.getElementById('graphics')!;
+    controls.addEventListener('click', (event) => event.stopPropagation());
+    controls.addEventListener('wheel', (event) => event.stopPropagation());
+    document.addEventListener('keydown', (event) => {
+      if (event.code !== 'KeyG' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.target instanceof HTMLElement && event.target.closest('.lil-gui')) return;
+      if (!this.blocker.classList.contains('hide')) {
+        hideOverlay();
+        return;
+      }
+      if (this.controls.isLocked) this.controls.unlock();
+      this.showGraphics();
+      showPaused(this.settings.mode);
+    });
+    const select = document.querySelector<HTMLSelectElement>('#quality')!;
+    const dynamic = document.querySelector<HTMLInputElement>('#dynamic')!;
+
+    select.onchange = () => this.chooseQuality(select.value as Quality);
+    dynamic.onchange = () => this.chooseDynamic(dynamic.checked);
+    this.showGraphics();
+  }
+
+  private showGraphics() {
+    document.querySelector<HTMLSelectElement>('#quality')!.value = this.graphics.quality;
+    document.querySelector<HTMLInputElement>('#dynamic')!.checked = this.graphics.dynamic;
+    document.getElementById('graphicsInfo')!.textContent =
+      this.adaptive.active +
+      ' · ' +
+      this.canvas.width +
+      ' × ' +
+      this.canvas.height +
+      ' · ' +
+      (this.maxFps ? this.maxFps + ' FPS cap' : 'uncapped');
+  }
+
+  chooseQuality(quality: Quality) {
+    this.graphics.quality = quality;
+    this.adaptive = new AdaptiveQuality(quality);
+    saveGraphics(this.graphics);
+    this.applyProfile();
+  }
+
+  chooseDynamic(enabled: boolean) {
+    this.graphics.dynamic = enabled;
+    saveGraphics(this.graphics);
+    if (!enabled) {
+      this.adaptive.resetResolution();
+      this.setMaxPixelRatio(this.maxPixelRatio);
+    }
+    this.showGraphics();
+  }
+
+  private applyProfile() {
+    const profile = profiles[this.adaptive.active];
+    this.updateDetail();
+    this.maxFps = userSettings.maxFps ?? profile.fps;
+    this.setMaxPixelRatio(userSettings.maxPixelRatio ?? profile.dpr);
+    this.showGraphics();
+  }
+
   // event listener callbacks
 
   onWindowResize(): void {
     const width = window.innerWidth;
     const height = window.innerHeight;
 
+    if (this.pixelRatio() !== this.renderer.getPixelRatio()) this.setMaxPixelRatio(this.maxPixelRatio);
     this.renderer.setSize(width, height);
     this.composer.setSize(width, height);
     this.updateFxaaResolution();
 
     this.player.onWindowResize();
+    this.showGraphics();
   }
 
   // the device pixel ratio rendered: capped (maxPixelRatio), then scaled
   pixelRatio(): number {
-    return Math.min(window.devicePixelRatio, this.maxPixelRatio) * this.settings.renderScaling;
+    const ratio = Math.min(window.devicePixelRatio, this.maxPixelRatio) * this.settings.renderScaling;
+    const manual = userSettings.maxPixelRatio !== undefined || userSettings.renderScaling !== undefined;
+    return (
+      (manual
+        ? ratio
+        : cappedRatio(
+            this.adaptive.active,
+            window.innerWidth,
+            window.innerHeight,
+            ratio,
+            this.graphics.quality === 'auto',
+          )) * this.adaptive.scale
+    );
   }
 
   // dev panel: change the pixel ratio cap while running
@@ -991,6 +1166,9 @@ export class Game {
   }
   onControlsUnlock(): void {
     this.playerController.enabled = false;
-    if (this.uiOnUnfocus) showPaused(this.settings.mode);
+    if (this.uiOnUnfocus) {
+      this.showGraphics();
+      showPaused(this.settings.mode);
+    }
   }
 }

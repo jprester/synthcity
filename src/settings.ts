@@ -4,6 +4,7 @@
 // Query params (all optional):
 //   seed=<int>              world seed
 //   mode=drive|freeroam
+//   street=1                inspect the city at walking height in freeroam
 //   music=0|1  sfx=0|1
 //   scale=<float>           render scaling
 //   dpr=<float>             highest device pixel ratio rendered (default 1.25; Retina is 2)
@@ -13,12 +14,12 @@
 //   hold=1                  load, then wait for window.__synthcityLaunch() (capture harness)
 //   gui=0|1                 dev tweak panel (default: on under `npm run dev`)
 //   look=cinematic|classic   night treatment (default cinematic)
-//   architecture=next|legacy  procedural SynthCity 2.0 buildings (default) or the original models
+//   look=night|midnight|noir|neon|amber|smog   a Cinematic look (src/rendering/looks.ts; cinematic is night)
 //   rain=0|1|<0..1>         rain intensity (Cinematic Night only; default 0, dry)
 //   fov=<degrees>           vertical field of view (30–70 drive, 30–90 freeroam)
 //   env=night|day           environment (day is the original's unused alternative)
 //   at=<x>,<z>              start position (world units); freeroam also takes
-//   alt=<y> yaw=<deg> pitch=<deg>   height and view direction (yaw 0 looks along -z)
+//   alt=<y> yaw=<deg> pitch=<deg>   height and view direction (yaw 0 looks along +z)
 //   videos=0                video ads hold their first frame (deterministic captures)
 //
 // Architecture lab (SynthCity 2.0 procedural buildings, see docs/ARCHITECTURE_LAB.md):
@@ -32,15 +33,14 @@
 //   debug=role|aperture|emission|room|occupancy   facade debug view
 //   detail=0|1|2            force the window detail level (0 far, 1 mid, 2 near)
 //   occupancy=<0..2> interior=<metres> gain=<float>   facade shading
-//   reference=legacy        an existing city tower at the same spot, for A/B
 
 import type { Seed } from './hash.ts';
+import { LOOK_NAMES, type LookName } from './rendering/looks.ts';
 import { FAMILY_NAMES, type FamilyName } from './generation/buildingFamilies.ts';
 
 export type Mode = 'drive' | 'freeroam';
 export type WindshieldShader = 'simple' | 'advanced';
 export type EnvironmentName = 'night' | 'day';
-export type ArchitectureName = 'next' | 'legacy';
 
 // a start view from ?at=&alt=&yaw=&pitch=
 export interface StartView {
@@ -58,6 +58,7 @@ export const LAB_DEBUG_VIEWS = ['role', 'aperture', 'emission', 'room', 'occupan
 export type LabDebugView = (typeof LAB_DEBUG_VIEWS)[number];
 
 export interface LabSettings {
+  prototype?: 'bastion' | 'exchange';
   family: FamilyName;
   view: LabView;
   floors?: number;
@@ -71,12 +72,12 @@ export interface LabSettings {
   occupancy?: number;
   interiorDepth?: number;
   windowGain?: number;
-  reference?: 'legacy';
 }
 
 export interface UserSettings {
   worldSeed: Seed;
   mode?: Mode;
+  street?: boolean;
   music?: boolean;
   soundFx?: boolean;
   renderScaling?: number;
@@ -86,7 +87,7 @@ export interface UserSettings {
   stats?: boolean;
   hold?: boolean;
   cinematic?: boolean;
-  architecture?: ArchitectureName;
+  look?: LookName; // Cinematic only
   rain?: number;
   fov?: number;
   environment?: EnvironmentName;
@@ -101,7 +102,6 @@ export const curatedWorldSeeds = [9746, 6362, 4217, 5794];
 export const userSettings: UserSettings = {
   worldSeed: curatedWorldSeeds[Math.floor(Math.random() * curatedWorldSeeds.length)],
   cinematic: true,
-  architecture: 'next',
 };
 
 // the value if it is one of the allowed ones
@@ -122,10 +122,9 @@ export function applyQueryParams(search = window.location.search): UserSettings 
   if (windshield) userSettings.windshieldShader = windshield;
   if (q.has('stats')) userSettings.stats = q.get('stats') == '1';
   if (q.has('hold')) userSettings.hold = q.get('hold') == '1';
-  const architecture = oneOf(q.get('architecture'), ['next', 'legacy'] as const);
-  if (architecture) userSettings.architecture = architecture;
-  const look = oneOf(q.get('look'), ['classic', 'cinematic'] as const);
-  if (look) userSettings.cinematic = look === 'cinematic';
+  const look = oneOf(q.get('look'), ['classic', 'cinematic', ...LOOK_NAMES] as const);
+  if (look) userSettings.cinematic = look !== 'classic';
+  if (look && look !== 'classic' && look !== 'cinematic') userSettings.look = look;
   const rain = Number(q.get('rain'));
   if (q.has('rain') && Number.isFinite(rain)) userSettings.rain = Math.max(0, Math.min(1, rain));
   const fov = Number(q.get('fov'));
@@ -144,6 +143,12 @@ export function applyQueryParams(search = window.location.search): UserSettings 
     userSettings.lab = labSettings(q);
     // the lab is inspected on foot by default
     userSettings.mode ??= 'freeroam';
+  } else if (q.get('street') === '1' && mode !== 'drive') {
+    userSettings.mode = 'freeroam';
+    userSettings.street = true;
+    userSettings.fov ??= 68;
+    const view = userSettings.view ?? { x: 1, z: -64, yaw: -14, pitch: -6 };
+    userSettings.view = { ...view, alt: view.alt ?? 1.85 };
   }
   return userSettings;
 }
@@ -159,6 +164,7 @@ export function labSettings(q: URLSearchParams): LabSettings {
   const detail = bounded(q, 'detail', 0, 2);
   const floors = bounded(q, 'floors', 6, 120);
   return {
+    prototype: oneOf(q.get('prototype'), ['bastion', 'exchange'] as const),
     family: oneOf(q.get('family'), FAMILY_NAMES) ?? 'corporate',
     view: oneOf(q.get('labView'), LAB_VIEWS) ?? 'street',
     floors: floors === undefined ? undefined : Math.round(floors),
@@ -172,6 +178,5 @@ export function labSettings(q: URLSearchParams): LabSettings {
     occupancy: bounded(q, 'occupancy', 0, 2),
     interiorDepth: bounded(q, 'interior', 2, 14),
     windowGain: bounded(q, 'gain', 0, 4),
-    reference: q.get('reference') === 'legacy' ? 'legacy' : undefined,
   };
 }

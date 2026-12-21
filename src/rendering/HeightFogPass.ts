@@ -5,14 +5,16 @@ import {
   RGBAFormat,
   ShaderMaterial,
   Vector2,
+  Vector3,
   UnsignedByteType,
   WebGLRenderTarget,
   HalfFloatType,
   RepeatWrapping,
 } from 'three';
-import type { PerspectiveCamera, WebGLRenderer } from 'three';
+import type { Fog, PerspectiveCamera, WebGLRenderer } from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { SIGN_LIGHT_GLSL, signLightUniforms } from './signLight.ts';
+import { DISTRICT_GLOW_GLSL, DistrictGlow } from './districtGlow.ts';
 import { skylineWeather, hazeWeather, HAZE_CELL_SIZE } from '../generation/atmosphere.ts';
 import { mistNoise, rainWind } from '../generation/weather.ts';
 import { districtKindAt } from '../generation/districts.ts';
@@ -28,12 +30,27 @@ const SIGN_REACH = 260;
 const SIGN_STEPS = 12;
 const SIGN_HAZE_MAX = '0.035'; // the brightest the glow gets (linear)
 
+// The districts' light in the low haze (districtGlow.ts): its brightness per
+// unit of air, the most it gets, how high it reaches and how far it is summed.
+const GLOW_HAZE = 0.0014;
+const GLOW_HAZE_MAX = '0.11';
+const GLOW_TOP = 240;
+const GLOW_REACH = 1900;
+const GLOW_STEPS = 12;
+
+// The night sky (Cinematic): the fog colour at the horizon falls to this share
+// of itself at ZENITH (the view direction's y), over the sky and over the fog
+// in front of tall towers alike, so far silhouettes still melt into it.
+const SKY_TOP = 0.14;
+const SKY_ZENITH = '0.5';
+
 // Integrate two height bands along the view ray, stopping at scene depth.
 // A small, world-aligned weather texture supplies seeded cloud banks.
 // Calculate haze at half resolution, then upsample against full scene depth
 // to preserve sharp silhouettes. No alpha-sorted meshes or new point lights.
 export class HeightFogPass extends Pass {
   density = 1;
+  fog: Fog | null = null; // the scene's fog, whose colour is also the sky's (Cinematic)
   readonly data = new Uint8Array(GRID_SIZE * GRID_SIZE * 4);
   readonly weather = new DataTexture(this.data, GRID_SIZE, GRID_SIZE, RGBAFormat, UnsignedByteType);
   readonly material: ShaderMaterial;
@@ -43,6 +60,7 @@ export class HeightFogPass extends Pass {
   // (signLight.ts), at the haze's half resolution
   readonly signHaze: ShaderMaterial | null = null;
   readonly signTarget: WebGLRenderTarget | null = null;
+  readonly glow: DistrictGlow | null = null; // the districts' light, in the same target
   readonly quad: FullScreenQuad;
   originX = Infinity;
   originZ = Infinity;
@@ -190,6 +208,7 @@ export class HeightFogPass extends Pass {
         }`,
     });
     if (cinematic) {
+      this.glow = new DistrictGlow(seed, noise);
       this.signTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
       this.signHaze = new ShaderMaterial({
         depthTest: false,
@@ -199,6 +218,8 @@ export class HeightFogPass extends Pass {
           inverseProjection: { value: camera.projectionMatrixInverse },
           cameraWorld: { value: camera.matrixWorld },
           strength: { value: SIGN_HAZE },
+          glowStrength: { value: GLOW_HAZE },
+          uGlow: { value: this.glow.texture },
           ...signLightUniforms,
         },
         vertexShader: this.material.vertexShader,
@@ -206,8 +227,33 @@ export class HeightFogPass extends Pass {
           varying vec2 vUv;
           uniform sampler2D tDepth;
           uniform mat4 inverseProjection, cameraWorld;
-          uniform float strength;
+          uniform float strength, glowStrength;
           ${SIGN_LIGHT_GLSL}
+          ${DISTRICT_GLOW_GLSL}
+          // The districts' light along the part of the ray in the low haze.
+          vec3 cityGlow(vec3 start, vec3 dir, float len) {
+            float a = 0., b = min(len, ${GLOW_REACH.toFixed(1)});
+            if (start.y > ${GLOW_TOP.toFixed(1)}) {
+              if (dir.y >= -1e-3) return vec3(0.);
+              a = (${GLOW_TOP.toFixed(1)} - start.y) / dir.y;
+            } else if (dir.y > 1e-3) b = min(b, (${GLOW_TOP.toFixed(1)} - start.y) / dir.y);
+            if (b <= a) return vec3(0.);
+            vec3 sum = vec3(0.);
+            for (int i = 0; i < ${GLOW_STEPS}; i++) {
+              float u = (float(i) + .5) / ${GLOW_STEPS}.;
+              // from inside the haze the steps grow with distance
+              float t = a > 0. ? mix(a, b, u) : b * u * u;
+              float dt = (b - a) * (a > 0. ? 1. : 2. * u) / ${GLOW_STEPS}.;
+              vec3 q = start + dir * t;
+              // It builds up over distance, so the air close by stays clear, and
+              // reaches higher far off, so it has no hard edge at the horizon.
+              float near = smoothstep(80., 600., t);
+              float top = 1. - smoothstep(.3, 1., q.y / ${GLOW_TOP.toFixed(1)});
+              sum += districtGlow(q.xz) * near * top * exp(-max(q.y, 0.) / (26. + .035 * t) - t / 1000.) * dt;
+            }
+            sum *= glowStrength;
+            return sum / (1. + max(sum.r, max(sum.g, sum.b)) / ${GLOW_HAZE_MAX});
+          }
           // Sum the sign light along the view ray, up to the first surface
           // and SIGN_REACH out: steps grow with distance (near glows fill
           // more of the screen), fixed along the ray, so nothing crawls.
@@ -234,7 +280,8 @@ export class HeightFogPass extends Pass {
             // Saturate: next to a big screen the air glows, but never as
             // a sheet over the sky (keeps the hue: scaled by the brightest).
             vec3 glow = sum * strength;
-            gl_FragColor = vec4(glow / (1. + max(glow.r, max(glow.g, glow.b)) / ${SIGN_HAZE_MAX}), 1.);
+            glow /= 1. + max(glow.r, max(glow.g, glow.b)) / ${SIGN_HAZE_MAX};
+            gl_FragColor = vec4(glow + cityGlow(start, dir, len), 1.);
           }`,
       });
     }
@@ -250,6 +297,12 @@ export class HeightFogPass extends Pass {
         inverseProjection: { value: camera.projectionMatrixInverse },
         fogSize: { value: new Vector2(1, 1) },
         hazeColor: { value: new Color(0x494360) },
+        cameraWorld: { value: camera.matrixWorld },
+        skyColor: { value: new Color(0) },
+        skyFog: { value: new Vector2(0, 1) }, // the scene fog's near and far
+        skyTop: { value: SKY_TOP },
+        airBase: { value: new Vector3() }, // the looks set these (looks.ts)
+        airGlow: { value: new Vector3() },
       },
       vertexShader: this.material.vertexShader,
       fragmentShader: `
@@ -257,7 +310,11 @@ export class HeightFogPass extends Pass {
         uniform sampler2D tDiffuse, tDepth, tFog, tSign;
         uniform mat4 inverseProjection;
         uniform vec2 fogSize;
-        uniform vec3 hazeColor;
+        uniform vec3 hazeColor, skyColor;
+        uniform mat4 cameraWorld;
+        uniform float skyTop;
+        uniform vec3 airBase, airGlow;
+        uniform vec2 skyFog;
         void main() {
           vec4 scene = texture2D(tDiffuse, vUv);
           float depth = texture2D(tDepth, vUv).r;
@@ -276,8 +333,12 @@ export class HeightFogPass extends Pass {
           weights /= 1.0 + abs(vec4(a.y, b.y, c.y, d.y) - distanceToSurface) * 1200.0;
           float alpha = dot(vec4(a.x, b.x, c.x, d.x), weights) / dot(weights, vec4(1.0));
           #ifdef CINEMATIC
+            // Take the fog's light back out where the sky is darker.
+            float up = normalize(mat3(cameraWorld) * view.xyz).y;
+            float fogged = depth >= 1. ? 1. : clamp((-view.z / view.w - skyFog.x) / (skyFog.y - skyFog.x), 0., 1.);
+            scene.rgb = max(scene.rgb - skyColor * fogged * (1. - skyTop) * smoothstep(-.02, ${SKY_ZENITH}, up), 0.);
             float glow = dot(vec4(a.b,b.b,c.b,d.b), weights) / dot(weights,vec4(1.));
-            vec3 air = vec3(.002,.005,.009) + glow * vec3(.018,.056,.11);
+            vec3 air = airBase + glow * airGlow;
             // the signs' light in the air in front of the surface (same
             // depth-aware upsampling as the haze)
             vec3 signs = (texture2D(tSign, uv).rgb * weights.x + texture2D(tSign, uv + vec2(stepUv.x, 0.0)).rgb * weights.y
@@ -330,6 +391,7 @@ export class HeightFogPass extends Pass {
     readBuffer: WebGLRenderTarget,
   ): void {
     this.updateWeather();
+    this.glow?.update(this.camera.position);
     this.material.uniforms.tDepth.value = readBuffer.depthTexture;
     this.material.uniforms.density.value = this.density;
     if (this.rain) {
@@ -348,6 +410,10 @@ export class HeightFogPass extends Pass {
       renderer.setRenderTarget(this.signTarget);
       this.quad.render(renderer);
     }
+    if (this.fog) {
+      this.composite.uniforms.skyColor.value.copy(this.fog.color);
+      this.composite.uniforms.skyFog.value.set(this.fog.near, this.fog.far);
+    }
     this.composite.uniforms.tDiffuse.value = readBuffer.texture;
     this.composite.uniforms.tDepth.value = readBuffer.depthTexture;
     this.quad.material = this.composite;
@@ -362,6 +428,7 @@ export class HeightFogPass extends Pass {
     this.composite.dispose();
     this.target.dispose();
     this.signHaze?.dispose();
+    this.glow?.dispose();
     this.signTarget?.dispose();
     this.quad.dispose();
   }

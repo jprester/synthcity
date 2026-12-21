@@ -1,6 +1,11 @@
 import { hashFloat, type Seed } from '../hash.ts';
 import { CELL_SIZE, ROAD_WIDTH } from './world.ts';
 
+// The asphalt occupies 20 m of the 24 m right of way. Sidewalks extend
+// into the remaining 2 m on either side.
+export const ROAD_HALF = 10;
+export const STREET_HEIGHT = 0.08;
+
 export interface RoadSegment {
   x: number;
   z: number;

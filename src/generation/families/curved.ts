@@ -33,7 +33,8 @@ export function planCurved(ctx: PlanContext) {
   const radius = Math.min(width, depth) * (ctx.narrow ? 0.235 : 0.29);
   const a = mall ? width * 0.41 : radius;
   const b = mall ? depth * 0.3 : radius;
-  const groups = mall ? Math.min(5, Math.floor(count / 2)) : 3;
+  const bare = ctx.overrides.towerBase; // the podium alone
+  const groups = bare ? 0 : mall ? Math.min(5, Math.floor(count / 2)) : 3;
   let top = podium;
   for (let i = 0; i < groups; i++) {
     const n = Math.floor((count * (i + 1)) / groups) - Math.floor((count * i) / groups);
@@ -66,7 +67,7 @@ export function planCurved(ctx: PlanContext) {
   // A screened penthouse behind the parapet and a pair of roof aerials.
   const deck = inset(top.rect, b * 0.32);
   const house = rect(a * 0.28, b * 0.23);
-  solid({ ...house, y0: top.y1, y1: top.y1 + 6, role: 'louver', top: 'roof', tag: 'penthouse' });
+  if (!bare) solid({ ...house, y0: top.y1, y1: top.y1 + 6, role: 'louver', top: 'roof', tag: 'penthouse' });
   for (const side of [-1, 1]) {
     const x = side * 8;
     solid({
@@ -90,6 +91,12 @@ export function planCurved(ctx: PlanContext) {
     role: 'lamp',
     tag: 'marquee',
   });
+  if (bare) {
+    plan.decks.push({ tier: podium.id, rect: base, y: podium.y1 });
+    ctx.parapet(base, podium.y1, 1.2, [true, true, true, true]);
+    finishBounds(plan);
+    return plan;
+  }
   plan.decks.push({ tier: top.id, rect: deck, y: top.y1 });
   ctx.placePlant(inset(deck, 2), top.y1, 38, 0, [house]);
   for (const side of [-1, 1]) {

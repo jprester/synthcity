@@ -3,8 +3,10 @@
 // over a row of shops. Stacked, asymmetric balcony columns with perforated or
 // railed fronts, curtains, plants and ochre shutters; slab edges, AC units
 // and drainpipes; an occasional planted sky terrace; water tanks, an access
-// room and a small garden on the roofs, a mast on the core.
+// room and a small garden on the roofs, a mast on the core. In the city,
+// lower apartment buildings occupy the rear half of the podium.
 
+import { podiumWings } from './infill.ts';
 import { intRange, lerpRange, weighted, type SurfaceRole } from '../buildingFamilies.ts';
 import {
   FACES,
@@ -147,7 +149,9 @@ export function planResidential(ctx: PlanContext): BuildingPlan {
   }
   for (const { tier, inner } of sections) {
     for (const face of FACES) {
-      if (face === inner) {
+      // the wall towards the core and the other slab: blank only where they
+      // hide it, not on the tall slab's floors above its twin
+      if (face === inner && tier.firstFloor + tier.floors <= shortTop + 1) {
         addWall(tier, face, 'concrete');
         continue;
       }
@@ -177,7 +181,7 @@ export function planResidential(ctx: PlanContext): BuildingPlan {
       'roof',
     );
     box(
-      'lamp',
+      'canopy',
       'shop-light',
       { x0: podium.x0 + 2.4, x1: podium.x1 - 2.4, z0: podium.z1 + 2, z1: podium.z1 + 2.25 },
       y - 0.06,
@@ -340,6 +344,15 @@ export function planResidential(ctx: PlanContext): BuildingPlan {
     }
   }
 
+  // The main pair stands along the shop frontage. Build the rear terrace
+  // as a lower group, leaving daylight between it and the main slabs.
+  if (overrides.denseBlock)
+    podiumWings(
+      ctx,
+      { ...podium, z1: Math.min(slabA.z0, slabB.z0) - 7 },
+      shaftStart,
+      Math.min(14, Math.round(F * 0.57)),
+    );
   /*----- roofs -----*/
 
   plan.decks.push({ tier: (podiumTier ?? shops).id, rect: podium, y: podiumTop });

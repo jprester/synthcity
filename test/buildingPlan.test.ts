@@ -218,6 +218,7 @@ describe('generateBuildingPlan', { timeout: 30_000 }, () => {
         for (let j = i + 1; j < plant.length; j++) {
           const a = plant[i],
             b = plant[j];
+          if (a.y1 <= b.y0 || b.y1 <= a.y0) continue; // a terrace under an overhang
           expect(a.x1 <= b.x0 || b.x1 <= a.x0 || a.z1 <= b.z0 || b.z1 <= a.z0).toBe(true);
         }
         for (const beacon of p.beacons) {
@@ -239,6 +240,50 @@ describe('generateBuildingPlan', { timeout: 30_000 }, () => {
         expect(red.x1).toBeLessThanOrEqual(core.rect.x1 + EPS);
       }
     }
+  });
+
+  it('furnishes the roofs clear of the walls that rise past them, some lit', () => {
+    let lit = 0;
+    for (const p of plans()) {
+      const items = p.solids.filter((s) => s.tag.startsWith('roof-'));
+      for (const s of items) {
+        // nothing sticks into a tier
+        const hit = p.tiers.find(
+          (t) =>
+            s.x1 > t.rect.x0 + EPS &&
+            s.x0 < t.rect.x1 - EPS &&
+            s.z1 > t.rect.z0 + EPS &&
+            s.z0 < t.rect.z1 - EPS &&
+            s.y1 > t.y0 + EPS &&
+            s.y0 < t.y1 - EPS,
+        );
+        expect(hit, `${p.family} ${s.tag}`).toBeUndefined();
+      }
+      if (p.lights.length) lit++;
+      for (const l of p.lights) {
+        expect([l.x, l.y, l.z, l.radius, ...l.color].every(Number.isFinite)).toBe(true);
+        expect(Math.abs(l.x)).toBeLessThan(p.lot.width / 2 + 2);
+        expect(Math.abs(l.z)).toBeLessThan(p.lot.depth / 2 + 2);
+      }
+    }
+    expect(lit).toBeGreaterThan(plans().length / 2);
+  });
+
+  it('lets steam off some roofs, from above the deck and within the lot', () => {
+    const all = plans();
+    for (const p of all) {
+      for (const s of p.plumes) {
+        expect([s.x, s.y, s.z].every(Number.isFinite)).toBe(true);
+        expect(s.strength).toBeGreaterThan(0);
+        expect(s.strength).toBeLessThanOrEqual(1);
+        expect(Math.abs(s.x)).toBeLessThan(p.lot.width / 2 + 2);
+        expect(Math.abs(s.z)).toBeLessThan(p.lot.depth / 2 + 2);
+        expect(s.y).toBeGreaterThan(5);
+      }
+    }
+    const steaming = all.filter((p) => p.plumes.length).length;
+    expect(steaming).toBeGreaterThan(0);
+    expect(steaming).toBeLessThan(all.length);
   });
 
   it('reserves sign areas on opaque walls only', () => {
@@ -263,6 +308,10 @@ describe('buildBuildingGeometry', () => {
         const normal = g.getAttribute('normal');
         const role = g.getAttribute('aRole');
         const index = g.getIndex()!;
+        expect(role.array).toBeInstanceOf(Uint8Array);
+        expect(role.normalized).toBe(false);
+        expect(Math.max(...Object.values(ROLES))).toBeLessThan(256);
+        if (pos.count < 65536) expect(index.array).toBeInstanceOf(Uint16Array);
         for (const name of ['position', 'normal', 'aUv', 'aGrid', 'aZone', 'aWin', 'aStyle']) {
           const a = g.getAttribute(name).array as Float32Array;
           expect(a.every(Number.isFinite)).toBe(true);

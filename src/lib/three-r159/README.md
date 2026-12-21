@@ -1,7 +1,9 @@
 # three.js r159 post-processing
 
-These files are copied from three.js r159. Only their import paths have been
-changed.
+These files are copied from three.js r159. Imports use the current package paths.
+The local bloom pass omits depth attachments on its color-only pyramid
+and schedules both screen draws together after the blur. The original
+shader math and blending are retained.
 
 - `UnrealBloomPass.js`: r186 changed the blur kernel (three.js #31528). The old
   kernel truncated its Gaussian at ±1σ without renormalizing, so each blur

@@ -1,4 +1,5 @@
 import {
+  Box3,
   InstancedMesh,
   InstancedBufferAttribute,
   InstancedInterleavedBuffer,
@@ -14,6 +15,7 @@ import type { InstanceHandle, SceneLike } from './WorldContext.ts';
 export interface PoolHandle extends InstanceHandle {
   batch: Batch | null;
   index: number;
+  bounds?: Box3;
 }
 
 const INITIAL_CAPACITY = 64;
@@ -40,6 +42,7 @@ export const DATA_SIZE = 4 * INSTANCE_DATA.length;
 // the InstancedMesh.
 export class InstancePool {
   scene: SceneLike;
+  idleVersion = 0; // lets an over-budget cache sleep until a batch becomes unused
   batches = new Map<BufferGeometry, Map<Material, Batch>>();
 
   constructor(scene: SceneLike) {
@@ -66,6 +69,7 @@ export class InstancePool {
     const h = handle as PoolHandle;
     if (!h.batch) throw new Error('InstancePool: instance already removed');
     h.batch.brightness[h.index] = brightness;
+    h.batch.dirty = true;
   }
 
   // Replaces an instance's per-instance data from offset on (takes effect at
@@ -74,12 +78,29 @@ export class InstancePool {
     const h = handle as PoolHandle;
     if (!h.batch) throw new Error('InstancePool: instance already removed');
     h.batch.data.set(data, h.index * DATA_SIZE + offset);
+    h.batch.dirty = true;
   }
 
   remove(handle: InstanceHandle): void {
     const h = handle as PoolHandle;
     if (!h.batch) throw new Error('InstancePool: instance already removed');
-    h.batch.remove(h);
+    const batch = h.batch;
+    batch.remove(h);
+    if (!batch.handles.length) this.idleVersion++;
+  }
+
+  // Visibility alone is insufficient: a streamed building behind the camera
+  // still owns its slot. Only the caller owns the geometry and material.
+  releaseUnused(geometry: BufferGeometry): boolean {
+    const batches = this.batches.get(geometry);
+    if (!batches) return true;
+    for (const batch of batches.values()) if (batch.handles.length) return false;
+    for (const batch of batches.values()) {
+      this.scene.remove(batch.mesh);
+      batch.mesh.dispose();
+    }
+    this.batches.delete(geometry);
+    return true;
   }
 
   // Call once per frame before rendering with the camera being rendered.
@@ -107,6 +128,10 @@ export class Batch {
   geometry: BufferGeometry;
   material: Material;
   handles: PoolHandle[] = [];
+  // Compare handle identity, not slot index: removal can swap the last
+  // instance into a previously visible slot between frames.
+  private visible: PoolHandle[] = [];
+  dirty = true;
   capacity = 0;
   matrices = new Float32Array(0); // every instance, 16 per slot
   spheres = new Float64Array(0); // world bounding sphere, 4 per slot
@@ -138,6 +163,7 @@ export class Batch {
     data.set(this.data);
     this.data = data;
     this.capacity = capacity;
+    this.dirty = true;
     if (this.hasData) this.attachData();
 
     const mesh = new InstancedMesh(this.geometry, this.material, capacity);
@@ -183,6 +209,8 @@ export class Batch {
       this.mesh.instanceColor.setUsage(DynamicDrawUsage);
     }
     const handle: PoolHandle = { batch: this, index: this.handles.length };
+    const box = this.geometry.userData.cullBox as Box3 | undefined;
+    if (box) handle.bounds = box.clone().applyMatrix4(matrix);
     this.handles.push(handle);
     matrix.toArray(this.matrices, handle.index * 16);
     this.brightness[handle.index] = brightness ?? 1;
@@ -218,19 +246,30 @@ export class Batch {
       : null;
     const packed = dataBuffer?.array as Float32Array | undefined;
     let count = 0;
+    let changed = this.dirty;
     for (let i = 0; i < this.handles.length; i++) {
       const s = i * 4;
       _sphere.center.set(this.spheres[s], this.spheres[s + 1], this.spheres[s + 2]);
       _sphere.radius = this.spheres[s + 3];
       if (!frustum.intersectsSphere(_sphere)) continue;
+      const handle = this.handles[i];
+      if (handle.bounds && !frustum.intersectsBox(handle.bounds)) continue;
+      if (!this.dirty && this.visible[count] === handle) {
+        count++;
+        continue;
+      }
+      changed = true;
+      this.visible[count] = handle;
       out.set(this.matrices.subarray(i * 16, i * 16 + 16), count * 16);
       if (colors) colors.fill(this.brightness[i], count * 3, count * 3 + 3);
       if (packed) packed.set(this.data.subarray(i * DATA_SIZE, (i + 1) * DATA_SIZE), count * DATA_SIZE);
       count++;
     }
+    this.visible.length = count;
+    this.dirty = false;
     this.mesh.count = count;
     this.mesh.visible = count > 0;
-    if (count > 0) {
+    if (count > 0 && changed) {
       this.mesh.instanceMatrix.needsUpdate = true;
       if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
       if (dataBuffer) dataBuffer.needsUpdate = true;

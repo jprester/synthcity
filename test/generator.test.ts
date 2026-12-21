@@ -184,3 +184,27 @@ describe('Generator', () => {
     });
   });
 });
+
+it('yields a streaming row after an expensive spawn without delaying teleports', () => {
+  const camera = { position: { x: 0, z: 0 } };
+  const { Item, log } = makeSpawn();
+  const gen = new Generator({
+    camera,
+    cell_size: 10,
+    cell_count: 8,
+    spawn_obj: Item,
+    spawn_budget: 3,
+    yieldAfterSpawn: () => true,
+  });
+  const initial = log.created;
+  camera.position.z = 10;
+  gen.update();
+  expect(log.created).toBe(initial + 1);
+  expect(gen.pending).toBe(true);
+  for (let i = 0; i < 10; i++) gen.update();
+  expect(gen.pending).toBe(false);
+  camera.position.z = 1000;
+  gen.update();
+  expect(gen.pending).toBe(false);
+  expect(gridKeys(gen)).toHaveLength(initial);
+});

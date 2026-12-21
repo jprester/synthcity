@@ -158,6 +158,7 @@ export interface Cylinder {
   r1: number; // radius at the end
   sides: number;
   open?: boolean; // the end is open (a stack): draw the inner wall and a dark floor
+  dish?: boolean; // a thin bowl: the end is open and the inside follows the outside
   inner?: SurfaceRole; // role of the inside of an open end (default louver)
   detail?: number;
 }
@@ -189,6 +190,25 @@ export interface Beacon {
   phase: number;
 }
 
+// Light a lamp throws on the surfaces around it (plan space; painted into the
+// sign light map, src/rendering/signLight.ts).
+export interface PlanLight {
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  color: [number, number, number]; // linear, scaled by its strength
+  deck: Rect; // the roof it lights, and nothing beyond
+}
+
+// Steam or smoke rising from a roof (drawn by src/rendering/plumes.ts).
+export interface PlanPlume {
+  x: number;
+  y: number;
+  z: number;
+  strength: number; // 0 (a wisp from a vent) to 1 (a cooling stack)
+}
+
 // A wall area reserved for a sign (opaque, never on glass).
 export interface SignArea {
   face: Face;
@@ -208,7 +228,13 @@ export interface Bounds {
   z1: number;
 }
 
+// Towers stay this far inside their block: in front of it stand the planned
+// building's street fronts (about 52 from the centre).
+export const TOWER_LIMIT = 44;
+
 export interface PlanOverrides {
+  towerBase?: boolean; // the low base of towers: a flat deck within TOWER_LIMIT
+  denseBlock?: boolean; // full-size city lot, as opposed to a standalone lab model
   floors?: number; // floors above the podium
   bayPitch?: number;
   recess?: number;
@@ -247,9 +273,13 @@ export interface BuildingPlan {
   prisms: Prism[];
   decks: RoofDeck[];
   beacons: Beacon[];
+  lights: PlanLight[];
+  plumes: PlanPlume[];
+  height: number; // top of the bounds before the rooftop equipment (roofscape.ts)
   signs: SignArea[];
   colliders: Bounds[];
   entrance: { face: Face; u: number; width: number; height: number };
+  core?: Rect; // a tower base's deck, kept clear for the towers
 }
 
 export interface BayFit {
@@ -426,11 +456,16 @@ export function createPlanContext(input: PlanInput): PlanContext {
     prisms: [],
     decks: [],
     beacons: [],
+    lights: [],
+    plumes: [],
+    height: 0,
     signs: [],
     colliders: [],
     entrance: { face: 0 as Face, u: 0, width: 0, height: 0 },
   };
   if (plan.palette >= PALETTES.length) plan.palette = 0;
+  if (overrides.towerBase)
+    plan.core = { x0: -TOWER_LIMIT, x1: TOWER_LIMIT, z0: -TOWER_LIMIT, z1: TOWER_LIMIT };
   const pier = lerpRange(spec.pier, h('pier'));
   const solid = (s: Solid) => plan.solids.push(s);
 
@@ -546,7 +581,35 @@ export function createPlanContext(input: PlanInput): PlanContext {
       [r.x0, r.x0 + t, r.z0, r.z1],
     ];
     boxes.forEach(([x0, x1, z0, z1], side) => {
-      if (sides[side]) solid({ role, tag, x0, x1, y0, y1: y0 + height, z0, z1, top: 'frame' });
+      if (!sides[side]) return;
+      const alongX = side % 2 === 0;
+      // no parapet where a wall already rises from this edge: its face would
+      // lie in the wall's plane and the two would fight in the depth buffer
+      let open: [number, number][] = [alongX ? [x0, x1] : [z0, z1]];
+      for (const { rect: q, y0: from, y1: to, radius } of plan.tiers) {
+        if (radius || from > y0 + 0.01 || to < y0 + 0.01) continue;
+        const gap = [r.z1 - q.z1, r.x1 - q.x1, q.z0 - r.z0, q.x0 - r.x0][side];
+        if (Math.abs(gap) > 0.01) continue;
+        const [a, b] = alongX ? [q.x0, q.x1] : [q.z0, q.z1];
+        open = open.flatMap(([u, v]): [number, number][] =>
+          b <= u || a >= v
+            ? [[u, v]]
+            : [
+                [u, a],
+                [b, v],
+              ],
+        );
+      }
+      for (const [u, v] of open)
+        if (v - u > 0.05)
+          solid({
+            role,
+            tag,
+            ...(alongX ? { x0: u, x1: v, z0, z1 } : { x0, x1, z0: u, z1: v }),
+            y0,
+            y1: y0 + height,
+            top: 'frame',
+          });
     });
   };
   // a band round the outside of r, out metres proud, from y0 to y1. Only a

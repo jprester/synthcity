@@ -8,10 +8,8 @@
 // and no cells need recycling.
 
 import { hashFloat, hashRandom, type Seed } from '../hash.ts';
-import { landmarkAt } from './architecture.ts';
 import { roadsAt } from './roads.ts';
 import type { DistrictKind } from './districts.ts';
-import { NEIGHBOURHOOD_SIZE } from './districts.ts';
 import { CELL_SIZE, ROAD_WIDTH } from './world.ts';
 
 export interface RainLayer {
@@ -82,9 +80,10 @@ export interface Shelter {
 
 const EXPRESS_HALF_WIDTH = 7.8 + 1; // deck half width plus the largest bend
 
-// Expressway decks within `radius` of (x, z), as strips along their axis.
+// Everything that shelters the street within `radius` of (x, z): the
+// expressway decks, as strips along their axis.
 // Mirrors roadsAt: one line per group of six streets and axis.
-function expressways(seed: Seed, x: number, z: number, radius: number): Shelter[] {
+export function sheltersNear(seed: Seed, x: number, z: number, radius: number): Shelter[] {
   const shelters: Shelter[] = [];
   for (const east of [false, true]) {
     const axis = east ? 'east' : 'south';
@@ -105,59 +104,6 @@ function expressways(seed: Seed, x: number, z: number, radius: number): Shelter[
       );
     }
   }
-  return shelters;
-}
-
-// Skybridges between landmark lots (the 'span' structure: 16 wide and
-// 112 long, centred over the street between the two lots).
-function skybridges(
-  seed: Seed,
-  x: number,
-  z: number,
-  radius: number,
-  districtAt: (x: number, z: number) => DistrictKind,
-): Shelter[] {
-  const shelters: Shelter[] = [];
-  const n0x = Math.floor((x - radius) / NEIGHBOURHOOD_SIZE) * NEIGHBOURHOOD_SIZE;
-  const n0z = Math.floor((z - radius) / NEIGHBOURHOOD_SIZE) * NEIGHBOURHOOD_SIZE;
-  for (let u = n0x; u <= x + radius; u += NEIGHBOURHOOD_SIZE) {
-    for (let v = n0z; v <= z + radius; v += NEIGHBOURHOOD_SIZE) {
-      // Only the first lot owns spans. Scan the neighbourhood's lots for it.
-      const district = districtAt(u, v);
-      if (district === 'mixed') continue;
-      for (let cx = u; cx < u + NEIGHBOURHOOD_SIZE; cx += CELL_SIZE) {
-        for (let cz = v; cz < v + NEIGHBOURHOOD_SIZE; cz += CELL_SIZE) {
-          for (const p of landmarkAt(seed, cx, cz, district)) {
-            if (p.model !== 'span') continue;
-            const sx = Math.sin(p.yaw),
-              sz = Math.cos(p.yaw);
-            const along = Math.abs(sx) > 0.5;
-            shelters.push({
-              cx: p.x + sx * (CELL_SIZE / 2),
-              cz: p.z + sz * (CELL_SIZE / 2),
-              hx: along ? 56 : 8,
-              hz: along ? 8 : 56,
-              top: p.y + 5,
-            });
-          }
-        }
-      }
-    }
-  }
-  return shelters.filter((s) => Math.abs(s.cx - x) < radius + s.hx && Math.abs(s.cz - z) < radius + s.hz);
-}
-
-// Everything that shelters the street within `radius` of (x, z). Only
-// Cinematic Night has decks and skybridges, so pass districtAt only there.
-export function sheltersNear(
-  seed: Seed,
-  x: number,
-  z: number,
-  radius: number,
-  districtAt?: (x: number, z: number) => DistrictKind,
-): Shelter[] {
-  const shelters = expressways(seed, x, z, radius);
-  if (districtAt) shelters.push(...skybridges(seed, x, z, radius, districtAt));
   return shelters;
 }
 
