@@ -76,8 +76,13 @@ class Car {
 
       this.mesh.position.set(this.x, this.alt + this.alt_offset, this.z);
 
-      // turn around when too far from the player
-      if (this.mesh.position.distanceTo(this.context.player.body.position) > this.reverseDistance) {
+      // Turn around when too far past the player, measured along the car's own
+      // road: right after a turn that distance is negative. With the straight
+      // distance, a car still too far after turning (a fast player, or one
+      // high above) turned every frame.
+      const { x, z } = this.context.player.body.position;
+      const past = ((this.x - x) * this.v.x + (this.z - z) * this.v.y) / this.v.length();
+      if (past > this.reverseDistance) {
         this.v.multiplyScalar(-1);
         this.mesh.rotateY(Math.PI); // and fly nose first
       }
