@@ -22,13 +22,13 @@ describe('procedural visual details', () => {
     expect(blockGlow('9746', 608, -608, 'neon')).toEqual(blockGlow(9746, 608, -608, 'neon'));
   });
 
-  it.each([false, true])('anchors weather across crossings and teleports (cinematic=%s)', (cinematic) => {
+  it('anchors weather across crossings and teleports', () => {
     const camera = new PerspectiveCamera(80, 1, 1, 2800);
-    const pass = new HeightFogPass(camera, 9746, createDistrictNoise(9746), cinematic);
+    const pass = new HeightFogPass(camera, 9746, createDistrictNoise(9746));
     pass.updateWeather();
     const before = pass.data.slice();
-    expect(before[2] > 0).toBe(cinematic);
-    expect(before[3] < 255).toBe(cinematic);
+    expect(before[2] > 0).toBe(true);
+    expect(before[3] < 255).toBe(true);
     camera.position.x = HAZE_CELL_SIZE;
     pass.updateWeather();
     for (let z = 0; z < 16; z++) {

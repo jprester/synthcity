@@ -17,7 +17,6 @@ function setup() {
     },
     texture,
     { value: 0 },
-    true,
   );
   const scene = new Scene();
   const pool = new InstancePool(scene);

@@ -30,7 +30,7 @@ Changes in the panel remain temporary.
 
 An aerial view for manual review:
 
-`/?seed=9746&mode=freeroam&music=0&sfx=0&at=0,0&alt=1400&yaw=20&pitch=-48&gui=1`
+`/?seed=9746&mode=freeroam&at=0,0&alt=1400&yaw=20&pitch=-48&gui=1`
 
 Validation covers deterministic generation, weather after teleports, emission
 after instance swaps/culling, rooftop collisions/removal and high-altitude
@@ -54,8 +54,8 @@ adjust **Simulation → vertical FOV** in the dev panel. The range is 30–90°
 in freeroam and 30–70° in drive.
 
 To reproduce the downtown comparison, run `npm run dev` and open
-[Classic](http://localhost:5173/?seed=9746&mode=freeroam&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&look=classic&music=0&sfx=0&gui=0)
-or [Cinematic](http://localhost:5173/?seed=9746&mode=freeroam&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&music=0&sfx=0&gui=0).
+[Classic](http://localhost:5173/?seed=9746&mode=freeroam&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&look=classic&gui=0)
+or [Cinematic](http://localhost:5173/?seed=9746&mode=freeroam&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&gui=0).
 Use `gui=1` for live contrast, saturation, highlights and haze controls.
 The launch folder switches looks on reload.
 
@@ -77,8 +77,8 @@ and downtown views as well as a moving cockpit frame.
 
 ## Cinematic streets and expressways
 
-[Ground traffic](http://localhost:5173/?mode=freeroam&seed=4217&at=-12,-62&alt=16&yaw=0&pitch=-14&fov=62&music=0&sfx=0&gui=0)
-and [stacked highways](http://localhost:5173/?mode=freeroam&seed=9746&at=-12,-406&alt=36&yaw=0&pitch=-21&fov=58&music=0&sfx=0&gui=0)
+[Ground traffic](http://localhost:5173/?mode=freeroam&seed=4217&at=-12,-62&alt=16&yaw=0&pitch=-14&fov=62&gui=0)
+and [stacked highways](http://localhost:5173/?mode=freeroam&seed=9746&at=-12,-406&alt=36&yaw=0&pitch=-21&fov=58&gui=0)
 show the street system with the dev server running.
 
 - `src/generation/roads.ts` selects a through route in each group of six
@@ -103,13 +103,13 @@ Rain is opt-in and part of Cinematic Night: add `rain=1` (or a fraction such
 as `rain=0.4`) to a link, or set it in the tweak panel.
 Dry views are unchanged.
 
-| View                                                                                                                              | What to look for                                                 |
-| --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| [Street](http://localhost:5173/?rain=1&mode=freeroam&seed=4217&at=-12,-62&alt=16&yaw=0&pitch=-14&fov=62&music=0&sfx=0&gui=0)      | Streaks lit by tail lights and facades, invisible against shadow |
-| [Expressway](http://localhost:5173/?rain=1&mode=freeroam&seed=9746&at=-12,-406&alt=36&yaw=0&pitch=-21&fov=58&music=0&sfx=0&gui=0) | Rain lit by the neon sign; the decks shelter the street below    |
-| [Downtown](http://localhost:5173/?rain=1&mode=freeroam&seed=9746&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&music=0&sfx=0&gui=0)   | Depth from three layers of drops in front of the skyline         |
-| [Underpass](http://localhost:5173/?rain=1&mode=freeroam&seed=9746&at=-12,-420&alt=5&yaw=180&pitch=3&fov=70&music=0&sfx=0&gui=0)   | Tail lights smeared on wet asphalt; puddles mirror the towers    |
-| [Drive](http://localhost:5173/?rain=1&mode=drive&seed=9746&music=0&sfx=0&gui=0)                                                   | Streaks lean with the car's speed; none inside the cabin         |
+| View                                                                                                                | What to look for                                                 |
+| ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| [Street](http://localhost:5173/?rain=1&mode=freeroam&seed=4217&at=-12,-62&alt=16&yaw=0&pitch=-14&fov=62&gui=0)      | Streaks lit by tail lights and facades, invisible against shadow |
+| [Expressway](http://localhost:5173/?rain=1&mode=freeroam&seed=9746&at=-12,-406&alt=36&yaw=0&pitch=-21&fov=58&gui=0) | Rain lit by the neon sign; the decks shelter the street below    |
+| [Downtown](http://localhost:5173/?rain=1&mode=freeroam&seed=9746&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&gui=0)   | Depth from three layers of drops in front of the skyline         |
+| [Underpass](http://localhost:5173/?rain=1&mode=freeroam&seed=9746&at=-12,-420&alt=5&yaw=180&pitch=3&fov=70&gui=0)   | Tail lights smeared on wet asphalt; puddles mirror the towers    |
+| [Drive](http://localhost:5173/?rain=1&seed=9746&gui=0)                                                              | Streaks lean with the car's speed; none inside the cabin         |
 
 Each drop is anchored in world space and wrapped into a box around the camera,
 so streaming and teleports never change the rain. The streaks are lit by a

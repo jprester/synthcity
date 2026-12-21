@@ -59,7 +59,7 @@ Opt-in with `rain=1` (or a fraction, `rain=0.4`) together with `look=cinematic`,
 
 ### R1 · World-space rain lit by the city
 
-Try the [rainy street](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=4217&at=-12,-62&alt=16&yaw=0&pitch=-14&fov=62&skip=1&music=0&sfx=0&gui=1), [downtown](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=9746&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&skip=1&music=0&sfx=0&gui=1) and a [rainy drive](http://localhost:5173/?look=cinematic&rain=1&mode=drive&seed=9746&skip=1&music=0&sfx=0&gui=1).
+Try the [rainy street](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=4217&at=-12,-62&alt=16&yaw=0&pitch=-14&fov=62&skip=1&music=0&sfx=0&gui=1), [downtown](http://localhost:5173/?look=cinematic&rain=1&mode=freeroam&seed=9746&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&skip=1&music=0&sfx=0&gui=1) and a [rainy drive](http://localhost:5173/?look=cinematic&rain=1&seed=9746&skip=1&music=0&sfx=0&gui=1).
 
 - `src/generation/weather.ts` holds the data: seeded drop offsets per layer (`rain-drops` salt), a constant per-world wind (`rain-wind-*`), and `sheltersNear`, which lists expressway decks (mirroring `roadsAt`) and skybridges (from `landmarkAt`) around a point. `rainDropPosition` is the reference for the shader's wrap maths.
 - Drops are a periodic lattice in world space. The vertex shader moves each drop by the world clock and wraps it into a box around the camera, so a drop's world position depends only on seed and time. There are no cells to stream or recycle; teleports, respawns, negative coordinates and fast turns need no special handling, and pausing freezes the rain. Three layers (boxes of 44, 100 and 220 units; 39,000 quads, one draw each) fade at their sphere's rim, where the wrap jumps, and hand over by distance.
@@ -95,7 +95,7 @@ All three are part of the rain setting; dry Cinematic has none of them. Try a [s
 
 ### R4 · Windshield droplets, airflow and wiper
 
-[Rainy drive](http://localhost:5173/?look=cinematic&rain=1&mode=drive&seed=9746&skip=1&music=0&sfx=0&gui=1). To inspect a stroke, set **time scale** to 0 in the dev panel, then step `assets.time` by hand: a stroke lasts 1.1 s per wiper period.
+[Rainy drive](http://localhost:5173/?look=cinematic&rain=1&seed=9746&skip=1&music=0&sfx=0&gui=1). To inspect a stroke, set **time scale** to 0 in the dev panel, then step `assets.time` by hand: a stroke lasts 1.1 s per wiper period.
 
 - `src/rendering/windshield.ts` has two passes, added only in drive mode with rain. `GlassMaskPass` runs right after the rain while the city depth is still in the buffer (later passes swap and clear it). It writes a half-resolution mask of where the view goes beyond the cabin (more than about 3 units away), because the glass itself writes no depth. `WindshieldPass` runs after the colour grade and before FXAA and bloom, so drop highlights bloom like other lights.
 - Drops live in glass coordinates: azimuth and elevation of the view ray in the car's frame. Drops stay on the glass when the driver looks around, and the side windows get them too. Two layers of cells (17 and 40 per radian) each hold one drop with a hashed position, size and arrival time. A drop appears once its cell has been clear longer than its arrival time, which shortens in heavier rain (`fill` 6 s to 2.2 s).

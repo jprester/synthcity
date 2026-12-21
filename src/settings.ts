@@ -3,22 +3,18 @@
 //
 // Query params (all optional):
 //   seed=<int or text>      world seed
-//   mode=drive|freeroam
+//   mode=cruise|freeroam    drift along the streets (default), or fly freely (default with at=)
 //   street=1                inspect the city at walking height in freeroam
-//   music=0|1  sfx=0|1
 //   scale=<float>           render scaling
 //   dpr=<float>             highest device pixel ratio rendered (default 1.25; Retina is 2)
 //   fps=<int>               frame rate cap (default 60; 0: as fast as the display allows)
-//   windshield=simple|advanced
 //   stats=1                 performance overlay
 //   hold=1                  load, then wait for window.__synthcityLaunch() (capture harness)
 //   gui=0|1                 dev tweak panel (default: on under `npm run dev`)
-//   look=cinematic|classic   night treatment (default cinematic)
-//   look=night|midnight|noir|neon|amber|smog   a Cinematic look (src/rendering/looks.ts; cinematic is night)
-//   rain=0|1|<0..1>         rain intensity (Cinematic Night only; default 0, dry)
-//   fov=<degrees>           vertical field of view (30–70 drive, 30–90 freeroam)
-//   env=night|day           environment (day is the original's unused alternative)
-//   at=<x>,<z>              start position (world units); freeroam also takes
+//   look=night|midnight|noir|neon|amber|smog   the city's look (src/rendering/looks.ts; default night)
+//   rain=0|1|<0..1>         rain intensity (default 0, dry)
+//   fov=<degrees>           vertical field of view (30–90)
+//   at=<x>,<z>              start position (world units), with
 //   alt=<y> yaw=<deg> pitch=<deg>   height and view direction (yaw 0 looks along +z)
 //   videos=0                video ads hold their first frame (deterministic captures)
 //
@@ -38,9 +34,7 @@ import type { Seed } from './hash.ts';
 import { LOOK_NAMES, type LookName } from './rendering/looks.ts';
 import { FAMILY_NAMES, type FamilyName } from './generation/buildingFamilies.ts';
 
-export type Mode = 'drive' | 'freeroam';
-export type WindshieldShader = 'simple' | 'advanced';
-export type EnvironmentName = 'night' | 'day';
+export type Mode = 'cruise' | 'freeroam';
 
 // a start view from ?at=&alt=&yaw=&pitch=
 export interface StartView {
@@ -78,19 +72,14 @@ export interface UserSettings {
   worldSeed: Seed;
   mode?: Mode;
   street?: boolean;
-  music?: boolean;
-  soundFx?: boolean;
   renderScaling?: number;
   maxPixelRatio?: number;
   maxFps?: number;
-  windshieldShader?: WindshieldShader;
   stats?: boolean;
   hold?: boolean;
-  cinematic?: boolean;
-  look?: LookName; // Cinematic only
+  look?: LookName;
   rain?: number;
   fov?: number;
-  environment?: EnvironmentName;
   view?: StartView;
   stillVideos?: boolean;
   scene?: SceneName;
@@ -101,7 +90,6 @@ export const curatedWorldSeeds = [9746, 6362, 4217, 5794];
 
 export const userSettings: UserSettings = {
   worldSeed: curatedWorldSeeds[Math.floor(Math.random() * curatedWorldSeeds.length)],
-  cinematic: true,
 };
 
 // the value if it is one of the allowed ones
@@ -113,39 +101,32 @@ export function applyQueryParams(search = window.location.search): UserSettings 
   const seed = q.get('seed')?.trim();
   // any text is a seed too (as a number it would be NaN: one city for every word)
   if (seed) userSettings.worldSeed = Number.isFinite(Number(seed)) ? Number(seed) : seed;
-  const mode = oneOf(q.get('mode'), ['drive', 'freeroam'] as const);
+  const mode = oneOf(q.get('mode'), ['cruise', 'freeroam'] as const);
   if (mode) userSettings.mode = mode;
-  if (q.has('music')) userSettings.music = q.get('music') == '1';
-  if (q.has('sfx')) userSettings.soundFx = q.get('sfx') == '1';
   if (Number(q.get('scale')) > 0) userSettings.renderScaling = Number(q.get('scale'));
   if (q.has('dpr') && Number(q.get('dpr')) > 0) userSettings.maxPixelRatio = Number(q.get('dpr'));
   if (q.has('fps') && Number(q.get('fps')) >= 0) userSettings.maxFps = Number(q.get('fps'));
-  const windshield = oneOf(q.get('windshield'), ['simple', 'advanced'] as const);
-  if (windshield) userSettings.windshieldShader = windshield;
   if (q.has('stats')) userSettings.stats = q.get('stats') == '1';
   if (q.has('hold')) userSettings.hold = q.get('hold') == '1';
-  const look = oneOf(q.get('look'), ['classic', 'cinematic', ...LOOK_NAMES] as const);
-  if (look) userSettings.cinematic = look !== 'classic';
-  if (look && look !== 'classic' && look !== 'cinematic') userSettings.look = look;
+  const look = oneOf(q.get('look'), LOOK_NAMES);
+  if (look) userSettings.look = look;
   const rain = Number(q.get('rain'));
   if (q.has('rain') && Number.isFinite(rain)) userSettings.rain = Math.max(0, Math.min(1, rain));
   const fov = Number(q.get('fov'));
   if (Number.isFinite(fov) && fov > 0) userSettings.fov = fov;
-  const environment = oneOf(q.get('env'), ['night', 'day'] as const);
-  if (environment) userSettings.environment = environment;
   if (q.has('videos')) userSettings.stillVideos = q.get('videos') == '0';
   const at = q.get('at')?.split(',').map(Number);
   if (at && at.length == 2 && at.every(Number.isFinite)) {
     const num = (key: string) =>
       q.has(key) && Number.isFinite(Number(q.get(key))) ? Number(q.get(key)) : undefined;
     userSettings.view = { x: at[0], z: at[1], alt: num('alt'), yaw: num('yaw'), pitch: num('pitch') };
+    userSettings.mode ??= 'freeroam';
   }
   if (q.get('scene') === 'architecture-lab') {
     userSettings.scene = 'architecture-lab';
     userSettings.lab = labSettings(q);
-    // the lab is inspected on foot by default
-    userSettings.mode ??= 'freeroam';
-  } else if (q.get('street') === '1' && mode !== 'drive') {
+    userSettings.mode = 'freeroam';
+  } else if (q.get('street') === '1' && mode !== 'cruise') {
     userSettings.mode = 'freeroam';
     userSettings.street = true;
     userSettings.fov ??= 68;

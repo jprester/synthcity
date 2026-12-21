@@ -6,8 +6,15 @@ The active development branch is `synthcity-2.0`; `synthcity-2.0-dsh` carries th
 
 ## Where things stand
 
-SynthCity 2.0 is the default city: planned buildings from the generated families, with signs, traffic and lights driven by the world seed. Its architecture and current trade-offs are in [ARCHITECTURE_LAB_HANDOFF.md](ARCHITECTURE_LAB_HANDOFF.md). It is the only city; `look=classic` is the original night treatment.
+SynthCity 2.0 is the default city: planned buildings from the generated families, with signs, traffic and lights driven by the world seed. Its architecture and current trade-offs are in [ARCHITECTURE_LAB_HANDOFF.md](ARCHITECTURE_LAB_HANDOFF.md). It is the only city.
 
+- **Nothing of the original's assets is left** (2026-12-21). Gone with commit 07ab132 as the last that has them: the car and its cockpit, windscreen and crash, the radio, music and sound effects, the OBJ traffic, the skies, the day and Classic looks. In their place:
+  - the cruise and manual flight (`src/generation/cruise.ts`, `src/classes/Flyer.ts`, `Controls.ts`);
+  - cars, taxis, vans, pickups and limousines built in `VehicleKit.ts`;
+  - a reflection panorama rendered from the city itself (`scripts/assets/build_environment.mjs`; rerun it when the city's look changes a lot).
+  - Still derived from the original's code: the streaming grid (`Generator.ts`), the collider, the district light pool and the noise. LICENSE keeps its notice.
+  - Next: a soundtrack and ambience of our own, chosen with the owner.
+  - The notes below that mention drive mode, the radio, `PlayerCar` or OBJ models are history.
 - **Build:**
   - Vite replaces webpack; built output is no longer committed.
   - The app uses ES modules throughout: Alea/Perlin are in `src/lib/`, and the terminal UI is `src/ui/terminal.ts` without jQuery.
@@ -15,8 +22,8 @@ SynthCity 2.0 is the default city: planned buildings from the generated families
   - Launch settings can be preset with query params (`src/settings.ts`).
 - **Checks:**
   - ESLint and Prettier. The one-time reformat commit is listed in `.git-blame-ignore-revs`; enable it locally with `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
-  - Vitest: 32 test files and 193 tests (as of 2026-12-21), including planned-building plans, shop-sign slots, signs, streaming and golden layout snapshots.
-  - Deterministic visual regression: `npm run visual:compare`, currently 70 reference frames.
+  - Vitest: 33 test files and 182 tests (as of 2026-12-21), including planned-building plans, shop-sign slots, signs, streaming and golden layout snapshots.
+  - Deterministic visual regression: `npm run visual:compare`, currently 65 reference frames.
 - **Docs:** `AGENTS.md` is the guide shared by all agents, and `CLAUDE.md` imports it.
 
 ### Local setup

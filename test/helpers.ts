@@ -3,8 +3,8 @@ import { BufferGeometry, MeshBasicMaterial, Texture, Vector3 } from 'three';
 import { computeBoundsTree } from 'three-mesh-bvh';
 import type { Material, Mesh } from 'three';
 import { createDistrictNoise } from '../src/generation/world.ts';
+import { VehicleKit } from '../src/classes/VehicleKit.ts';
 import { PlannedKit } from '../src/classes/PlannedKit.ts';
-import { PlayerController } from '../src/classes/PlayerController.ts';
 import type { WorldContext } from '../src/classes/WorldContext.ts';
 
 // Seeded stand-in for Math.random (mulberry32).
@@ -24,7 +24,7 @@ BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 export function makePlannedKit(seed: number): PlannedKit {
   const t = new Texture();
   const textures = { interiors: t, windows: t, walls: t, metal: t, concrete: t, roof: t };
-  return new PlannedKit(seed, textures, t, { value: 0 }, true);
+  return new PlannedKit(seed, textures, t, { value: 0 });
 }
 
 // Placeholder geometry named after its asset key.
@@ -52,16 +52,9 @@ export function makeWorld({ worldSeed = 9746 } = {}): WorldContext {
     cityLights: [],
     instances: { add: () => ({}), setData() {}, setBrightness() {}, remove() {} },
     planned: makePlannedKit(worldSeed),
+    vehicles: new VehicleKit({ value: 0 }),
     time: { value: 0 },
   };
-}
-
-// A PlayerController with no DOM listeners and every key released, with the
-// given overrides (e.g. { key_up: true }).
-export function fakeController(overrides: Partial<PlayerController> = {}): PlayerController {
-  const controller = Object.create(PlayerController.prototype) as PlayerController;
-  const blank = { enabled: false, mouse_move_x: 0, mouse_move_y: 0, mouse_scroll: 0 };
-  return Object.assign(controller, blank, overrides);
 }
 
 const r = (n: number) => Math.round(n * 1000) / 1000;

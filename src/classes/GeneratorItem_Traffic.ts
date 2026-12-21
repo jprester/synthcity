@@ -58,10 +58,7 @@ class Car {
     this.reverseDistance = c.reverseDistance;
     this.v = new Vector2(c.vx, c.vz);
 
-    this.mesh =
-      c.special && context.vehicles
-        ? new Mesh(context.vehicles.geometry(c.special), context.vehicles.material)
-        : new Mesh(context.assets.getModel(c.model), context.assets.getMaterial('cars'));
+    this.mesh = new Mesh(context.vehicles.geometry(c.vehicle), context.vehicles.material);
     this.mesh.position.set(c.spawnX, 0, c.spawnZ + c.meshZOffset);
     context.scene.add(this.mesh);
     if (c.rotation !== null) this.mesh.rotateY(c.rotation);

@@ -62,7 +62,7 @@ const surface = /* glsl */ `
   varying vec2 vFace;
   varying float vShade; // contact and cavity darkening
   varying vec3 vPropP, vPropN;
-  uniform float uNight, worldTime, uFar;
+  uniform float worldTime, uFar;
 
   float box2(vec2 p, vec2 c, vec2 r, vec2 aa) {
     vec2 q = smoothstep(r + aa, r - aa, abs(p - c));
@@ -139,7 +139,7 @@ const surface = /* glsl */ `
   struct Prop { vec3 albedo; vec3 emit; };
   Prop propSurface() {
     Prop s;
-    float on = vGlow.a * mix(.12, 1., uNight) ;
+    float on = vGlow.a;
     s.albedo = vTint;
     s.emit = vec3(0.);
     float pixel = max(fwidth(vFace.x), fwidth(vFace.y));
@@ -183,7 +183,7 @@ const surface = /* glsl */ `
       s.albedo = vec3(.04);
     } else if (f == ${FINISH.band}) {
       s.albedo = vec3(.55, .5, .42);
-      s.emit = vec3(.05, .042, .03) * uNight * near;
+      s.emit = vec3(.05, .042, .03) * near;
     } else if (f == ${FINISH.glass}) {
       vec3 V = normalize(cameraPosition - vPropP);
       float rim = pow(1. - abs(dot(V, vPropN)), 3.);
@@ -224,19 +224,12 @@ export interface FurnitureMaterial extends MeshPhongMaterial {
   readonly far: { value: number };
 }
 
-// lamps: whether the streets have lamps (the Cinematic road kit)
-export function furnitureMaterial(
-  time: { readonly value: number },
-  night: boolean,
-  lamps: boolean,
-  streetSeed: number,
-): FurnitureMaterial {
+export function furnitureMaterial(time: { readonly value: number }, streetSeed: number): FurnitureMaterial {
   const far = { value: 300 };
   const material = new MeshPhongMaterial({ color: 0xffffff, specular: 0x14181c, shininess: 28 });
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, signLightUniforms, {
       worldTime: time,
-      uNight: { value: night ? 1 : 0 },
       uFar: far,
       streetSeed: { value: streetSeed },
     });
@@ -279,11 +272,11 @@ export function furnitureMaterial(
         float lid = 1. - .85 * step(.5, vPropN.y) * step(2.2, vPropP.y);
         vec3 spill = signLight(vPropP, vec3(vPropN.x, 0., vPropN.z) * (1. - abs(vPropN.y)), 1.2) * lid;
         vec3 received = fill + spill * 2.2;
-        ${lamps ? 'received += lampPool(vPropP, vPropN);' : ''}
-        totalEmissiveRadiance = prop.emit + prop.albedo * received * uNight;`,
+        received += lampPool(vPropP, vPropN);
+        totalEmissiveRadiance = prop.emit + prop.albedo * received;`,
       );
   };
-  material.customProgramCacheKey = () => 'street-furniture-1' + (lamps ? '-lamps' : '');
+  material.customProgramCacheKey = () => 'street-furniture-1';
   return Object.assign(material, { far });
 }
 

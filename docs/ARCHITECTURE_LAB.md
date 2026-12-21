@@ -16,7 +16,7 @@ This brief supersedes the older building roadmap in [CLAUDE_HANDOFF.md](CLAUDE_H
 
 1. Run `git status -sb`, `git log -3 --oneline` and check the active branch. Preserve any newer work. If the checkout is clean on the intended branch, sync with `git pull --ff-only` when available. The reference commit is a comparison point, never a reset target.
 2. Use Node 20.19+ and the checked-in lockfile. Run `npm ci` if dependencies are missing, then `npm run dev`. Three.js is pinned at 0.186.1. Leave engine upgrades and post-processing changes out of this experiment.
-3. Inspect the existing [downtown](http://localhost:5173/?seed=9746&mode=freeroam&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&look=cinematic&skip=1&music=0&sfx=0&gui=0&videos=0) and [office](http://localhost:5173/?look=cinematic&mode=freeroam&seed=9746&at=25,-32&alt=603&yaw=151&pitch=9&fov=51&skip=1&music=0&sfx=0&gui=0&videos=0) views. Inspect these images in `screenshots/visual/baseline/` even if the original conversation screenshots are unavailable.
+3. Inspect the existing [downtown](http://localhost:5173/?seed=9746&mode=freeroam&at=-12,456&alt=780&yaw=0&pitch=-20&fov=45&skip=1&gui=0&videos=0) and [office](http://localhost:5173/?mode=freeroam&seed=9746&at=25,-32&alt=603&yaw=151&pitch=9&fov=51&skip=1&gui=0&videos=0) views. Inspect these images in `screenshots/visual/baseline/` even if the original conversation screenshots are unavailable.
 
 | Reference frame                                               | What to judge                                                              |
 | ------------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -42,7 +42,7 @@ The last release deliberately moved landmarks onto photographic atlases. It fixe
 ### 1A. Isolate the experiment
 
 - Extend `src/settings.ts` with typed, validated query settings. Suggested manual URL after implementation
-  `/?scene=architecture-lab&family=corporate&seed=9746&mode=freeroam&look=cinematic&labView=street&skip=1&gui=1&music=0&sfx=0&videos=0`.
+  `/?scene=architecture-lab&family=corporate&seed=9746&mode=freeroam&labView=street&skip=1&gui=1&videos=0`.
 - Support `labView=detail|street|skyline|roof`. Default to freeroam in the lab. Frame each pose relative to the generated tower bounds. Allow camera movement after launch. Give explicit `at`, `alt`, `yaw`, `pitch` overrides precedence where supplied. Keep a reproducible link for each pose and expose the effective seed.
 - Reuse the game's renderer, camera, environment, lights, weather and composer. See `src/main.ts`, `Game.init()`, launch positioning and the frame loop in `src/Game.ts`. Add a small lab controller with create, update and dispose responsibilities. In lab mode bypass creation **and updates** of the ordinary block, city light and traffic generators as appropriate. Audit any dependent stats or panel code. Use a generated ground plane and optional seeded surrounding context for reflections and scale. Give the lab a repeatable lighting setup comparable to the city. Keep test camera poses separate from world generation.
 - Add a lab folder in `src/ui/devPanel.ts`. Start with family, seed, pose, floor count, bay pitch, recess depth, glass roughness, occupancy, interior depth and forced detail level. Reuse existing rain and environment settings. Allow family and seed changes by relaunch. Rebuild geometry only after structural changes finish. Adjust material parameters through uniforms. Support copying a URL that reproduces adjustments.
@@ -162,8 +162,8 @@ The current city has 39 reference frames. During the isolated lab phase, investi
 ### Real GPU performance
 
 ```bash
-npm run perf -- --seed 9746 --mode drive --look cinematic --width 1920 --height 1080 --device 2 --dpr 1.25 --seconds 30 --headed 1
-npm run perf -- --seed 9746 --mode drive --look cinematic --rain 1 --width 1920 --height 1080 --device 2 --dpr 1.25 --seconds 30 --headed 1
+npm run perf -- --seed 9746 --mode cruise --width 1920 --height 1080 --device 2 --dpr 1.25 --seconds 30 --headed 1
+npm run perf -- --seed 9746 --mode cruise --rain 1 --width 1920 --height 1080 --device 2 --dpr 1.25 --seconds 30 --headed 1
 ```
 
 The current perf script measures the city. Extend its query forwarding for the new mode before claiming a measurement of the replacement. Confirm the active path in the stats overlay. Compare like-for-like on the same GPU, viewport, drawing buffer, camera path and weather. Record the renderer name, warm-up, typical and worst samples, draw calls, triangles and memory estimate. For frame-time percentiles collect individual frames, since one-second overlay samples cannot provide them. Target 60 FPS on the owner's machine, subject to measurement. Software visual captures cannot establish GPU performance.

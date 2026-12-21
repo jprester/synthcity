@@ -84,9 +84,8 @@ export class PlannedKit {
     textures: ArchitectureTextures,
     environment: Texture,
     time: { value: number },
-    night: boolean,
   ) {
-    this.material = createFacadeMaterial({ ...textures, environment }, time, night);
+    this.material = createFacadeMaterial({ ...textures, environment }, time);
   }
 
   plan(e: CatalogueEntry): BuildingPlan {

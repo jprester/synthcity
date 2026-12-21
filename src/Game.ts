@@ -21,9 +21,6 @@ import {
   DirectionalLight,
   AmbientLight,
   PointLight,
-  Audio,
-  AudioLoader,
-  AudioListener,
   DepthTexture,
   UnsignedIntType,
   Vector3,
@@ -40,11 +37,8 @@ import { FXAAShader } from './lib/three-r159/FXAAShader.js';
 
 import { AssetManager } from './classes/AssetManager.ts';
 
-import { Player } from './classes/Player.ts';
-import { PlayerCar } from './classes/PlayerCar.ts';
-import { PlayerController } from './classes/PlayerController.ts';
-
-import { Radio } from './classes/Radio.ts';
+import { Flyer } from './classes/Flyer.ts';
+import { Controls } from './classes/Controls.ts';
 
 import { Generator } from './classes/Generator.ts';
 import { GeneratorItem_CityBlock } from './classes/GeneratorItem_CityBlock.ts';
@@ -66,7 +60,6 @@ import { PlumePass } from './rendering/plumes.ts';
 import { SpectaclePass } from './rendering/spectacle.ts';
 import { RainPass } from './rendering/rain.ts';
 import { WetPass } from './rendering/wet.ts';
-import { GlassMaskPass, WindshieldPass } from './rendering/windshield.ts';
 import { ease, frameScale, paceFrame } from './classes/frameRate.ts';
 
 import { CITY_BLOCK_SIZE, ROAD_WIDTH, CELL_SIZE, createDistrictNoise } from './generation/world.ts';
@@ -74,34 +67,19 @@ import { districtKindAt } from './generation/districts.ts';
 import type { Perlin } from './lib/perlin.js';
 import { launchAssets } from './assets/manifest.ts';
 import { userSettings } from './settings.ts';
-import type { EnvironmentName, Mode, StartView, WindshieldShader } from './settings.ts';
+import type { Mode, StartView } from './settings.ts';
 import type { Seed } from './hash.ts';
 import type { CityLight, WorldContext } from './classes/WorldContext.ts';
 import type { ArchitectureLab, LabTextures } from './classes/ArchitectureLab.ts';
 import { hideOverlay, setBootStatus, setLoadProgress, showPaused } from './ui/boot.ts';
 import { StatsOverlay } from './ui/stats.ts';
-import { setCrashMessage } from './ui/hud.ts';
-
-export interface Environment {
-  name: EnvironmentName;
-  sky: string; // texture key
-  environmentMap: string;
-  cityLights: boolean; // coloured district PointLights
-  fog: { color: number; start: number; end: number };
-  sun: { color: number; intensity: number; x: number; y: number; z: number };
-  ambient: { color: number; intensity: number };
-}
 
 // resolved launch settings (userSettings with defaults), fixed at launch
 export interface GameSettings {
   mode: Mode;
   worldSeed: Seed;
-  music: boolean;
-  soundFx: boolean;
-  windshieldShader: WindshieldShader;
   renderScaling: number;
-  cinematic: boolean;
-  rain: number; // 0 (dry) to 1; Cinematic Night only
+  rain: number; // 0 (dry) to 1
   stats: boolean;
   lab: boolean; // ?scene=architecture-lab: one generated tower instead of the city
 }
@@ -119,7 +97,6 @@ export const DEFAULT_MAX_FPS = profiles.high.fps;
 
 export class Game {
   initialized = false;
-  environment: Environment;
   devPanel: boolean;
   uiOnUnfocus: boolean;
   timeScale = 1; // world speed multiplier (dev panel; 0 pauses)
@@ -134,10 +111,7 @@ export class Game {
   blocker: HTMLElement;
   canvas: HTMLCanvasElement;
 
-  // fade in / volume
-  canvasOpacity = 0;
-  masterVolume = 0;
-  userMasterVolume = 1;
+  canvasOpacity = 0; // fades in at launch
 
   cityBlockSize = CITY_BLOCK_SIZE;
   roadWidth = ROAD_WIDTH;
@@ -147,31 +121,26 @@ export class Game {
 
   // everything below exists after init()
   settings!: GameSettings;
-  audioLoader!: AudioLoader;
-  audioListener: AudioListener | null = null;
-  audioInitialized = false;
   renderer!: WebGLRenderer;
   scene!: Scene;
   camera!: PerspectiveCamera; // for PointerLockControls; the player has its own
-  controls!: PointerLockControls;
-  playerController!: PlayerController;
-  player!: PlayerCar | Player;
-  radio: Radio | null = null;
+  pointer!: PointerLockControls;
+  readonly controls = new Controls();
+  player!: Flyer;
   composer!: EffectComposer;
   fxaa!: ShaderPass;
   bloomPass!: UnrealBloomPass;
-  grade: ShaderPass | null = null;
-  look: Look | null = null; // Cinematic only
+  grade!: ShaderPass;
+  look: Look = LOOKS[userSettings.look ?? 'night'];
   readonly skyColor = new Color();
-  signLights: SignLightMap | null = null; // the light signs spill (Cinematic)
-  lampLights: SignLightMap | null = null; // and rooftop lamps
-  heightFog: HeightFogPass | null = null;
-  plumes: PlumePass | null = null; // rooftop steam and smoke (Cinematic)
-  spectacle: SpectaclePass | null = null; // holograms and searchlights (at night)
+  signLights!: SignLightMap; // the light signs spill
+  lampLights!: SignLightMap; // and rooftop lamps
+  heightFog!: HeightFogPass;
+  plumes!: PlumePass; // rooftop steam and smoke
+  spectacle!: SpectaclePass; // holograms and searchlights
   rain: RainPass | null = null;
   wet: WetPass | null = null;
-  windshield: WindshieldPass | null = null;
-  // camera velocity (units per second), for rain streaks and windshield drops
+  // camera velocity (units per second), for rain streaks
   readonly cameraVelocity = new Vector3();
   readonly lastCameraPosition = new Vector3();
   cameraTracked = false;
@@ -193,8 +162,6 @@ export class Game {
   fadeTime = 0; // seconds since launch, for the fade-in
 
   constructor() {
-    this.environment = this.getEnvironment(userSettings.environment == 'day' ? 'day' : 'night');
-
     // query params
 
     const urlParams = new URLSearchParams(window.location.search);
@@ -211,7 +178,7 @@ export class Game {
     this.blocker = document.getElementById('blocker')!;
     this.canvas = document.getElementById('canvas') as HTMLCanvasElement;
 
-    // the first click takes control (pointer lock and audio need a gesture)
+    // the first click takes control (pointer lock needs a gesture)
 
     this.blocker.addEventListener('click', () => this.onCanvasClick(), false);
     this.canvas.addEventListener('click', () => this.onCanvasClick(), false);
@@ -223,6 +190,7 @@ export class Game {
     Mesh.prototype.raycast = acceleratedRaycast;
 
     this.collider = new Collider();
+    this.collider.enabled = true;
   }
 
   load(): void {
@@ -237,7 +205,7 @@ export class Game {
       console.error(what + ' failed to load', e);
       setBootStatus('loading failed - reload to try again');
     };
-    this.assets = new AssetManager({ environment: this.environment, onLoad: done });
+    this.assets = new AssetManager(done);
     this.assets.setPath('assets/');
     this.assets.load(launchAssets(userSettings));
     if (!lab) {
@@ -288,39 +256,17 @@ export class Game {
     /*----- user settings -----*/
 
     this.settings = {
-      mode: userSettings.mode ?? 'drive',
+      mode: userSettings.mode ?? 'cruise',
       worldSeed: userSettings.worldSeed ?? 9746,
-      music: userSettings.music ?? true,
-      soundFx: userSettings.soundFx ?? true,
-      windshieldShader: userSettings.windshieldShader ?? 'simple',
       renderScaling: userSettings.renderScaling ?? 1.0,
-      cinematic: this.environment.name === 'night' && !!userSettings.cinematic,
-      rain: 0,
+      rain: userSettings.rain ?? 0,
       stats: userSettings.stats ?? false,
       lab: userSettings.scene === 'architecture-lab' && !!userSettings.lab,
     };
 
-    const { cinematic, mode } = this.settings;
-    if (cinematic) this.settings.rain = userSettings.rain ?? 0;
-    if (cinematic) {
-      // The look (src/rendering/looks.ts) sets the sky, the light and the post
-      // effects. The fog colour is the sky at the horizon; HeightFogPass darkens
-      // it towards the zenith.
-      const look = (this.look = LOOKS[userSettings.look ?? 'night']);
-      this.environment.fog.color = look.sky;
-      this.environment.fog.end = look.fogEnd;
-      this.environment.sun = { ...this.environment.sun, ...look.sun };
-      this.environment.ambient = look.ambient;
-    }
     console.log('Game: World seed: ' + this.settings.worldSeed);
 
     /*----- setup -----*/
-
-    // audio loader
-
-    this.audioLoader = new AudioLoader();
-    this.audioListener = null;
-    this.audioInitialized = false;
 
     // renderer
 
@@ -328,7 +274,6 @@ export class Game {
     this.renderer.setPixelRatio(this.pixelRatio());
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.7;
     this.renderer.outputColorSpace = SRGBColorSpace;
     document.body.appendChild(this.renderer.domElement);
 
@@ -336,54 +281,39 @@ export class Game {
 
     this.scene = new Scene();
 
-    // camera (for pointer lock controls, player creates own camera)
+    // the flight
 
-    this.camera = new PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1000);
-
-    // controls
-
-    this.controls = new PointerLockControls(this.camera, document.body);
-    this.playerController = new PlayerController();
-
-    // create player
-
-    if (this.settings.mode == 'drive') {
-      this.player = new PlayerCar({
-        scene: this.scene,
-        assets: this.assets,
-        collider: this.collider,
-        windshieldShader: this.settings.windshieldShader,
-        respawnX: -this.roadWidth / 2,
-        onCrash: setCrashMessage,
-        controller: this.playerController,
-        x: userSettings.view?.x ?? -this.roadWidth / 2,
-        z: userSettings.view?.z ?? 0,
-      });
-    } else {
-      this.player = new Player({
-        scene: this.scene,
-        controller: this.playerController,
-        x: userSettings.view?.x ?? 0,
-        z: userSettings.view?.z ?? 0,
-      });
-    }
-    if (userSettings.street && this.player instanceof Player) {
-      this.player.min_height = 1.65;
-      this.player.walk_speed = 0.2;
-      this.player.run_speed = 0.8;
-      this.player.camera.near = 0.2;
-    }
-    const lens = userSettings.fov ?? (cinematic && mode === 'freeroam' ? 45 : this.player.camera.fov);
-    this.player.camera.fov = this.player.camera_fov_to = Math.max(
-      30,
-      Math.min(mode === 'drive' ? 70 : 90, lens),
+    this.pointer = new PointerLockControls(new PerspectiveCamera(), document.body);
+    this.controls.listen(document);
+    const { mode } = this.settings;
+    const { view } = userSettings;
+    this.player = new Flyer(
+      this.controls,
+      this.settings.worldSeed,
+      window.innerWidth / window.innerHeight,
+      {
+        x: view?.x ?? 0,
+        y: mode === 'cruise' ? 140 : 250,
+        z: view?.z ?? 0,
+        fov: Math.max(30, Math.min(90, userSettings.fov ?? (mode === 'cruise' ? 58 : 45))),
+      },
+      this.collider,
     );
-    this.player.camera.updateProjectionMatrix();
-    if (userSettings.view) this.applyStartView(userSettings.view);
-
-    // radio
-
-    this.radio = null;
+    if (userSettings.street) {
+      this.player.minHeight = 1.65;
+      this.player.slow = 0.2;
+      this.player.fast = 0.8;
+      this.player.radius = 0.5;
+      this.player.camera.near = 0.2;
+      this.player.camera.updateProjectionMatrix();
+    }
+    if (view) this.applyStartView(view);
+    // the generators are built round the camera, so it starts on its route
+    if (mode === 'cruise') {
+      this.player.startCruise(true);
+      this.player.update(0);
+      this.player.place();
+    }
 
     /*----- post processing -----*/
 
@@ -392,90 +322,33 @@ export class Game {
 
     // render pass
     this.composer.addPass(new RenderPass(this.scene, this.player.camera));
-    if (this.environment.name === 'night') {
-      for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) {
-        target.depthTexture = new DepthTexture(target.width, target.height, UnsignedIntType);
-      }
-      // Glass must not replace the city's depth with the windshield's depth.
-      // It still tests against the cockpit and keeps its existing shading.
-      if (mode === 'drive') {
-        this.assets.getMaterial('spinner_windows_' + this.settings.windshieldShader).depthWrite = false;
-      }
-      if (this.settings.rain > 0) {
-        // Reflections first, so they show the city without the streaks.
-        this.wet = new WetPass(
-          this.player.camera,
-          this.assets.time,
-          this.settings.rain,
-          this.skyColor.setHex(this.environment.fog.color),
-          this.assets.streetSeed !== undefined,
-        );
-        this.composer.addPass(this.wet);
-        // The cockpit holds the drive camera; keep rain outside its glass.
-        this.rain = new RainPass(
-          this.player.camera,
-          this.settings.worldSeed,
-          this.assets.time,
-          this.settings.rain,
-          mode === 'drive' ? 2.6 : 0.6,
-          (x, z) => districtKindAt(this.districtNoise, x, z),
-        );
-        this.composer.addPass(this.rain);
-      }
-      const player = this.player;
-      const glass =
-        this.rain && player instanceof PlayerCar
-          ? new GlassMaskPass(player.camera, player.car, player.car_windows)
-          : null;
-      if (glass) this.composer.addPass(glass);
-      this.heightFog = new HeightFogPass(
-        this.player.camera,
-        this.settings.worldSeed,
-        this.districtNoise,
-        cinematic,
-        this.rain,
-        this.assets.time,
-      );
-      this.composer.addPass(this.heightFog);
-      const { glow, composite } = this.heightFog;
-      if (glow) {
-        glow.enabled = !this.settings.lab;
-        this.plumes = new PlumePass(
-          this.player.camera,
-          this.settings.worldSeed,
-          this.assets.time,
-          glow.texture,
-          () => composite.uniforms.tDepth.value,
-        );
-        this.composer.addPass(this.plumes);
-      }
-      this.spectacle = new SpectaclePass(
-        this.player.camera,
-        this.assets.time,
-        (key) => this.assets.getTexture(key),
-        () => composite.uniforms.tDepth.value,
-      );
-      this.composer.addPass(this.spectacle);
-      if (cinematic) {
-        this.grade = cinematicGrade();
-        this.composer.addPass(this.grade);
-      }
-      // Drops on the glass sit in front of the haze; before FXAA and bloom
-      // so their highlights bloom like any other light.
-      const rain = this.rain;
-      if (glass && rain && player instanceof PlayerCar) {
-        this.windshield = new WindshieldPass(
-          player.camera,
-          player.car,
-          glass,
-          this.assets.time,
-          this.settings.rain,
-          () => player.velocity.length() * 60,
-          () => rain.front,
-        );
-        this.composer.addPass(this.windshield);
-      }
+    for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+      target.depthTexture = new DepthTexture(target.width, target.height, UnsignedIntType);
     }
+    const { camera } = this.player;
+    const { time } = this.assets;
+    const { worldSeed, rain } = this.settings;
+    this.skyColor.setHex(this.look.sky);
+    if (rain > 0) {
+      // Reflections first, so they show the city without the streaks.
+      this.wet = new WetPass(camera, time, rain, this.skyColor);
+      this.composer.addPass(this.wet);
+      this.rain = new RainPass(camera, worldSeed, time, rain, 0.6, (x, z) =>
+        districtKindAt(this.districtNoise, x, z),
+      );
+      this.composer.addPass(this.rain);
+    }
+    this.heightFog = new HeightFogPass(camera, worldSeed, this.districtNoise, this.rain, time);
+    this.composer.addPass(this.heightFog);
+    const { glow, composite } = this.heightFog;
+    const depth = () => composite.uniforms.tDepth.value;
+    glow.enabled = !this.settings.lab;
+    this.plumes = new PlumePass(camera, worldSeed, time, glow.texture, depth);
+    this.composer.addPass(this.plumes);
+    this.spectacle = new SpectaclePass(camera, time, (key) => this.assets.getTexture(key), depth);
+    this.composer.addPass(this.spectacle);
+    this.grade = cinematicGrade();
+    this.composer.addPass(this.grade);
 
     // anti aliasing (not needed at high pixel ratios)
     this.fxaa = new ShaderPass(FXAAShader);
@@ -490,15 +363,6 @@ export class Game {
       0,
       0,
     ));
-    if (this.environment.name == 'night') {
-      bloomPass.threshold = 0.0;
-      bloomPass.strength = 1.5;
-      bloomPass.radius = 1.0;
-    } else if (this.environment.name == 'day') {
-      bloomPass.threshold = 0;
-      bloomPass.strength = 0.35;
-      bloomPass.radius = 1;
-    }
     const sizeBloom = bloomPass.setSize.bind(bloomPass);
     bloomPass.setSize = (w, h) => {
       const scale = profiles[this.adaptive.active].bloom;
@@ -510,14 +374,12 @@ export class Game {
         this.composer,
         this.composer.passes.map((pass) => {
           if (pass instanceof RenderPass) return 'scene';
-          if (pass instanceof GlassMaskPass) return 'glass';
           if (pass === this.wet) return 'wet';
           if (pass === this.rain) return 'rain';
           if (pass === this.heightFog) return 'fog';
           if (pass === this.plumes) return 'plumes';
           if (pass === this.spectacle) return 'spectacle';
           if (pass === this.grade) return 'grade';
-          if (pass === this.windshield) return 'windshield';
           if (pass === this.fxaa) return 'fxaa';
           return 'bloom';
         }),
@@ -526,40 +388,21 @@ export class Game {
 
     /*----- environment -----*/
 
-    // sky and fog
-
-    const fog = (this.scene.fog = new Fog(
-      this.environment.fog.color,
-      this.environment.fog.start,
-      this.environment.fog.end,
-    ));
-    // one colour for the fog, the sky and the wet reflections of it
-    fog.color = this.skyColor.copy(fog.color);
-    // Match the far silhouettes to the sky. The height pass supplies the gradient.
-    this.scene.background = cinematic ? fog.color : this.assets.getTexture(this.environment.sky);
-    if (cinematic && this.heightFog) this.heightFog.fog = fog;
-
-    // this.scene.environment = this.assets.getTexture(this.environment.environmentMap);
+    // One colour for the fog, the sky at the horizon and the wet reflections of
+    // it. HeightFogPass darkens it towards the zenith.
+    const fog = (this.scene.fog = new Fog(this.look.sky, 0, this.look.fogEnd));
+    fog.color = this.skyColor;
+    this.scene.background = this.skyColor;
+    this.heightFog.fog = fog;
 
     // lights
 
-    const light_sun = (this.sunLight = new DirectionalLight(
-      this.environment.sun.color,
-      this.environment.sun.intensity,
-    ));
-    light_sun.castShadow = false;
-    light_sun.position.x = this.environment.sun.x;
-    light_sun.position.y = this.environment.sun.y;
-    light_sun.position.z = this.environment.sun.z;
-    this.scene.add(light_sun);
-    this.scene.add(light_sun.target);
-
-    const light_ambient = (this.ambientLight = new AmbientLight(
-      this.environment.ambient.color,
-      this.environment.ambient.intensity,
-    ));
-    this.scene.add(light_ambient);
-    if (this.look) applyLook(this, this.look);
+    this.sunLight = new DirectionalLight();
+    this.sunLight.position.set(1, 0.5, 0.25);
+    this.scene.add(this.sunLight, this.sunLight.target);
+    this.ambientLight = new AmbientLight();
+    this.scene.add(this.ambientLight);
+    applyLook(this, this.look);
 
     /*----- generators -----*/
 
@@ -584,35 +427,29 @@ export class Game {
               this.labTextures,
               this.assets.getTexture('env_night'),
               this.assets.time,
-              this.environment.name === 'night',
             )
           : undefined,
-      roads: cinematic
-        ? new RoadKit(this.settings.worldSeed, this.instances, this.assets.time, this.assets.streetSeed)
-        : undefined,
+      roads: new RoadKit(this.settings.worldSeed, this.instances, this.assets.time, this.assets.streetSeed),
       furniture:
         this.labTextures && !this.settings.lab
           ? new StreetFurnitureKit(
               this.assets.time,
-              this.environment.name === 'night',
-              cinematic,
               this.assets.streetSeed,
               new StorefrontKit(
                 this.assets.getTexture('shop_rooms'),
                 this.assets.getTexture('ads_neon'),
                 this.assets.getTexture('env_night'),
-                this.environment.name === 'night',
               ),
             )
           : undefined,
-      vehicles: cinematic ? new VehicleKit(this.assets.time) : undefined,
-      signLights: (this.signLights = cinematic ? new SignLightMap() : null) ?? undefined,
-      lampLights:
-        (this.lampLights = cinematic
-          ? new SignLightMap(lampLightUniforms.uLampLight, lampLightUniforms.uLampLightRect)
-          : null) ?? undefined,
-      plumes: this.plumes ?? undefined,
-      spectacle: this.spectacle ?? undefined,
+      vehicles: new VehicleKit(this.assets.time),
+      signLights: (this.signLights = new SignLightMap()),
+      lampLights: (this.lampLights = new SignLightMap(
+        lampLightUniforms.uLampLight,
+        lampLightUniforms.uLampLightRect,
+      )),
+      plumes: this.plumes,
+      spectacle: this.spectacle,
       time: this.assets.time,
     };
 
@@ -643,7 +480,7 @@ export class Game {
       });
 
     this.generatorCityLights = null;
-    if (this.environment.cityLights && !this.settings.lab) {
+    if (!this.settings.lab) {
       // create lights
       for (let i = 0; i < 10; i++) {
         const light = new PointLight(0x000000, 100, 2000);
@@ -703,8 +540,8 @@ export class Game {
 
     window.addEventListener('resize', () => this.onWindowResize(), false);
 
-    this.controls.addEventListener('lock', () => this.onControlsLock());
-    this.controls.addEventListener('unlock', () => this.onControlsUnlock());
+    this.pointer.addEventListener('lock', () => this.onControlsLock());
+    this.pointer.addEventListener('unlock', () => this.onControlsUnlock());
   }
 
   // The architecture lab replaces the city block and district light
@@ -720,12 +557,11 @@ export class Game {
       textures: this.labTextures!,
       environment: this.assets.getTexture('env_night'),
       time: this.assets.time,
-      night: this.environment.name === 'night',
       instances: this.instances,
       ground: { geometry: this.assets.getModel('ground'), material: this.assets.getMaterial('ground') },
       roads: world.roads,
     });
-    if (this.player instanceof Player) this.player.min_height = 1.5;
+    this.player.minHeight = 1.5;
     if (!userSettings.view) this.applyLabPose(settings.view);
     console.log('Game: ' + this.lab.info());
   }
@@ -734,13 +570,11 @@ export class Game {
   applyLabPose(view: import('./settings.ts').LabView): void {
     if (!this.lab) return;
     const pose = this.lab.pose(view);
-    if (this.player instanceof Player) this.player.body.position.set(pose.x, pose.alt, pose.z);
     this.applyStartView(pose);
     if (userSettings.fov === undefined) {
-      this.player.camera.fov = this.player.camera_fov_to = pose.fov;
+      this.player.camera.fov = this.player.fovTo = pose.fov;
       this.player.camera.updateProjectionMatrix();
     }
-    if (this.player instanceof Player) this.player.camera.position.copy(this.player.body.position);
     const f = (v: number) => String(Math.round(v * 100) / 100);
     console.log(
       `Game: lab pose ${view}: seed=${String(this.settings.worldSeed)}&at=${f(pose.x)},${f(pose.z)}` +
@@ -750,16 +584,13 @@ export class Game {
 
   // ?at=&alt=&yaw=&pitch=: start somewhere else (manual testing, shared views)
   applyStartView(view: StartView): void {
-    const player = this.player;
-    // generators are built around the camera, so move it before they are created
-    player.camera.position.set(view.x, player.camera.position.y, view.z);
-    if (player instanceof Player) {
-      if (view.alt !== undefined) player.body.position.y = view.alt;
-      const target = player.camera_target;
-      if (view.yaw !== undefined) target.rotation.y = Math.PI + (view.yaw * Math.PI) / 180;
-      if (view.pitch !== undefined) target.rotation.x = (view.pitch * Math.PI) / 180;
-      player.camera.rotation.copy(target.rotation);
-    }
+    const { player } = this;
+    player.route = null;
+    player.velocity.set(0, 0, 0);
+    player.body.position.set(view.x, view.alt ?? player.body.position.y, view.z);
+    if (view.yaw !== undefined) player.yaw = (view.yaw * Math.PI) / 180;
+    if (view.pitch !== undefined) player.pitch = (view.pitch * Math.PI) / 180;
+    player.place();
   }
 
   // camera position and district kind, for the stats overlay
@@ -779,101 +610,6 @@ export class Game {
     if (!on && this.stats) {
       this.stats.dispose();
       this.stats = null;
-    }
-  }
-
-  initAudio(): void {
-    if (!this.audioInitialized) {
-      const player = this.player;
-      this.audioListener = new AudioListener();
-      this.player.camera.add(this.audioListener);
-
-      // music
-      if (this.settings.music) {
-        this.radio = new Radio({
-          audioListener: this.audioListener,
-          controller: this.playerController,
-        });
-      }
-      // sound effects
-      if (this.settings.soundFx) {
-        // traffic ambient
-        const soundTrafficAmbient = new Audio(this.audioListener);
-        this.audioLoader.load('assets/sounds/traffic_ambient.wav', function (buffer) {
-          soundTrafficAmbient.setBuffer(buffer);
-          soundTrafficAmbient.setLoop(true);
-          soundTrafficAmbient.setVolume(1);
-          soundTrafficAmbient.play();
-        });
-        // car sounds
-        if (player instanceof PlayerCar) {
-          const soundCarAmbient = new Audio(this.audioListener);
-          this.audioLoader.load('assets/sounds/car_ambient.wav', function (buffer) {
-            soundCarAmbient.setBuffer(buffer);
-            soundCarAmbient.setLoop(true);
-            soundCarAmbient.setVolume(1);
-            soundCarAmbient.play();
-          });
-          const soundCarWind = new Audio(this.audioListener);
-          this.audioLoader.load('assets/sounds/car_wind.wav', function (buffer) {
-            soundCarWind.setBuffer(buffer);
-            soundCarWind.setLoop(true);
-            soundCarWind.setVolume(0);
-            soundCarWind.play();
-            player.soundWind = soundCarWind;
-          });
-          const soundCarStress = new Audio(this.audioListener);
-          this.audioLoader.load('assets/sounds/car_stress.wav', function (buffer) {
-            soundCarStress.setBuffer(buffer);
-            soundCarStress.setLoop(true);
-            soundCarStress.setVolume(0);
-            soundCarStress.play();
-            player.soundStress = soundCarStress;
-          });
-          const soundCarChimeUp = new Audio(this.audioListener);
-          this.audioLoader.load('assets/sounds/chime_up.wav', function (buffer) {
-            soundCarChimeUp.setBuffer(buffer);
-            soundCarChimeUp.setLoop(false);
-            soundCarChimeUp.setVolume(1);
-            player.soundChimeUp = soundCarChimeUp;
-          });
-          const soundCarChimeDown = new Audio(this.audioListener);
-          this.audioLoader.load('assets/sounds/chime_down.wav', function (buffer) {
-            soundCarChimeDown.setBuffer(buffer);
-            soundCarChimeDown.setLoop(false);
-            soundCarChimeDown.setVolume(1);
-            player.soundChimeDown = soundCarChimeDown;
-          });
-          const soundCarCrash = new Audio(this.audioListener);
-          this.audioLoader.load('assets/sounds/crash.wav', function (buffer) {
-            soundCarCrash.setBuffer(buffer);
-            soundCarCrash.setLoop(false);
-            soundCarCrash.setVolume(1);
-            player.soundCrash = soundCarCrash;
-          });
-        }
-        // city sounds
-        else {
-          const soundCityAmbient = new Audio(this.audioListener);
-          this.audioLoader.load('assets/sounds/city_ambient.wav', function (buffer) {
-            soundCityAmbient.setBuffer(buffer);
-            soundCityAmbient.setLoop(true);
-            soundCityAmbient.setVolume(0);
-            soundCityAmbient.play();
-            player.soundCityAmbient = soundCityAmbient;
-          });
-          const soundWind = new Audio(this.audioListener);
-          this.audioLoader.load('assets/sounds/car_wind.wav', function (buffer) {
-            soundWind.setBuffer(buffer);
-            soundWind.setLoop(true);
-            soundWind.setVolume(0);
-            soundWind.play();
-            player.soundWind = soundWind;
-          });
-        }
-      }
-
-      this.audioInitialized = true;
     }
   }
 
@@ -914,28 +650,13 @@ export class Game {
       this.fadeTime += delta;
       this.canvasOpacity = Math.min(0.15 * this.fadeTime * this.fadeTime, 1);
       this.canvas.style.opacity = String(this.canvasOpacity);
-      this.masterVolume = this.canvasOpacity;
-    }
-
-    // master volume
-
-    if (this.playerController.key_plus) {
-      this.userMasterVolume = Math.min(this.userMasterVolume + 0.02 * k, 1);
-    }
-    if (this.playerController.key_minus) {
-      this.userMasterVolume = Math.max(this.userMasterVolume - 0.02 * k, 0);
-    }
-
-    if (this.audioListener) {
-      this.audioListener.setMasterVolume(this.masterVolume * this.userMasterVolume);
     }
 
     // update
 
     if (this.stats) this.stats.beginUpdate();
     this.player.update(worldK);
-    if (this.radio) this.radio.update();
-    this.playerController.update();
+    this.controls.endFrame();
 
     this.assets.time.value += worldK / 60;
     this.trackCameraVelocity(worldK);
@@ -948,16 +669,12 @@ export class Game {
 
     this.planned?.trim(this.instances, profiles[this.adaptive.active].cacheMiB * 1048576);
     this.instances.cull(this.player.camera);
-    this.signLights?.update(this.renderer, this.player.camera.position);
-    this.lampLights?.update(this.renderer, this.player.camera.position);
+    this.signLights.update(this.renderer, this.player.camera.position);
+    this.lampLights.update(this.renderer, this.player.camera.position);
 
     if (this.stats) this.stats.begin();
     this.composer.render();
     if (this.stats) this.stats.end(interval ?? delta);
-    // this.renderer.render(this.scene, this.player.camera);
-
-    // start collision checking
-    if (!this.collider.enabled) this.collider.enabled = true;
   }
 
   // Smoothed camera velocity in world units per second. Jumps (respawns,
@@ -982,57 +699,6 @@ export class Game {
     if (this.rain) this.rain.cameraVelocity.copy(velocity);
   }
 
-  getEnvironment(id: EnvironmentName): Environment {
-    const environments: Record<EnvironmentName, Environment> = {
-      night: {
-        name: 'night',
-        sky: 'sky_night',
-        environmentMap: 'env_night',
-        cityLights: true,
-        fog: {
-          color: 0x12122a,
-          start: 0,
-          end: 2700,
-        },
-        sun: {
-          color: 0x8b79ff,
-          intensity: 0.4,
-          x: 1,
-          y: 0.5,
-          z: 0.25,
-        },
-        ambient: {
-          color: 0x1b2c80,
-          intensity: 0.25,
-        },
-      },
-      day: {
-        name: 'day',
-        sky: 'sky_day',
-        environmentMap: 'env_day',
-        cityLights: false,
-        fog: {
-          color: 0xaf6a3b,
-          start: -500,
-          end: 2700,
-        },
-        sun: {
-          color: 0xffa25e,
-          intensity: 2,
-          x: 1,
-          y: 0.2,
-          z: 0.65,
-        },
-        ambient: {
-          color: 0x825233,
-          intensity: 0.65,
-        },
-      },
-    };
-
-    return environments[id];
-  }
-
   private updateDetail() {
     if (!this.planned) return;
     const detail = profiles[this.adaptive.active].detail;
@@ -1052,9 +718,9 @@ export class Game {
         hideOverlay();
         return;
       }
-      if (this.controls.isLocked) this.controls.unlock();
+      if (this.pointer.isLocked) this.pointer.unlock();
       this.showGraphics();
-      showPaused(this.settings.mode);
+      showPaused();
     });
     const select = document.querySelector<HTMLSelectElement>('#quality')!;
     const dynamic = document.querySelector<HTMLInputElement>('#dynamic')!;
@@ -1113,7 +779,7 @@ export class Game {
     this.composer.setSize(width, height);
     this.updateFxaaResolution();
 
-    this.player.onWindowResize();
+    this.player.resize(width / height);
     this.showGraphics();
   }
 
@@ -1152,11 +818,10 @@ export class Game {
 
   onEnterClick(): void {
     this.launch();
-    this.initAudio();
-    this.controls.lock();
+    this.pointer.lock();
   }
 
-  // start the world (no user gesture needed); the canvas and the volume fade in
+  // start the world (no user gesture needed); the canvas fades in
   launch(): void {
     this.init();
     hideOverlay();
@@ -1164,17 +829,17 @@ export class Game {
 
   // a click while not in control: take it
   onCanvasClick(): void {
-    if (this.initialized && !this.controls.isLocked) this.onEnterClick();
+    if (this.initialized && !this.pointer.isLocked) this.onEnterClick();
   }
   onControlsLock(): void {
-    this.playerController.enabled = true;
+    this.controls.enabled = true;
   }
   onControlsUnlock(): void {
-    this.playerController.enabled = false;
-    this.playerController.release();
+    this.controls.enabled = false;
+    this.controls.release();
     if (this.uiOnUnfocus) {
       this.showGraphics();
-      showPaused(this.settings.mode);
+      showPaused();
     }
   }
 }

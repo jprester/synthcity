@@ -49,8 +49,7 @@ export function createDevPanel(game: Game): GUI {
   const launch = {
     seed: String(game.settings.worldSeed),
     mode: userSettings.street ? 'street' : game.settings.mode,
-    env: game.environment.name,
-    look: game.settings.cinematic ? (userSettings.look ?? 'cinematic') : 'classic',
+    look: userSettings.look ?? 'night',
     rain: game.settings.rain,
     reload() {
       const q = new URLSearchParams(window.location.search);
@@ -58,7 +57,6 @@ export function createDevPanel(game: Game): GUI {
       q.set('mode', launch.mode === 'street' ? 'freeroam' : launch.mode);
       if (launch.mode === 'street') q.set('street', '1');
       else q.delete('street');
-      q.set('env', launch.env);
       q.set('look', launch.look);
       q.set('rain', String(launch.rain));
       q.delete('skip');
@@ -67,14 +65,9 @@ export function createDevPanel(game: Game): GUI {
   };
   const launchFolder = gui.addFolder('Launch (reloads)');
   launchFolder.add(launch, 'seed');
-  launchFolder.add(
-    launch,
-    'mode',
-    game.settings.lab ? ['drive', 'freeroam'] : ['drive', 'freeroam', 'street'],
-  );
-  launchFolder.add(launch, 'env', ['night', 'day']);
-  launchFolder.add(launch, 'look', ['classic', 'cinematic', ...LOOK_NAMES]).name('night look');
-  launchFolder.add(launch, 'rain', 0, 1, 0.05).name('rain (cinematic)');
+  launchFolder.add(launch, 'mode', game.settings.lab ? ['freeroam'] : ['cruise', 'freeroam', 'street']);
+  launchFolder.add(launch, 'look', LOOK_NAMES);
+  launchFolder.add(launch, 'rain', 0, 1, 0.05).name('rain');
   launchFolder.add(launch, 'reload').name('reload with these');
   if (params.has('seed')) launchFolder.close();
 
@@ -87,15 +80,16 @@ export function createDevPanel(game: Game): GUI {
   const sim = gui.addFolder('Simulation');
   sim.add(game, 'timeScale', 0, 4, 0.05).name('time scale (0 pauses)');
   sim
-    .add(game.player, 'camera_fov_to', 30, game.settings.mode === 'drive' ? 70 : 90, 1)
+    .add(game.player, 'fovTo', 30, 90, 1)
     .name('vertical FOV')
     .listen()
     .onChange((fov: number) => {
       game.player.camera.fov = fov;
       game.player.camera.updateProjectionMatrix();
     });
-  if (game.grade) {
-    const grade = gui.addFolder('Cinematic Night');
+  sim.add(game.player, 'solid').name('walls stop the flight');
+  {
+    const grade = gui.addFolder('Look');
     // switch looks live: every control shows the new look's values
     const looks = { look: userSettings.look ?? 'night' };
     grade
@@ -194,25 +188,18 @@ export function createDevPanel(game: Game): GUI {
   /*----- sky and fog -----*/
 
   const skyFolder = gui.addFolder('Sky and fog');
-  const sky = { background: true };
-  const skyTexture = scene.background;
-  skyFolder
-    .add(sky, 'background')
-    .name('sky texture')
-    .onChange((on: boolean) => (scene.background = on ? skyTexture : null));
   const fog = scene.fog as Fog;
   skyFolder.addColor(fog, 'color').name('fog colour');
   skyFolder.add(fog, 'near', -1000, 3000, 10).name('fog start');
   skyFolder.add(fog, 'far', 100, 6000, 10).name('fog end');
-  if (game.heightFog) {
+  {
     skyFolder.add(game.heightFog, 'enabled').name('layered haze');
     skyFolder.add(game.heightFog, 'density', 0, 3, 0.05).name('haze density');
-    if (game.heightFog.cinematic)
-      skyFolder.add(game.heightFog.composite.uniforms.skyTop, 'value', 0, 1, 0.01).name('sky overhead');
-    const glow = game.heightFog.signHaze?.uniforms.glowStrength;
-    if (glow) skyFolder.add(glow, 'value', 0, 0.005, 0.0001).name('district glow');
-    if (game.plumes)
-      skyFolder.add(game.plumes.material.uniforms.density, 'value', 0, 2, 0.05).name('rooftop steam');
+    skyFolder.add(game.heightFog.composite.uniforms.skyTop, 'value', 0, 1, 0.01).name('sky overhead');
+    skyFolder
+      .add(game.heightFog.signHaze.uniforms.glowStrength, 'value', 0, 0.005, 0.0001)
+      .name('district glow');
+    skyFolder.add(game.plumes.material.uniforms.density, 'value', 0, 2, 0.05).name('rooftop steam');
     if (game.heightFog.mist) skyFolder.add(game.heightFog, 'mistDensity', 0, 4, 0.05).name('ground mist');
   }
 
@@ -254,7 +241,6 @@ export function createDevPanel(game: Game): GUI {
   };
   emissive('ads', /^ads_(neon|posters|screens|videos)$/, 1);
   emissive('ground', /^ground$/, 2);
-  emissive('traffic', /^cars$/, 3);
 
   /*----- actions -----*/
 

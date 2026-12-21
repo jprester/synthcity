@@ -10,31 +10,19 @@ import {
   RepeatWrapping,
   PlaneGeometry,
   MeshPhongMaterial,
-  MeshStandardMaterial,
-  MeshPhysicalMaterial,
-  AdditiveBlending,
   NormalBlending,
-  DoubleSide,
 } from 'three';
 
-import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-
 import { setLoadProgress } from '../ui/boot.ts';
-import type { BufferGeometry, Group, Material, Mesh, Texture } from 'three';
-import type { Environment } from '../Game.ts';
+import type { BufferGeometry, Material, Texture } from 'three';
 import type { launchAssets } from '../assets/manifest.ts';
-import { fadeTraffic } from '../rendering/vehicles.ts';
 import { useInstanceArt } from '../rendering/adArt.ts';
-import type { ModelEntry, TextureEntry } from '../assets/manifest.ts';
+import type { TextureEntry } from '../assets/manifest.ts';
 
-// the geometry of an OBJ file's first mesh
-const firstGeometry = (obj: Group): BufferGeometry => (obj.children[0] as Mesh).geometry;
-
-// Loads the selected textures and models and creates the materials, keyed by name.
+// Loads the selected textures and creates the shared geometry and materials, keyed by name.
 class AssetManager {
   streetSeed!: number;
   path = '';
-  environment: Environment;
   onLoad: () => void;
 
   textureAnisotropy = 8;
@@ -48,11 +36,9 @@ class AssetManager {
 
   loadingManager!: LoadingManager;
   textureLoader!: TextureLoader;
-  objLoader!: OBJLoader;
 
   // onLoad: called when everything has loaded
-  constructor({ environment, onLoad }: { environment: Environment; onLoad: () => void }) {
-    this.environment = environment;
+  constructor(onLoad: () => void) {
     this.onLoad = onLoad;
   }
 
@@ -60,7 +46,7 @@ class AssetManager {
     this.path = path;
   }
 
-  load({ textures, models, streetSeed, standaloneRoads }: ReturnType<typeof launchAssets>): void {
+  load({ textures, streetSeed }: ReturnType<typeof launchAssets>): void {
     console.log('AssetManager: Loading assets');
 
     /*----- loaders -----*/
@@ -78,24 +64,22 @@ class AssetManager {
     };
 
     this.textureLoader = new TextureLoader(this.loadingManager);
-    this.objLoader = new OBJLoader(this.loadingManager);
 
     for (const entry of textures) this.loadTexture(entry);
-    for (const entry of models) this.loadModel(entry);
 
     // generated geometry
     this.streetSeed = streetSeed;
-    this.models['ground'] = sidewalkGeometry(standaloneRoads);
+    this.models['ground'] = sidewalkGeometry();
     // unit quads for wall signs, one per atlas (see SIGN_MODELS)
     this.models['sign_neon'] = new PlaneGeometry(1, 1);
     this.models['sign_posters'] = new PlaneGeometry(1, 1);
     this.models['sign_screens'] = new PlaneGeometry(1, 1);
     this.models['sign_videos'] = new PlaneGeometry(1, 1);
 
-    this.createMaterials(standaloneRoads);
+    this.createMaterials();
   }
 
-  loadTexture({ key, file, srgb, equirect, tiled, repeat, anisotropic, video }: TextureEntry): void {
+  loadTexture({ key, file, srgb, equirect, tiled, anisotropic, video }: TextureEntry): void {
     const texture = (this.textures[key] = video
       ? this.loadVideo(file, video)
       : this.textureLoader.load(this.path + file));
@@ -104,12 +88,11 @@ class AssetManager {
       texture.mapping = EquirectangularReflectionMapping;
       texture.magFilter = LinearFilter;
     }
-    if (tiled || repeat) {
+    if (tiled) {
       texture.wrapS = RepeatWrapping;
       texture.wrapT = RepeatWrapping;
     }
     if (tiled || anisotropic) texture.anisotropy = this.textureAnisotropy;
-    if (repeat) texture.repeat.set(repeat, repeat);
   }
 
   // A muted, looping video texture. It counts as loaded once its first frame
@@ -158,79 +141,10 @@ class AssetManager {
     for (const video of this.videos) video.play().catch(() => {});
   }
 
-  loadModel({ key, file, rotateY }: ModelEntry): void {
-    this.objLoader.load(this.path + file, (obj) => {
-      const geometry = (this.models[key] = firstGeometry(obj));
-      if (rotateY) geometry.rotateY(rotateY);
-    });
-  }
-
   // Materials are created in a fixed order: material ids break ties in
   // three.js render sorting, so reordering them can change the image.
-  createMaterials(standaloneRoads: boolean): void {
-    this.materials.ground = sidewalkMaterial(
-      this.streetSeed,
-      this.environment.name === 'day',
-      standaloneRoads,
-    );
-
-    if (this.textures.spinner_interior) {
-      this.materials['spinner_interior'] = new MeshStandardMaterial({
-        map: this.getTexture('spinner_interior'),
-        normalMap: this.getTexture('spinner_interior_norm'),
-        aoMap: this.getTexture('spinner_interior_ao'),
-        aoMapIntensity: 1,
-        roughness: 0.6,
-        metalness: 0,
-        emissive: 0xffffff,
-        emissiveMap: this.getTexture('spinner_interior_em'),
-        emissiveIntensity: 0.1,
-      });
-      this.materials['spinner_exterior'] = new MeshPhongMaterial({
-        map: this.getTexture('spinner_exterior'),
-        shininess: 0,
-      });
-    }
-
-    if (this.textures.spinner_windows_rough) {
-      this.materials['spinner_windows_advanced'] = new MeshPhysicalMaterial({
-        color: 0xffffff,
-        transparent: false,
-        opacity: 1,
-        roughness: 0.5,
-        roughnessMap: this.getTexture('spinner_windows_rough'),
-        metalness: 0,
-        reflectivity: 1, //0.5
-        transmission: 1,
-        transmissionMap: this.getTexture('spinner_windows_trans'),
-        thickness: 0.01,
-        normalMap: this.getTexture('spinner_windows_norm'),
-      });
-    }
-
-    if (this.textures.env_night_windshield) {
-      this.materials['spinner_windows_simple'] = new MeshStandardMaterial({
-        color: 0x808080,
-        transparent: true,
-        opacity: 0.1,
-        envMap: this.getTexture('env_night_windshield'),
-        roughness: 0,
-        metalness: 1,
-        normalMap: this.getTexture('spinner_windows_norm'),
-        blending: AdditiveBlending,
-      });
-    }
-
-    if (this.textures.cars) {
-      this.materials['cars'] = new MeshPhongMaterial({
-        map: this.getTexture('cars'),
-        emissive: 0xffffff,
-        emissiveMap: this.getTexture('cars_em'),
-        emissiveIntensity: 1.0,
-        side: DoubleSide,
-      });
-      this.materials['cars'].onBeforeCompile = fadeTraffic;
-    }
+  createMaterials(): void {
+    this.materials.ground = sidewalkMaterial(this.streetSeed);
 
     if (this.textures.ads_neon) {
       // wall signs: one material per art atlas; each sign instance samples its

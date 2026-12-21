@@ -1,26 +1,12 @@
 // Motion must not depend on the display refresh rate. Simulate the same
 // wall-clock time at different rates and compare where things end up.
-import { describe, it, expect, beforeAll } from 'vitest';
-import { BufferGeometry, MeshBasicMaterial, Vector3 } from 'three';
-import type { Audio } from 'three';
+import { describe, it, expect } from 'vitest';
+import type { Vector3 } from 'three';
 import { frameScale, decay, ease, paceFrame } from '../src/classes/frameRate.ts';
-import { PlayerCar } from '../src/classes/PlayerCar.ts';
-import { Player } from '../src/classes/Player.ts';
+import { Controls } from '../src/classes/Controls.ts';
+import { Flyer } from '../src/classes/Flyer.ts';
 import { GeneratorItem_Traffic } from '../src/classes/GeneratorItem_Traffic.ts';
-import { Perlin } from '../src/lib/perlin.js';
-import { makeWorld, fakeController } from './helpers.ts';
-
-beforeAll(() => {
-  // the players size their cameras from the window
-  (globalThis as { window?: unknown }).window ??= { innerWidth: 1920, innerHeight: 1080 };
-});
-
-const scene = { add() {}, remove() {} };
-
-const assets = {
-  getModel: () => new BufferGeometry(),
-  getMaterial: () => new MeshBasicMaterial(),
-};
+import { makeWorld } from './helpers.ts';
 
 // run update(k) for `seconds` at `hz`
 function simulate(update: (k: number) => void, hz: number, seconds: number): void {
@@ -54,60 +40,27 @@ describe('frameScale', () => {
 });
 
 describe('frame-rate independence', () => {
-  it('holds an aerial start above the tallest buildings without negative ambient volume', () => {
-    const player = new Player({ scene, controller: fakeController(), x: 0, z: 0 });
-    const volumes: number[] = [];
-    player.soundCityAmbient = { setVolume: (v: number) => volumes.push(v) } as unknown as Audio;
-    player.body.position.y = 1400;
-    simulate((k) => player.update(k), 60, 2);
-    expect(player.camera.position.y).toBe(1400);
-    expect(volumes.every((v) => v === 0)).toBe(true);
-  });
-
-  function flyCar(hz: number) {
-    const car = new PlayerCar({
-      scene,
-      controller: fakeController({ key_up: true }),
-      assets,
-      collider: { intersectsSphere: () => false },
-      windshieldShader: 'simple',
-      x: -12,
-      z: 0,
-      respawnX: -12,
-    });
-    car.noise_shake = new Perlin(1);
-    car.noise_shake.noiseDetail(8, 0.5);
-    car.car_dir_to = 1; // make it steer
-    simulate((k: number) => car.update(k), hz, 5);
-    return { position: car.body.position.clone(), dir: car.car_dir };
+  function fly(hz: number, seconds: number, keys: string[], cruise = false): Vector3 {
+    const controls = new Controls();
+    controls.enabled = true;
+    const flyer = new Flyer(controls, 9746, 16 / 9, { x: -12, y: 140 });
+    if (cruise) flyer.startCruise();
+    for (const code of keys) controls.onKey({ code }, true);
+    simulate((k) => flyer.update(k), hz, seconds);
+    return flyer.camera.position.clone();
   }
 
-  it('the car ends up in the same place at 30, 60 and 144 Hz', () => {
-    const at60 = flyCar(60);
-    const travelled = at60.position.distanceTo(new Vector3(-12, 250, 0));
+  it('manual flight ends up in the same place at 30, 60 and 144 Hz', () => {
+    const at60 = fly(60, 3, ['KeyW', 'KeyR']);
+    const travelled = at60.distanceTo(fly(60, 0, []));
     expect(travelled).toBeGreaterThan(100);
-    for (const hz of [30, 144]) {
-      const other = flyCar(hz);
-      // within 2% of the distance travelled
-      expect(other.position.distanceTo(at60.position)).toBeLessThan(travelled * 0.02);
-      expect(other.dir).toBeCloseTo(at60.dir, 1);
-    }
+    for (const hz of [30, 144])
+      expect(fly(hz, 3, ['KeyW', 'KeyR']).distanceTo(at60)).toBeLessThan(travelled * 0.03);
   });
 
-  it('freeroam flight ends up in the same place at 60 and 144 Hz', () => {
-    const fly = (hz: number) => {
-      const player = new Player({
-        scene,
-        controller: fakeController({ key_up: true, key_r: true }),
-        x: 0,
-        z: 0,
-      });
-      simulate((k: number) => player.update(k), hz, 3);
-      return player.body.position.clone();
-    };
-    const at60 = fly(60);
-    const travelled = at60.length();
-    expect(fly(144).distanceTo(at60)).toBeLessThan(travelled * 0.02);
+  it('the cruise ends up in the same place at 30, 60 and 144 Hz', () => {
+    const at60 = fly(60, 90, [], true);
+    for (const hz of [30, 144]) expect(fly(hz, 90, [], true).distanceTo(at60)).toBeLessThan(5);
   });
 
   it('traffic moves at the same speed at 60 and 144 Hz', () => {
@@ -125,36 +78,6 @@ describe('frame-rate independence', () => {
       expect(at144[i][0]).toBeCloseTo(x, 6);
       expect(at144[i][1]).toBeCloseTo(z, 6);
     });
-  });
-});
-
-describe('crash and respawn', () => {
-  it.each([60, 144])('respawns 2 s after a crash at %i Hz and reports both to the UI', (hz) => {
-    let hit = true;
-    const events: boolean[] = [];
-    const car = new PlayerCar({
-      scene,
-      controller: fakeController(),
-      assets,
-      collider: { intersectsSphere: () => hit },
-      windshieldShader: 'simple',
-      x: 500,
-      z: 500,
-      respawnX: -12,
-      onCrash: (crashed) => events.push(crashed),
-    });
-    const k = frameScale(1 / hz);
-    car.update(k);
-    hit = false;
-    expect(car.crashed).toBe(true);
-    expect(events).toEqual([true]);
-
-    simulate((k: number) => car.update(k), hz, 1.9);
-    expect(car.crashed).toBe(true);
-    simulate((k: number) => car.update(k), hz, 0.2);
-    expect(car.crashed).toBe(false);
-    expect(events).toEqual([true, false]);
-    expect(car.body.position.x).toBeCloseTo(-12, 0);
   });
 });
 

@@ -13,8 +13,8 @@ export class StorefrontKit {
   readonly far = shopGeometry(false);
   readonly material;
   private matrix = new Matrix4();
-  constructor(rooms: Texture, lettering: Texture, skyline: Texture, night: boolean) {
-    this.material = shopMaterial(rooms, lettering, skyline, night);
+  constructor(rooms: Texture, lettering: Texture, skyline: Texture) {
+    this.material = shopMaterial(rooms, lettering, skyline);
   }
   add(pool: InstancesLike, shop: Shop, near: boolean) {
     const { x, z, yaw, width, height, cell, gain, variation, sign } = shop;

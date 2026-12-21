@@ -27,29 +27,12 @@ describe('street foundations', () => {
       }
     }
   });
-  it('fills only the road gaps when the cinematic road kit is absent', () => {
-    const full = new Mesh(sidewalkGeometry(true));
-    for (let x = -75; x <= 75; x += 3)
-      for (let y = -75; y <= 75; y += 3) {
-        const curb = sample(mesh, x, y);
-        const h = sample(full, x, y);
-        if (Math.max(Math.abs(x), Math.abs(y)) > edge) {
-          expect(curb).toBeUndefined();
-          expect(h).toBeCloseTo(0.08);
-        } else {
-          expect(curb).toBeDefined();
-          expect(h).toBeCloseTo(curb!);
-        }
-      }
-  });
   it('shares the seeded street palette across camera modes', () => {
-    const settings = { worldSeed: 4217, cinematic: true };
-    const drive = launchAssets(settings);
-    expect(drive.streetSeed).toBeDefined();
-    expect(launchAssets({ ...settings, mode: 'freeroam' }).streetSeed).toBe(drive.streetSeed);
-    expect(launchAssets({ ...settings, worldSeed: 42 }).streetSeed).not.toBe(drive.streetSeed);
-    expect(launchAssets({ ...settings, environment: 'day' }).standaloneRoads).toBe(true);
-    expect(drive.standaloneRoads).toBe(false);
+    const settings = { worldSeed: 4217 };
+    const cruise = launchAssets(settings);
+    expect(cruise.streetSeed).toBeDefined();
+    expect(launchAssets({ ...settings, mode: 'freeroam' }).streetSeed).toBe(cruise.streetSeed);
+    expect(launchAssets({ ...settings, worldSeed: 42 }).streetSeed).not.toBe(cruise.streetSeed);
   });
 });
 
@@ -64,7 +47,7 @@ describe('street inspection', () => {
       Object.assign(userSettings, defaults);
     }
   }
-  it('starts on the pavement, respects custom poses and leaves drive and lab alone', () => {
+  it('starts on the pavement, respects custom poses and leaves the cruise and lab alone', () => {
     expect(parse('?street=1')).toMatchObject({
       mode: 'freeroam',
       street: true,
@@ -75,7 +58,7 @@ describe('street inspection', () => {
       view: { x: 3, z: 7, alt: 4, yaw: -8 },
       fov: 55,
     });
-    expect(parse('?mode=drive&street=1').street).toBeUndefined();
+    expect(parse('?mode=cruise&street=1').street).toBeUndefined();
     expect(parse('?scene=architecture-lab&street=1').street).toBeUndefined();
   });
 });

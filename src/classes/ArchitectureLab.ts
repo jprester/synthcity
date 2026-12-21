@@ -41,7 +41,6 @@ export interface LabContext {
   textures: LabTextures;
   environment: Texture;
   time: { value: number };
-  night: boolean;
   instances: InstancesLike;
   ground: { geometry: BufferGeometry; material: Material };
   roads?: RoadKit;
@@ -68,11 +67,7 @@ export class ArchitectureLab {
 
   constructor(readonly lab: LabContext) {
     const { settings } = lab;
-    this.material = createFacadeMaterial(
-      { ...lab.textures, environment: lab.environment },
-      lab.time,
-      lab.night,
-    );
+    this.material = createFacadeMaterial({ ...lab.textures, environment: lab.environment }, lab.time);
     const f = this.material.facade;
     if (settings.occupancy !== undefined) f.occupancy.value = settings.occupancy;
     if (settings.interiorDepth !== undefined) f.interiorDepth.value = settings.interiorDepth;
@@ -212,7 +207,6 @@ export class ArchitectureLab {
   // District lights as the city places them: coloured point lights 100 m up
   // over district edges a few blocks away (intensity 100, decay 1).
   buildLights(): void {
-    if (!this.lab.night) return;
     const { seed } = this.lab;
     const spots: [number, number][] = [
       [-2, 2],

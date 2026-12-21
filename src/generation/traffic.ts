@@ -3,23 +3,36 @@
 
 import { hashFloat, hashRandom } from '../hash.ts';
 import type { Random, Seed } from '../hash.ts';
-import { ROAD_WIDTH, pick } from './world.ts';
+import { ROAD_WIDTH } from './world.ts';
 
-const CAR_MODELS = ['car_01', 'car_02', 'car_03', 'car_04', 'car_05', 'car_06', 'car_07', 'car_08'];
 const SPEED = 1.2;
 
-// Service vehicles among the cars. They replace a car's model and nothing
-// else, so the traffic keeps its pattern.
-export interface SpecialVehicle {
-  kind: 'police' | 'hauler' | 'bus';
-  variant: number; // paint and blink phase
+// The vehicles (built in src/classes/VehicleKit.ts): private and hired cars,
+// by their share of the traffic, and the service vehicles, which take the
+// place of a car.
+const CARS = {
+  sedan: 0.22,
+  coupe: 0.2,
+  compact: 0.17,
+  van: 0.14,
+  taxi: 0.13,
+  pickup: 0.09,
+  limousine: 0.05,
+};
+const SERVICE = { police: 0.05, hauler: 0.1, bus: 0.1 };
+export type CarKind = keyof typeof CARS;
+export type ServiceKind = keyof typeof SERVICE;
+export interface Vehicle {
+  kind: CarKind | ServiceKind;
+  variant: number; // paint, lights and blink phase
 }
-export const SPECIAL_VARIANTS = 4;
-const SPECIAL_SHARE = { police: 0.05, hauler: 0.1, bus: 0.1 };
+export const CAR_KINDS = Object.keys(CARS) as CarKind[];
+export const SERVICE_KINDS = Object.keys(SERVICE) as ServiceKind[];
+export const VEHICLE_VARIANTS = 6;
 
 export interface CarSpawn {
   dir: 0 | 1 | 2 | 3; // 0 east, 1 west, 2 north, 3 south
-  model: string;
+  vehicle: Vehicle;
   spawnX: number;
   spawnZ: number;
   x: number; // starting position along the lane
@@ -32,7 +45,6 @@ export interface CarSpawn {
   altOffset: number; // altitude band on top of the lane
   speedFactor: number;
   reverseDistance: number; // distance from the player at which the car turns around
-  special: SpecialVehicle | null; // drawn instead of the model where built vehicles are available
 }
 
 export function generateTrafficCell({ seed, x, z }: { seed: Seed; x: number; z: number }): CarSpawn[] {
@@ -40,31 +52,37 @@ export function generateTrafficCell({ seed, x, z }: { seed: Seed; x: number; z: 
   const random = hashRandom(seed, x, z, 'traffic');
   const cars: CarSpawn[] = [];
   for (let dir = 0 as CarSpawn['dir']; dir < 3; dir++) {
-    // the count is re-rolled every iteration, as in the original (0.89 cars on average)
+    // the count is re-rolled every iteration (0.89 cars on average)
     for (let k = 0; k < Math.floor(random() * 3); k++) {
       const c = car(dir, x - ROAD_WIDTH / 2, z - ROAD_WIDTH / 2, random);
-      c.special = specialVehicle(seed, x, z, dir, k, c.speedFactor > 1);
+      const roll = hashFloat(seed, x, z, 'traffic-variant', dir, k);
+      c.vehicle.variant = Math.floor(roll * VEHICLE_VARIANTS);
+      const service = serviceKind(hashFloat(seed, x, z, 'traffic-special', dir, k), c.speedFactor > 1);
+      if (service) c.vehicle.kind = service;
       cars.push(c);
     }
   }
   return cars;
 }
 
-function specialVehicle(seed: Seed, x: number, z: number, dir: number, k: number, fast: boolean) {
-  const r = hashFloat(seed, x, z, 'traffic-special', dir, k);
-  const variant = Math.floor(hashFloat(seed, x, z, 'traffic-special-variant', dir, k) * SPECIAL_VARIANTS);
-  const { police, hauler, bus } = SPECIAL_SHARE;
-  if (r < police) return { kind: 'police' as const, variant };
+function serviceKind(r: number, fast: boolean): ServiceKind | null {
+  const { police, hauler, bus } = SERVICE;
+  if (r < police) return 'police';
   if (fast) return null; // haulers and buses keep out of the fast lanes
-  if (r < police + hauler) return { kind: 'hauler' as const, variant };
-  if (r < police + hauler + bus) return { kind: 'bus' as const, variant };
+  if (r < police + hauler) return 'hauler';
+  if (r < police + hauler + bus) return 'bus';
   return null;
+}
+
+function carKind(r: number): CarKind {
+  for (const kind of CAR_KINDS) if ((r -= CARS[kind]) < 0) return kind;
+  return 'sedan';
 }
 
 function car(dir: CarSpawn['dir'], spawnX: number, spawnZ: number, random: Random): CarSpawn {
   const c: CarSpawn = {
     dir, // 0 east, 1 west, 2 north, 3 south
-    model: pick(CAR_MODELS, random()),
+    vehicle: { kind: carKind(random()), variant: 0 },
     spawnX,
     spawnZ,
     x: spawnX,
@@ -77,7 +95,6 @@ function car(dir: CarSpawn['dir'], spawnX: number, spawnZ: number, random: Rando
     altOffset: 0,
     speedFactor: 1,
     reverseDistance: 0,
-    special: null,
   };
 
   if (dir == 0) {

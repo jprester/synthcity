@@ -195,7 +195,7 @@ describe('street furniture', () => {
 });
 
 describe('street furniture meshes', () => {
-  const kit = new StreetFurnitureKit({ value: 0 }, true, true, 1);
+  const kit = new StreetFurnitureKit({ value: 0 }, 1);
 
   it('fits every mesh in its footprint, standing on the pavement', () => {
     for (const key of PROP_KEYS)
@@ -224,7 +224,7 @@ describe('street furniture meshes', () => {
     const context: WorldContext = {
       ...makeWorld({ worldSeed: SEED }),
       instances: pool,
-      furniture: new StreetFurnitureKit({ value: 0 }, true, true, 1),
+      furniture: new StreetFurnitureKit({ value: 0 }, 1),
       signLights: {
         add: () => (lights.add(next), next++),
         remove: (id: number) => void lights.delete(id),

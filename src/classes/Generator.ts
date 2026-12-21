@@ -82,7 +82,7 @@ class Generator<C = unknown> {
       const dx = this.px - this.x;
       const dz = this.pz - this.z;
       if (Math.abs(dx) >= this.cell_count || Math.abs(dz) >= this.cell_count) {
-        // jumped further than the grid (e.g. crash respawn): nothing survives
+        // jumped further than the grid (a teleport): nothing survives
         this.remove_all();
         this.add_items();
       } else {

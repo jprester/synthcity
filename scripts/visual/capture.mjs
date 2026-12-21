@@ -121,7 +121,7 @@ export function determinismShim(seed) {
 
 const HIDE_OVERLAYS = `
   #canvas { opacity: 1 !important; }
-  #blocker, #crashMessage { display: none !important; }
+  #blocker { display: none !important; }
 `;
 
 // Opens the app for a shot (hold=1) and waits until assets have loaded and
@@ -152,8 +152,6 @@ async function openShot(browser, url, shot, jquery, attempts = 2) {
     const q = new URLSearchParams({
       seed: shot.seed,
       mode: shot.mode,
-      music: '0',
-      sfx: '0',
       videos: '0',
       hold: '1',
       ...shot.view,
@@ -193,8 +191,6 @@ export async function captureShots({ url, out, only = null, jquery = null }) {
         Object.assign(window.userSettings, {
           mode: shot.mode,
           worldSeed: shot.seed,
-          music: false,
-          soundFx: false,
         });
       }
       window.__reseed(shot.seed);

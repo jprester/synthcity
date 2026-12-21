@@ -53,7 +53,6 @@ export interface FacadeMaterial extends MeshStandardMaterial {
     occupancy: { value: number };
     glassRoughness: { value: number };
     windowGain: { value: number };
-    night: { value: number };
     debug: { value: number };
     detail: { value: number };
     detailScale: { value: number };
@@ -70,7 +69,7 @@ const WINDOW_MEANS = [0.0642, 0.1269];
 
 const common = /* glsl */ `
   uniform float uTime, uRecessScale, uInteriorDepth, uOccupancy, uGlassRoughness;
-  uniform float uWindowGain, uNight, uDebug, uDetail, uDetailScale;
+  uniform float uWindowGain, uDebug, uDetail, uDetailScale;
   uniform sampler2D tInteriors, tWindows, tWalls, tMetal, tConcrete, tRoof;
   uniform vec3 uPalette[${PALETTES.length * 4}];
   flat varying float vRole;
@@ -1079,9 +1078,7 @@ const surfaces = /* glsl */ `
     float matte = smoothstep(.32, .8, S.rough);
     S.envSpec = 1. - .9 * matte;
     // at night the glass stays dark, so the lit rooms stand out against it
-    if (role == 0) S.envSpec *= mix(1., .55, uNight);
-    // daylight: interiors and fixtures recede
-    S.emit *= mix(.22, 1., uNight);
+    if (role == 0) S.envSpec *= .55;
     return S;
   }
 
@@ -1110,17 +1107,13 @@ const surfaces = /* glsl */ `
   }
 `;
 
-export function createFacadeMaterial(
-  textures: FacadeTextures,
-  time: { value: number },
-  night: boolean,
-): FacadeMaterial {
+export function createFacadeMaterial(textures: FacadeTextures, time: { value: number }): FacadeMaterial {
   const material = new MeshStandardMaterial({
     color: new Color(1, 1, 1),
     roughness: 0.5,
     metalness: 0,
     envMap: textures.environment,
-    envMapIntensity: night ? 0.45 : 0.8,
+    envMapIntensity: 0.45,
   }) as FacadeMaterial;
   const palette: Vector3[] = [];
   for (const p of PALETTES) {
@@ -1133,7 +1126,6 @@ export function createFacadeMaterial(
     occupancy: { value: 1 },
     glassRoughness: { value: 0.06 },
     windowGain: { value: 1.1 },
-    night: { value: night ? 1 : 0 },
     debug: { value: 0 },
     detail: { value: -1 },
     detailScale: { value: 1 },
@@ -1147,7 +1139,6 @@ export function createFacadeMaterial(
       uOccupancy: u.occupancy,
       uGlassRoughness: u.glassRoughness,
       uWindowGain: u.windowGain,
-      uNight: u.night,
       uDebug: u.debug,
       uDetail: u.detail,
       uDetailScale: u.detailScale,
@@ -1197,7 +1188,7 @@ export function createFacadeMaterial(
         `#include <lights_fragment_end>
         vec3 direct = reflectedLight.directDiffuse + reflectedLight.directSpecular;
         float peak = max(direct.r, max(direct.g, direct.b));
-        if (uNight > .5 && peak > LIGHT_KNEE) {
+        if (peak > LIGHT_KNEE) {
           float k = LIGHT_KNEE * (2. - exp(1. - peak / LIGHT_KNEE)) / peak;
           reflectedLight.directDiffuse *= k;
           reflectedLight.directSpecular *= k;
@@ -1206,7 +1197,7 @@ export function createFacadeMaterial(
       .replace(
         '#include <emissivemap_fragment>',
         // the signs' coloured light on the walls round them, at night
-        `totalEmissiveRadiance = surf.emit + surf.albedo * (signLight(vWorldP, vWorldN, 3.) + lampLight(vWorldP, vWorldN, 3.)) * ${SIGN_SPILL.toFixed(2)} * uNight + surf.albedo * cityGlow() * uNight;`,
+        `totalEmissiveRadiance = surf.emit + surf.albedo * (signLight(vWorldP, vWorldN, 3.) + lampLight(vWorldP, vWorldN, 3.)) * ${SIGN_SPILL.toFixed(2)} + surf.albedo * cityGlow();`,
       )
       .replace(
         '#include <opaque_fragment>',

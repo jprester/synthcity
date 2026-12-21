@@ -1,4 +1,4 @@
-// Looks: named settings of the Cinematic night (?look=<name>, or live from the
+// Looks: named settings of the night city (?look=<name>, or live from the
 // dev panel). Each sets the sky, the haze, the light on the walls, bloom,
 // exposure and the colour grade; the city itself is the same. 'night' is the
 // default art direction; the others are alternatives to explore.
@@ -119,7 +119,7 @@ export const LOOKS: Record<LookName, Look> = {
   },
 };
 
-// Set a look on a running Cinematic game (at launch, and from the panel).
+// Set a look on a running game (at launch, and from the panel).
 export function applyLook(game: Game, look: Look): void {
   const fog = game.scene.fog;
   if (fog) {
@@ -131,21 +131,17 @@ export function applyLook(game: Game, look: Look): void {
   game.ambientLight.color.setHex(look.ambient.color);
   game.ambientLight.intensity = look.ambient.intensity;
   const haze = game.heightFog;
-  if (haze) {
-    haze.density = look.haze;
-    const u = haze.composite.uniforms;
-    u.skyTop.value = look.skyTop;
-    u.airBase.value.set(...look.air);
-    u.airGlow.value.set(...look.airGlow);
-    if (haze.signHaze) haze.signHaze.uniforms.glowStrength.value = look.districtGlow;
-  }
+  haze.density = look.haze;
+  const h = haze.composite.uniforms;
+  h.skyTop.value = look.skyTop;
+  h.airBase.value.set(...look.air);
+  h.airGlow.value.set(...look.airGlow);
+  haze.signHaze.uniforms.glowStrength.value = look.districtGlow;
   Object.assign(game.bloomPass, look.bloom);
   game.renderer.toneMappingExposure = look.exposure;
-  if (game.grade) {
-    const u = game.grade.uniforms;
-    u.contrast.value = look.grade.contrast;
-    u.saturation.value = look.grade.saturation;
-    u.highlights.value = look.grade.highlights;
-    u.tint.value.set(...look.grade.tint);
-  }
+  const u = game.grade.uniforms;
+  u.contrast.value = look.grade.contrast;
+  u.saturation.value = look.grade.saturation;
+  u.highlights.value = look.grade.highlights;
+  u.tint.value.set(...look.grade.tint);
 }

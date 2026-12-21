@@ -1,11 +1,12 @@
 // Shot list for visual regression. Frames are counted in fixed 1/60 s steps
-// after launch. Shots show the city in the Cinematic look unless they say
+// after launch. Shots show the city in the night look unless they say
 // otherwise. Keep the list small: software rendering is slow.
 export const VIEWPORT = { width: 960, height: 540 };
 
 export const SHOTS = [
-  { name: 'drive-9746', mode: 'drive', seed: 9746, frames: [1, 120, 360] },
-  { name: 'drive-6362', mode: 'drive', seed: 6362, frames: [1, 240] },
+  // the cruise the city opens with
+  { name: 'cruise-9746', mode: 'cruise', seed: 9746, frames: [1, 120, 360] },
+  { name: 'cruise-6362', mode: 'cruise', seed: 6362, frames: [1, 240], resize: { width: 800, height: 450 } },
   { name: 'freeroam-4217', mode: 'freeroam', seed: 4217, frames: [1, 120] },
   {
     name: 'aerial-9746',
@@ -29,42 +30,26 @@ export const SHOTS = [
     view: { at: '0,0', alt: '1400', yaw: '20', pitch: '-48' },
     frames: [1],
   },
-  {
-    name: 'day-9746',
-    mode: 'freeroam',
-    seed: 9746,
-    view: { env: 'day', at: '0,0', alt: '650', yaw: '20', pitch: '-32' },
-    frames: [1],
-  },
-  {
-    name: 'drive-advanced-9746',
-    mode: 'drive',
-    seed: 9746,
-    view: { windshield: 'advanced' },
-    resize: { width: 800, height: 450 },
-    frames: [120],
-  },
 ];
 
 // Matched lenses and poses isolate the treatment from changes in framing.
-// Classic is the original's night treatment.
-for (const look of ['classic', 'cinematic']) {
-  SHOTS.push({
-    name: look + '-downtown',
+SHOTS.push(
+  {
+    name: 'cinematic-downtown',
     mode: 'freeroam',
     seed: 9746,
-    view: { look, at: '-12,456', alt: '780', yaw: '0', pitch: '-20', fov: '45' },
+    view: { at: '-12,456', alt: '780', yaw: '0', pitch: '-20', fov: '45' },
     frames: [1],
-  });
-  SHOTS.push({
-    name: look + '-avenue',
+  },
+  {
+    name: 'cinematic-avenue',
     mode: 'freeroam',
     seed: 4217,
-    view: { look, at: '-12,0', alt: '470', yaw: '0', pitch: '-15', fov: '45' },
+    view: { at: '-12,0', alt: '470', yaw: '0', pitch: '-15', fov: '45' },
     frames: [1],
-  });
-}
-// The other Cinematic looks (src/rendering/looks.ts), on the avenue pose.
+  },
+);
+// The other looks (src/rendering/looks.ts), on the avenue pose.
 for (const look of ['midnight', 'noir', 'neon', 'amber', 'smog']) {
   SHOTS.push({
     name: 'look-' + look,
@@ -74,26 +59,19 @@ for (const look of ['midnight', 'noir', 'neon', 'amber', 'smog']) {
     frames: [1],
   });
 }
-SHOTS.push({
-  name: 'cinematic-drive',
-  mode: 'drive',
-  seed: 9746,
-  view: { look: 'cinematic' },
-  frames: [120],
-});
 SHOTS.push(
   {
     name: 'cinematic-street',
     mode: 'freeroam',
     seed: 4217,
-    view: { look: 'cinematic', at: '-12,-62', alt: '16', yaw: '0', pitch: '-14', fov: '62' },
+    view: { at: '-12,-62', alt: '16', yaw: '0', pitch: '-14', fov: '62' },
     frames: [1, 180],
   },
   {
     name: 'cinematic-express',
     mode: 'freeroam',
     seed: 9746,
-    view: { look: 'cinematic', at: '-12,-406', alt: '36', yaw: '0', pitch: '-21', fov: '58' },
+    view: { at: '-12,-406', alt: '36', yaw: '0', pitch: '-21', fov: '58' },
     frames: [1],
   },
 );
@@ -101,14 +79,14 @@ SHOTS.push({
   name: 'cinematic-overpass',
   mode: 'freeroam',
   seed: 9746,
-  view: { look: 'cinematic', at: '-12,-384', alt: '99', yaw: '0', pitch: '-50', fov: '55' },
+  view: { at: '-12,-384', alt: '99', yaw: '0', pitch: '-50', fov: '55' },
   frames: [1],
 });
 SHOTS.push({
   name: 'cinematic-windows',
   seed: 9746,
   mode: 'freeroam',
-  view: { look: 'cinematic', at: '-12,200', alt: 95, yaw: -50, pitch: 4, fov: 53 },
+  view: { at: '-12,200', alt: 95, yaw: -50, pitch: 4, fov: 53 },
   frames: [1],
 });
 // Rain (opt-in). The dry shots above must not change.
@@ -124,15 +102,15 @@ for (const [name, seed, at, alt, yaw, pitch, fov, frames] of [
     name: 'rain-' + name,
     seed,
     mode: 'freeroam',
-    view: { look: 'cinematic', rain: '1', at, alt, yaw, pitch, fov },
+    view: { rain: '1', at, alt, yaw, pitch, fov },
     frames,
   });
 }
 SHOTS.push({
-  name: 'rain-drive',
-  mode: 'drive',
+  name: 'rain-cruise',
+  mode: 'cruise',
   seed: 9746,
-  view: { look: 'cinematic', rain: '1' },
+  view: { rain: '1' },
   frames: [120, 300],
 });
 
@@ -157,7 +135,7 @@ for (const labView of ['detail', 'street', 'skyline', 'roof']) {
     name: 'lab-corporate-' + labView,
     mode: 'freeroam',
     seed: 9746,
-    view: { scene: 'architecture-lab', family: 'corporate', labView, look: 'cinematic' },
+    view: { scene: 'architecture-lab', family: 'corporate', labView },
     frames: [1],
   });
 }
@@ -168,7 +146,7 @@ SHOTS.push({
   name: 'lab-corporate-wedge',
   mode: 'freeroam',
   seed: 1,
-  view: { scene: 'architecture-lab', family: 'corporate', labView: 'skyline', look: 'cinematic' },
+  view: { scene: 'architecture-lab', family: 'corporate', labView: 'skyline' },
   frames: [1],
 });
 
@@ -181,7 +159,6 @@ SHOTS.push({
     scene: 'architecture-lab',
     family: 'corporate',
     labView: 'skyline',
-    look: 'cinematic',
     detail: '0',
   },
   frames: [1],
@@ -196,7 +173,7 @@ for (const family of ['office', 'midrise', 'walkup', 'arcade', 'cluster', 'ancho
     name: 'lab-' + family + '-street',
     mode: 'freeroam',
     seed: 9746,
-    view: { scene: 'architecture-lab', family, labView: 'street', look: 'cinematic' },
+    view: { scene: 'architecture-lab', family, labView: 'street' },
     frames: [1],
   });
 }
@@ -207,7 +184,7 @@ SHOTS.push({
   name: 'lab-galleria-roof',
   mode: 'freeroam',
   seed: 9746,
-  view: { scene: 'architecture-lab', family: 'galleria', labView: 'roof', look: 'cinematic' },
+  view: { scene: 'architecture-lab', family: 'galleria', labView: 'roof' },
   frames: [1],
 });
 
@@ -220,7 +197,6 @@ SHOTS.push({
   view: {
     scene: 'architecture-lab',
     family: 'megatower',
-    look: 'cinematic',
     at: '70,620',
     alt: '200',
     yaw: '180',
@@ -239,7 +215,6 @@ for (const family of ['monolith', 'machine']) {
     view: {
       scene: 'architecture-lab',
       family,
-      look: 'cinematic',
       at: '150,190',
       alt: '12',
       yaw: '213',
@@ -274,7 +249,6 @@ for (const family of ['drum', 'galleria']) {
       scene: 'architecture-lab',
       family,
       labView: 'skyline',
-      look: 'cinematic',
       context: '0',
       floors: family === 'drum' ? '65' : '12',
       at: family === 'drum' ? '220,560' : '155,225',
@@ -297,7 +271,7 @@ for (const [kind, at, alt, yaw] of [
     name: 'vehicle-' + kind,
     mode: 'freeroam',
     seed: 9746,
-    view: { look: 'cinematic', at, alt, yaw, pitch: '-10', fov: '60' },
+    view: { at, alt, yaw, pitch: '-10', fov: '60' },
     frames: [1],
   });
 }

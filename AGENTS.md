@@ -1,6 +1,6 @@
 # Agent guide
 
-SynthCity is an infinite, procedurally generated cyberpunk city in three.js. You fly a car through it (drive mode) or roam freely (freeroam mode) at night, under heavy bloom, with a synthwave radio.
+SynthCity is an infinite, procedurally generated cyberpunk city in three.js. It is always night, under heavy bloom. The camera cruises through it by itself (cruise mode, the default) or you fly it freely (freeroam mode). There is no sound yet; a soundtrack of our own is planned.
 
 ## Project rules
 
@@ -8,7 +8,7 @@ These hold for every change:
 
 - **The city is procedural and infinite.** Everything in the world is generated from the world seed and the cell coordinates. Never hand-place content or add fixed maps.
 - **Same seed, same city.** For a given seed, generating a cell must give the same result every time, whatever else happened before. World content must never use `Math.random()`; derive it from the seed and position with `src/hash.ts` (`hashFloat(seed, x, z, 'purpose')`, or `hashRandom(...)` for a stream). Use a distinct purpose salt for each new use.
-- **The goal is a gorgeous procedural cyberpunk city.** Any model, texture, shader, palette or setting may be replaced or retuned when it serves that goal; the original assets are not sacred, and keeping them is a practical choice, not a rule. Make look changes deliberately (look at the frames), not as a side effect of other work.
+- **The goal is a gorgeous procedural cyberpunk city.** Any model, texture, shader, palette or setting may be replaced or retuned when it serves that goal; nothing is sacred. No assets of the original SynthCity are left; don't bring any back. Make look changes deliberately (look at the frames), not as a side effect of other work.
 - **Refactors are pixel-neutral.** Anything that isn't meant to change the look must leave the visual frames unchanged; intentional changes rebaseline the affected shots. Keep visual runs few: see "Verifying a change".
 
 ## Commands
@@ -24,12 +24,12 @@ npm run typecheck       # tsc, strict, no emit
 npm run format          # Prettier (format:check to verify)
 npm run check           # lint + format:check + typecheck + test + build
 npm run visual:compare  # full visual regression (slow; add -- --only <shot> for one shot)
-npm run perf            # fly drive mode on the real GPU and print the ?stats=1 readout
+npm run perf            # follow the cruise on the real GPU and print the ?stats=1 readout
 ```
 
-Ready-made links for every look, viewpoint and the rain are in [docs/RUNNING.md](docs/RUNNING.md). Query params preset the launch settings, e.g. `/?seed=9746&mode=freeroam&music=0&sfx=0`. See `src/settings.ts`. The game launches as soon as assets load (no boot screen; `hold=1` waits for `window.__synthcityLaunch()`, which the capture scripts use); click the canvas to grab the mouse and start audio. The city is SynthCity 2.0 by default: planned buildings with towers rising out of many blocks (`src/generation/cityPlan.ts`, `cityBlock.ts`) in the Cinematic look; `look=classic` brings back the original night treatment. The original SynthCity models and the towers later added to them are gone (last in commit 8526124).
+Ready-made links for every look, viewpoint and the rain are in [docs/RUNNING.md](docs/RUNNING.md). Query params preset the launch settings, e.g. `/?seed=9746&mode=freeroam`. See `src/settings.ts`. The game launches as soon as assets load (no boot screen; `hold=1` waits for `window.__synthcityLaunch()`, which the capture scripts use); click the canvas to grab the mouse. The city is SynthCity 2.0 by default: planned buildings with towers rising out of many blocks (`src/generation/cityPlan.ts`, `cityBlock.ts`) at night; `look=` picks another look. The original SynthCity's buildings were last in commit 8526124; its car, cockpit, traffic models, audio, day and classic looks in 07ab132.
 
-The dev tweak panel (`src/ui/devPanel.ts`, lil-gui) is on under `npm run dev` (`gui=0` hides it, `gui=1` enables it in a build). It covers bloom, FXAA, sky and fog, lights, glow, time scale and the stats overlay, and can relaunch with another seed, mode or environment. "copy values" puts the tweaked values on the clipboard. Panel changes are temporary; move values you want to keep into the code deliberately (the look is intentional). `at=x,z` (plus `alt`, `yaw`, `pitch` in freeroam) starts somewhere else; `env=day` selects the day environment; `stats=1` shows a performance overlay (fps, CPU update/render time, draw calls, triangles, objects, and the camera position and district kind). `dpr=<ratio>` sets the highest device pixel ratio rendered (default 1.25; Retina screens are 2) and `fps=<n>` the frame rate cap (default 60, `0` for none); both are in the panel's Performance folder. `videos=0` holds the video ads on their first frame (the visual harness uses it, since video playback runs on the wall clock).
+The dev tweak panel (`src/ui/devPanel.ts`, lil-gui) is on under `npm run dev` (`gui=0` hides it, `gui=1` enables it in a build). It covers bloom, FXAA, sky and fog, lights, glow, time scale and the stats overlay, and can relaunch with another seed, mode or look. "copy values" puts the tweaked values on the clipboard. Panel changes are temporary; move values you want to keep into the code deliberately (the look is intentional). `at=x,z` (plus `alt`, `yaw`, `pitch`) starts somewhere else, in freeroam unless `mode=cruise` is given; `stats=1` shows a performance overlay (fps, CPU update/render time, draw calls, triangles, objects, and the camera position and district kind). `dpr=<ratio>` sets the highest device pixel ratio rendered (default 1.25; Retina screens are 2) and `fps=<n>` the frame rate cap (default 60, `0` for none); both are in the panel's Performance folder. `videos=0` holds the video ads on their first frame (the visual harness uses it, since video playback runs on the wall clock).
 
 ## Verifying a change
 
@@ -48,7 +48,8 @@ Test layout:
 - `test/cityLayout.test.ts` runs the three.js builders over that data and records a fingerprint of every instance for two seeds. It is the main safety net for builder and rendering refactors.
 - `test/generator.test.ts` covers the streaming grid, including teleports and disc coverage after moving.
 - `test/collisionStreaming.test.ts` checks that the city's own collision proxies are solid far from the origin and right after streaming in. `Collider` finds nearby meshes by their world matrix, not `position`.
-- `test/traffic.test.ts` and `test/input.test.ts` cover cars turning round, held keys, the radio and the seed parameter.
+- `test/traffic.test.ts` and `test/input.test.ts` cover cars turning round, the controls and the seed parameter.
+- `test/flight.test.ts` follows the cruise through the real city blocks (it must keep clear of every wall) and checks manual flight against walls.
 - `test/plannedSigns.test.ts` checks the planned-building neon slots: valid geometry, no overlap with real window openings, shop-scale bounds, and no overlapping signs in a block.
 - `test/signs.test.ts` checks posters and screens on every building family: art shape, on a real wall, open air in front, no overlaps.
 - Tests marked `it.fails` document known bugs. When you fix one, change it to `it`.
@@ -58,7 +59,7 @@ Test layout:
 ```
 index.html              loading/pause overlay markup + canvas
 src/main.ts             entry: styles, query params, creates the Game, loads it
-src/Game.ts             renderer, post-processing (FXAA + UnrealBloom), environment, generators, frame loop, audio
+src/Game.ts             renderer, post-processing (FXAA + UnrealBloom), generators, frame loop
 src/settings.ts         launch settings (query params)
 src/hash.ts             deterministic hash of (seed, position, purpose) for world content
 src/ui/boot.ts          loading bar and pause overlay
@@ -75,31 +76,31 @@ src/generation/         pure world generation: plain data from (seed, position),
   districts.ts          district kinds (mixed/downtown/neon/industrial/residential): a data table of their density, ads and light hues
   signs.ts              wall signs on a plan's sign walls (cityPlan.ts signWalls, neonSlots): screens, posters, shop neon; their animation effect
   spectacle.ts          holograms and searchlights over the tall city's roofs: chances per district, the art that works as a hologram
-  traffic.ts            generateTrafficCell: starting state of the cars in a cell
+  traffic.ts            generateTrafficCell: starting state of the vehicles in a cell
+  cruise.ts             the cruise's endless seeded route along the streets, between the traffic's storeys
   cityLight.ts          cityLightHue: district edge lights
   streetFurniture.ts    stops, vending machines, cabinets, benches, posts per pavement side (bands and frame documented there)
   weather.ts            rain: seeded drop lattice, wind, shelters, rain fronts, mist noise, steam vents
-src/assets/manifest.ts  every texture and model to load (key, file, options); add assets here
+src/assets/manifest.ts  every texture to load (key, file, options); add assets here
 src/assets/adAtlases.json  ad art rectangles, generated by scripts/assets/build_ad_atlases.py (also tiles the video ads into one looping video, ads_videos.webm/.mp4; needs ffmpeg)
 assets-src/signs/       neon sign sources (generated; text checked by eye); `build_ad_atlases.py --neon assets-src/signs` rebuilds only the neon atlas
 assets-src/facades/     seamless wall and window sources (AI-generated); the planned buildings' walls and windows are cut from them (build_walls.py, build_windows.py)
 assets-src/architecture/  sources of the planned buildings' textures (MANIFEST.md): room interiors, tiles, lit windows (scripts/assets/build_windows.py) and wall materials (scripts/assets/build_walls.py)
 assets-src/blender-exported/  earlier building models exported from Blender; not used by the game
 src/rendering/adArt.ts  the ad atlases; sign quads read their art rectangle and animation per instance
-src/rendering/looks.ts  the Cinematic looks (?look=night|midnight|noir|neon|amber|smog): sky, haze, light, bloom and grade per look
-src/rendering/rain.ts   RainPass: world-anchored rain streaks lit by the blurred scene (Cinematic, ?rain=1)
+src/rendering/looks.ts  the looks (?look=night|midnight|noir|neon|amber|smog): sky, haze, light, bloom and grade per look
+src/rendering/rain.ts   RainPass: world-anchored rain streaks lit by the blurred scene (?rain=1)
 src/rendering/steam.ts  street steam plumes around the camera, drawn by RainPass
 src/rendering/streetFurniture.ts  the furniture's one material: paint, lit panels and lamps drawn in the shader
-src/rendering/plumes.ts  PlumePass: steam and smoke off the roofs (plan `plumes`), rain or not (Cinematic)
+src/rendering/plumes.ts  PlumePass: steam and smoke off the roofs (plan `plumes`), rain or not
 src/rendering/districtGlow.ts  coloured light of the blocks in the low haze (blockGlow), read by HeightFogPass and PlumePass
-src/rendering/windshield.ts  drive-mode glass mask and windscreen drops (airflow, wiper) when it rains
 src/rendering/wet.ts    WetPass: screen-space reflections, puddles and ripples on level surfaces when it rains
 src/rendering/spectacle.ts  SpectaclePass: holograms, projector beams and searchlights, drawn after the haze; animated on the world clock (AssetManager.time)
 src/classes/
   AssetManager.ts       loads the manifest, creates materials (in a fixed order: material ids affect render sorting)
   Generator.ts          streaming grid: spawns/removes items in a disc of cells around the camera
   GeneratorItem_CityBlock.ts   builds a block's meshes from generateCityBlock
-  VehicleKit.ts         built traffic vehicles (police, hauler, bus); material in src/rendering/vehicles.ts
+  VehicleKit.ts         the flying traffic's vehicles (cars, vans, taxis, police, haulers, buses); material in src/rendering/vehicles.ts
   PlannedKit.ts / BuildingKit.ts   catalogue plans, their merged geometry and collision; the facade material (src/rendering/facade.ts: which rooms are lit, window shapes and wall material per building; lit windows show windows.webp at mid distance and a ray-traced room up close)
   StreetFurnitureKit.ts  street furniture meshes, and each block's instances and lights by camera distance
   ArchitectureLab.ts    the ?scene=architecture-lab test scene
@@ -108,9 +109,10 @@ src/classes/
   WorldContext.ts       the context type generator items receive (seed, noise, assets, scene, ...)
   InstancePool.ts       one InstancedMesh per geometry+material, per-instance frustum culling
   Collider.ts           three-mesh-bvh sphere collision against nearby building proxies
-  Player.ts / PlayerCar.ts / PlayerController.ts   freeroam camera, flying car, input
-  Radio.ts              music playlist
-public/assets/          models (OBJ), textures, sounds, music; served as-is
+  Flyer.ts              the camera's flight: the cruise and manual flight
+  Controls.ts           keyboard and mouse state
+public/assets/          textures; served as-is
+scripts/assets/build_environment.mjs  renders the city into the panorama its windows reflect (environment_night.jpg)
 scripts/visual/         deterministic capture + pixel compare
 test/                   Vitest
 ```
@@ -137,4 +139,5 @@ Roughly in priority order:
 2. **Smaller fixes.**
    - FXAA runs before bloom (moving it is a look decision).
 3. **Building textures.** More window images for apartments; sources in `assets-src/`.
-4. **Assets.** OBJ → glTF (meshopt), WAV → Opus, textures → KTX2.
+4. **Sound.** An ambient soundtrack and city sounds of our own, chosen together with the owner.
+5. **Assets.** Textures → KTX2.

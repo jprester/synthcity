@@ -126,10 +126,10 @@ export class RoadKit {
     readonly seed: Seed,
     readonly pool: InstancesLike,
     time: { readonly value: number },
-    streetSeed?: number,
+    streetSeed = 0,
   ) {
     this.asphalt = roadMaterial(time, false, streetSeed);
-    this.paint = roadMaterial(time, true);
+    this.paint = roadMaterial(time, true, streetSeed);
   }
 
   // The city disc owns infrastructure. The smaller traffic disc owns car

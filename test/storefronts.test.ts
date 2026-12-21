@@ -80,7 +80,7 @@ describe('street shops', () => {
   it('swaps shared batches as the camera moves and releases every shop on unload', () => {
     const instances = new InstancePool({ add() {}, remove() {} });
     const t = new Texture();
-    const shops = new StorefrontKit(t, t, t, true);
+    const shops = new StorefrontKit(t, t, t);
     const context = {
       ...makeWorld({ worldSeed: seed }),
       instances,
@@ -89,9 +89,8 @@ describe('street shops', () => {
         { interiors: t, windows: t, walls: t, metal: t, concrete: t, roof: t },
         t,
         { value: 0 },
-        true,
       ),
-      furniture: new StreetFurnitureKit({ value: 0 }, true, true, 1, shops),
+      furniture: new StreetFurnitureKit({ value: 0 }, 1, shops),
     };
     const camera = context.player.camera.position;
     camera.set(64, 2, 64);

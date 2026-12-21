@@ -1,9 +1,9 @@
 // Performance probe on the real GPU (unlike the visual harness, which uses
-// SwiftShader). Builds, serves the build, flies drive mode on autopilot and
+// SwiftShader). Builds, serves the build, follows the cruise and
 // samples the ?stats=1 overlay once a second.
 //
-//   npm run perf [-- --seed 9746 --mode drive --seconds 20 --width 1920 --height 1080 --device 2 --dpr 1.25 --headed 1 --look cinematic --rain 1]
-//   npm run perf -- --mode freeroam --look cinematic --query "scene=architecture-lab&labView=street"
+//   npm run perf [-- --seed 9746 --mode cruise --seconds 20 --width 1920 --height 1080 --device 2 --dpr 1.25 --headed 1 --look night --rain 1]
+//   npm run perf -- --mode freeroam --query "scene=architecture-lab&labView=street"
 //
 // --query: extra query parameters, e.g. the architecture lab and its pose
 // (check the stats overlay's last line names the lab).
@@ -23,7 +23,7 @@ const argv = process.argv.slice(2);
 const args = {};
 for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) args[argv[i].slice(2)] = argv[++i];
 const seed = args.seed || '9746';
-const mode = args.mode || 'drive';
+const mode = args.mode || 'cruise';
 const seconds = Number(args.seconds || 20);
 const viewport = { width: Number(args.width || 1920), height: Number(args.height || 1080) };
 const PORT = 4180;
@@ -106,7 +106,7 @@ try {
     });
   }
   await page.goto(
-    `http://localhost:${PORT}/?seed=${seed}&mode=${mode}&music=0&sfx=0&stats=1&fps=0&hold=1&look=${args.look || 'cinematic'}${dpr}${rain}${isolate ? '&videos=0' : ''}${extra}`,
+    `http://localhost:${PORT}/?seed=${seed}&mode=${mode}&stats=1&fps=0&hold=1&look=${args.look || 'night'}${dpr}${rain}${isolate ? '&videos=0' : ''}${extra}`,
   );
   const renderer = await page.evaluate(() => {
     const c = document.createElement('canvas').getContext('webgl2');
@@ -130,7 +130,7 @@ try {
         bloom: [game.bloomPass],
         fog: [game.heightFog],
         wet: [game.wet],
-        rain: [game.rain, game.windshield],
+        rain: [game.rain],
         fxaa: [game.fxaa],
         grade: [game.grade],
       };

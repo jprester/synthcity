@@ -1,14 +1,11 @@
 // Loading overlay and pause hint (index.html #blocker). The game launches
-// itself as soon as the assets have loaded; a click takes control (pointer
-// and audio need a user gesture), Esc releases it and shows the hint again.
+// itself as soon as the assets have loaded; a click takes control (the
+// pointer lock needs a user gesture), Esc releases it and shows the hint again.
 
-import type { Mode } from '../settings.ts';
-
-const HINTS: Record<Mode, string> = {
-  drive: 'mouse steers · w boost · s brake · space autopilot\nwheel zoom · ] next · p pause · +/- volume',
-  freeroam:
-    'w a s d move · r/f height · shift faster · mouse looks\nwheel zoom · ] next · p pause · +/- volume',
-};
+const HINT =
+  'space cruises, or hands you the camera\n' +
+  'w a s d fly · e/q up and down · shift faster\n' +
+  'mouse looks · wheel zooms';
 
 const $ = (id: string) => document.getElementById(id);
 
@@ -24,14 +21,14 @@ export function setBootStatus(text: string): void {
 }
 
 // the overlay over a running city: what to click, the controls
-export function showPaused(mode: Mode): void {
+export function showPaused(): void {
   const blocker = $('blocker');
   if (!blocker) return;
   blocker.classList.add('paused');
   blocker.classList.remove('hide');
   setBootStatus('click to take control');
   const hint = $('bootHint');
-  if (hint) hint.textContent = HINTS[mode] + '\nesc releases the mouse · g toggles graphics';
+  if (hint) hint.textContent = HINT + '\nesc releases the mouse · g toggles graphics';
 }
 
 export function hideOverlay(): void {

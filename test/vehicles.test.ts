@@ -1,14 +1,20 @@
-// The built vehicles of the flying traffic: where they appear, their
+// The vehicles of the flying traffic: where they appear, their
 // geometry, and how traffic turns around.
 import { describe, it, expect } from 'vitest';
 import { Vector3 } from 'three';
 import { makeWorld } from './helpers.ts';
 import { GeneratorItem_Traffic } from '../src/classes/GeneratorItem_Traffic.ts';
 import { VehicleKit } from '../src/classes/VehicleKit.ts';
-import { generateTrafficCell, SPECIAL_VARIANTS, type CarSpawn } from '../src/generation/traffic.ts';
+import {
+  CAR_KINDS,
+  generateTrafficCell,
+  SERVICE_KINDS,
+  VEHICLE_VARIANTS,
+  type CarSpawn,
+} from '../src/generation/traffic.ts';
 import { CELL_SIZE as CELL } from '../src/generation/world.ts';
 
-const KINDS = ['police', 'hauler', 'bus'] as const;
+const SERVICE: readonly string[] = SERVICE_KINDS;
 const traffic = (seed: number, r = 12) => {
   const out: CarSpawn[] = [];
   for (let i = -r; i <= r; i++)
@@ -16,22 +22,24 @@ const traffic = (seed: number, r = 12) => {
   return out;
 };
 
-describe('service vehicles', () => {
-  it('are a deterministic minority of the traffic, all kinds present', () => {
+describe('vehicles', () => {
+  it('are deterministic, all kinds present, the service vehicles a minority', () => {
     const cars = traffic(9746);
     expect(traffic(9746)).toEqual(cars);
-    const special = cars.filter((c) => c.special);
+    const special = cars.filter((c) => SERVICE.includes(c.vehicle.kind));
     expect(special.length / cars.length).toBeGreaterThan(0.12);
     expect(special.length / cars.length).toBeLessThan(0.32);
-    for (const kind of KINDS) expect(special.some((c) => c.special!.kind === kind)).toBe(true);
+    for (const kind of [...CAR_KINDS, ...SERVICE_KINDS])
+      for (let v = 0; v < VEHICLE_VARIANTS; v++)
+        expect(cars.some((c) => c.vehicle.kind === kind && c.vehicle.variant === v)).toBe(true);
     // the slow ones keep out of the fast lanes
-    for (const c of special) if (c.special!.kind !== 'police') expect(c.speedFactor).toBe(1);
+    for (const c of special) if (c.vehicle.kind !== 'police') expect(c.speedFactor).toBe(1);
   });
 
   it('have finite geometry with unit normals, sitting on the ground line', () => {
     const kit = new VehicleKit({ value: 0 });
-    for (const kind of KINDS)
-      for (let variant = 0; variant < SPECIAL_VARIANTS; variant++) {
+    for (const kind of [...CAR_KINDS, ...SERVICE_KINDS])
+      for (let variant = 0; variant < VEHICLE_VARIANTS; variant++) {
         const g = kit.geometry({ kind, variant });
         expect(kit.geometry({ kind, variant })).toBe(g); // built once
         const count = g.getAttribute('position').count;
@@ -51,7 +59,6 @@ describe('service vehicles', () => {
 
   it('fly nose first, also after turning around', () => {
     const world = makeWorld();
-    world.vehicles = new VehicleKit({ value: 0 });
     let turned = 0;
     for (let i = -4; i <= 4; i++)
       for (let j = -4; j <= 4; j++)

@@ -1,5 +1,5 @@
 import { Vector3, BufferGeometry, Float32BufferAttribute, MeshPhongMaterial } from 'three';
-import { ROAD_HALF, STREET_HEIGHT } from '../generation/roads.ts';
+import { ROAD_HALF } from '../generation/roads.ts';
 import { CELL_SIZE, ROAD_WIDTH } from '../generation/world.ts';
 import { SIGN_LIGHT_GLSL, signLightUniforms } from './signLight.ts';
 
@@ -7,7 +7,7 @@ import { SIGN_LIGHT_GLSL, signLightUniforms } from './signLight.ts';
 // 20 m wide at y=.08. Meet its edge exactly, with a 14 cm curb and dropped
 // corners aligned to the zebra stripes (10.45..13.15 m from road centre).
 const half = CELL_SIZE / 2 - ROAD_HALF;
-export function sidewalkGeometry(standaloneRoads = false) {
+export function sidewalkGeometry() {
   const positions = [0, 0, 0.22];
   const indices: number[] = [];
   for (let side = 0; side < 4; side++) {
@@ -15,17 +15,6 @@ export function sidewalkGeometry(standaloneRoads = false) {
       for (let i = 0; i < side; i++) [x, y] = [-y, x];
       positions.push(x, y, h);
     };
-    // Classic and daylight have no RoadKit. Fill the space between
-    // adjacent curbs with four asphalt trapezoids in the same draw.
-    if (standaloneRoads) {
-      const i = positions.length / 3,
-        outer = CELL_SIZE / 2;
-      point(-outer, -outer, STREET_HEIGHT);
-      point(outer, -outer, STREET_HEIGHT);
-      point(half, -half, STREET_HEIGHT);
-      point(-half, -half, STREET_HEIGHT);
-      indices.push(i, i + 1, i + 2, i, i + 2, i + 3);
-    }
     let previous = 0;
     for (const offset of [0, 0.45, 3.2, 4.35, 2 * half - 4.35, 2 * half - 3.2, 2 * half - 0.45, 2 * half]) {
       const x = offset - half;
@@ -113,19 +102,6 @@ const concrete = /* glsl */ `
     float aa=.55*(east?footprint.y:footprint.x);
     float az=.55*(east?footprint.x:footprint.y);
     float pixel=max(aa,az);
-    #ifdef STANDALONE_ROADS
-    if(edge<0.){
-      float x=edge+10.;
-      float alongRoad=corner+10.;
-      float lanes=band(x-3.65,.085,aa)*band(mod(s+4.75,9.5)-4.75,1.9,az);
-      vec3 paint=vec3(.23,.27,.3)*(lanes+band(x-7.2,.09,aa))+vec3(.57,.33,.06)*band(x-.22,.075,aa);
-      paint*=smoothstep(10.,10.4,alongRoad);
-      paint+=vec3(.24,.28,.31)*band(alongRoad-11.8,1.35,az)*band(mod(x+.6,1.2)-.6,.33,aa)*step(x,7.);
-      // Coverage of subpixel lane paint disappears at high altitude.
-      paint*=1.-smoothstep(.15,.95,aa);
-      return (vec3(.054,.066,.079)+paint)*streetAmbient;
-    }
-    #endif
     float closeUp=1.-smoothstep(.06,.38,pixel);
     vec2 tiles=(vBlock+vec2(${half}.))/1.5;
     // Continuous aggregate across pours. Only the concrete has joints.
@@ -165,29 +141,23 @@ const concrete = /* glsl */ `
     vec3 pool=fixture(p,east)*(.12*exp(-dot(delta,delta*vec2(.023,.011)))+.016*exp(-length(delta)*.09));
     vec3 spill=signLight(vStreet,vec3(0.,1.,0.),0.);
     vec3 light=streetAmbient*.16+.58*spill;
-    #ifndef STANDALONE_ROADS
     light+=pool;
-    #else
-    // Keep fine slab variation from sparkling across distant daytime blocks.
-    surface=mix(surface,1.,smoothstep(.25,1.2,pixel));
-    #endif
     return light*tint*surface;
   }
 `;
 
-export function sidewalkMaterial(seed: number, day: boolean, standaloneRoads: boolean) {
+export function sidewalkMaterial(seed: number) {
   const material = new MeshPhongMaterial({
     emissive: 0xffffff,
     emissiveIntensity: 0.2,
     color: 0,
     specular: 0,
   });
-  if (standaloneRoads) material.defines = { STANDALONE_ROADS: 1 };
   material.customProgramCacheKey = () => 'city-sidewalk';
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, signLightUniforms, {
       streetSeed: { value: seed },
-      streetAmbient: { value: day ? new Vector3(0.27, 0.19, 0.13) : new Vector3(0.052, 0.078, 0.11) },
+      streetAmbient: { value: new Vector3(0.052, 0.078, 0.11) },
     });
     shader.vertexShader =
       'varying vec3 vStreet; varying vec2 vBlock;\n' +

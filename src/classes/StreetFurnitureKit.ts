@@ -430,12 +430,10 @@ export class StreetFurnitureKit {
 
   constructor(
     time: { readonly value: number },
-    readonly night: boolean,
-    lamps: boolean,
     streetSeed = 0,
     readonly shops?: StorefrontKit,
   ) {
-    this.material = furnitureMaterial(time, night, lamps, streetSeed);
+    this.material = furnitureMaterial(time, streetSeed);
     this.patch = new BufferGeometry();
     this.patch.name = 'furniture:contact';
     this.patch.setAttribute(
@@ -544,7 +542,7 @@ export class BlockFurniture {
           this.context.planned.plan(this.building),
           this.signs,
         );
-      if (kit!.night && signLights) this.lights = signLights.add(new Float32Array(this.lamps()));
+      if (signLights) this.lights = signLights.add(new Float32Array(this.lamps()));
     }
     this.level = level;
     if (level === 0) {

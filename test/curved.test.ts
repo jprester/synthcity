@@ -24,7 +24,6 @@ describe.each(['drum', 'galleria'] as const)('%s footprint', (family) => {
       },
       texture,
       { value: 0 },
-      true,
     );
     const entry = { family, variant: 0, heightClass: 1 };
     const plan = kit.plan(entry);

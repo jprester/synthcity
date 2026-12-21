@@ -69,11 +69,11 @@ export interface WorldContext {
   cityLights: CityLight[];
   instances: InstancesLike;
   roads?: RoadKit;
-  vehicles?: VehicleKit; // service vehicles in the traffic (SynthCity 2.0)
-  signLights?: SignLightMap; // the light signs spill onto walls and streets (Cinematic)
-  lampLights?: SignLightMap; // the light rooftop lamps spill (Cinematic)
-  plumes?: PlumePass; // rooftop steam and smoke (Cinematic)
-  spectacle?: SpectaclePass; // holograms and searchlights (at night)
+  vehicles: VehicleKit; // the flying traffic's
+  signLights?: SignLightMap; // the light signs spill onto walls and streets
+  lampLights?: SignLightMap; // the light rooftop lamps spill
+  plumes?: PlumePass; // rooftop steam and smoke
+  spectacle?: SpectaclePass; // holograms and searchlights
   furniture?: StreetFurnitureKit; // on the pavements of the planned city
   planned?: PlannedKit; // the city's buildings (absent in the lab)
   time: { readonly value: number }; // world time in seconds, the shaders' animation clock

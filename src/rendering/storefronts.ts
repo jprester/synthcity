@@ -88,14 +88,12 @@ const varyings = `
 
 const paint = /* glsl */ `
  uniform sampler2D rooms, lettering, skyline;
- uniform float nightShop;
  vec3 shopPaint(){
    float cell=lease.x, power=lease.y, seed=lease.z;
    vec2 uv=shopUV;
    vec3 tint=trim.rgb;
    float open=step(.01,power);
    vec3 steel=mix(vec3(.015,.021,.027),vec3(.075,.042,.024),step(.58,seed));
-   float sun=1.-nightShop;
    float shade=.48+.52*max(dot(shopNormal,normalize(vec3(-.25,.8,.55))),0.);
    if(shopPart==7.){
      float paper=smoothstep(.12,.17,uv.y)*(1.-smoothstep(.83,.88,uv.y));
@@ -122,7 +120,7 @@ const paint = /* glsl */ `
      vec2 coord=(base+clamp(q,vec2(.016,.03),vec2(.984,.97)))*vec2(.5,.25);
      // Keep the sample footprint inside one photograph at distance.
      vec3 inside=textureLod(rooms,coord,clamp(log2(max(length(fwidth(coord))*886.,1.)),0.,3.)).rgb;
-     vec3 room=inside*wall*power*(.245-.09*sun);
+     vec3 room=inside*wall*power*.245;
      float fresnel=pow(1.-clamp(normalize(shopRay).z,0.,1.),3.);
      vec3 R=normalize(reflect(shopWorld-cameraPosition,shopNormal));
      vec2 sky=vec2(atan(R.z,R.x)*.15915494+.5,asin(clamp(R.y,-1.,1.))*.31831+.5);
@@ -134,26 +132,26 @@ const paint = /* glsl */ `
      room+=tint*.04*power*exp(-19.*abs(uv.y-.815));
      float slat=.5+.5*cos(uv.y*trim.w*84.);
      float contrast=1.-smoothstep(.01,.04,fwidth(uv.y));
-     vec3 shutter=steel*(.48+.38*(slat-.5)*contrast+.7*sun);
+     vec3 shutter=steel*(.48+.38*(slat-.5)*contrast);
      return mix(shutter,room+glass,open);
    }
-   if(shopPart==2.)return tint*power*(.43-.24*sun);
+   if(shopPart==2.)return tint*power*.43;
    if(shopPart==5.)return mix(vec3(.42,.01,.004),vec3(.03,.41,.22),open);
    if(shopPart==3. && fascia.z>fascia.x){
      vec3 text=texture2D(lettering,mix(fascia.xy,fascia.zw,uv)).rgb;
-     return text*(.55-.15*sun)*power+vec3(.004);
+     return text*.55*power+vec3(.004);
    }
    float metal=shopPart==4.?1.:0.;
    if(cell==0. || cell==2.)steel=vec3(.057,.023,.013);
    if(cell==1. || cell==4.)steel=vec3(.036,.054,.064);
    if(cell==6.)steel=vec3(.021,.014,.04);
    float ribs=(.5+.5*cos(uv.x*lease.w*97.))*(1.-smoothstep(.004,.02,fwidth(uv.x)));
-   return shade*(steel*(.57+sun+.32*ribs)+metal*vec3(.027,.036,.048))+
+   return shade*(steel*(.57+.32*ribs)+metal*vec3(.027,.036,.048))+
        tint*power*(.004+.012*metal);
  }
 `;
 
-export function shopMaterial(rooms: Texture, lettering: Texture, skyline: Texture, night: boolean) {
+export function shopMaterial(rooms: Texture, lettering: Texture, skyline: Texture) {
   const m = new MeshBasicMaterial();
   m.customProgramCacheKey = () => 'storefront';
   m.onBeforeCompile = (shader) => {
@@ -161,7 +159,6 @@ export function shopMaterial(rooms: Texture, lettering: Texture, skyline: Textur
       rooms: { value: rooms },
       lettering: { value: lettering },
       skyline: { value: skyline },
-      nightShop: { value: Number(night) },
     });
     shader.vertexShader =
       varyings +
