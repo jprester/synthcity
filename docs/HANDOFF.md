@@ -6,7 +6,7 @@ The active development branch is `synthcity-2.0`; `synthcity-2.0-dsh` carries th
 
 ## Where things stand
 
-SynthCity 2.0 is the default city: planned buildings from the generated families, with signs, traffic and lights driven by the world seed. Its architecture and current trade-offs are in [ARCHITECTURE_LAB_HANDOFF.md](ARCHITECTURE_LAB_HANDOFF.md). It is the only city: `architecture=next` shows it without its towers, and `look=classic` is the original night treatment.
+SynthCity 2.0 is the default city: planned buildings from the generated families, with signs, traffic and lights driven by the world seed. Its architecture and current trade-offs are in [ARCHITECTURE_LAB_HANDOFF.md](ARCHITECTURE_LAB_HANDOFF.md). It is the only city; `look=classic` is the original night treatment.
 
 - **Build:**
   - Vite replaces webpack; built output is no longer committed.
@@ -15,8 +15,8 @@ SynthCity 2.0 is the default city: planned buildings from the generated families
   - Launch settings can be preset with query params (`src/settings.ts`).
 - **Checks:**
   - ESLint and Prettier. The one-time reformat commit is listed in `.git-blame-ignore-revs`; enable it locally with `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
-  - Vitest: 27 test files and 170 tests (as of 2026-12-20), including planned-building plans, shop-sign slots, signs, streaming and golden layout snapshots.
-  - Deterministic visual regression: `npm run visual:compare`, currently 63 reference frames.
+  - Vitest: 32 test files and 193 tests (as of 2026-12-21), including planned-building plans, shop-sign slots, signs, streaming and golden layout snapshots.
+  - Deterministic visual regression: `npm run visual:compare`, currently 70 reference frames.
 - **Docs:** `AGENTS.md` is the guide shared by all agents, and `CLAUDE.md` imports it.
 
 ### Local setup

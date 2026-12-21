@@ -34,19 +34,21 @@ The dev tweak panel (`src/ui/devPanel.ts`, lil-gui) is on under `npm run dev` (`
 ## Verifying a change
 
 1. Always: `npm run check`.
-2. Only for changes that can affect the picture (generation, rendering, materials, assets, frame loop): run one to three affected shots with `npm run visual:compare -- --only <shot>`, and the full 55-shot set once, before merging (locally, or by labelling the PR `visual`). Docs, tests, tooling and UI changes need no visual run.
+2. Only for changes that can affect the picture (generation, rendering, materials, assets, frame loop): run one to three affected shots with `npm run visual:compare -- --only <shot>`, and the full shot set once, before merging (locally, or by labelling the PR `visual`). Docs, tests, tooling and UI changes need no visual run.
    - It builds the app, serves it, and renders the shot list (`scripts/visual/shots.mjs`) in headless Chromium with SwiftShader. Time is frozen, `Math.random` is seeded and frames are stepped manually, so the output is identical on every machine.
    - It reports the share of differing pixels per frame. Diff images go to `screenshots/visual/diff/`, the new frames to `screenshots/visual/current/`.
    - It needs Playwright's Chromium once: `npx playwright install chromium`.
 3. If a snapshot test or visual frame changes:
    - **Unintentional:** it's a bug. Fix the code; don't update the snapshot.
-   - **Intentional** (a deliberate change to generation or look): update in the same commit with `npx vitest run -u` and/or `npm run visual:baseline`. Say in the commit message what changed visually and why, and look at the new frames before committing.
+   - **Intentional** (a deliberate change to generation or look): update in the same commit with `npx vitest run -u` and/or `npm run visual:baseline`. Say in the commit message what changed visually and why, and look at the new frames before committing. Refresh every frame that changed, not only the FAILs: the compare tolerates small colour shifts, so a change to a dark sky can pass and leave a stale reference.
 
 Test layout:
 
 - `test/generation.test.ts` covers the pure generators (`src/generation/`): a data snapshot of a 7×7 block area, determinism, and distribution checks. No stubs. Sign art is recorded by stable atlas ID, so atlas order changes do not churn the snapshot.
 - `test/cityLayout.test.ts` runs the three.js builders over that data and records a fingerprint of every instance for two seeds. It is the main safety net for builder and rendering refactors.
 - `test/generator.test.ts` covers the streaming grid, including teleports and disc coverage after moving.
+- `test/collisionStreaming.test.ts` checks that the city's own collision proxies are solid far from the origin and right after streaming in. `Collider` finds nearby meshes by their world matrix, not `position`.
+- `test/traffic.test.ts` and `test/input.test.ts` cover cars turning round, held keys, the radio and the seed parameter.
 - `test/plannedSigns.test.ts` checks the planned-building neon slots: valid geometry, no overlap with real window openings, shop-scale bounds, and no overlapping signs in a block.
 - `test/signs.test.ts` checks posters and screens on every building family: art shape, on a real wall, open air in front, no overlaps.
 - Tests marked `it.fails` document known bugs. When you fix one, change it to `it`.
