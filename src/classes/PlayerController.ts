@@ -54,6 +54,15 @@ class PlayerController {
     this.mb_left_released = false;
   }
 
+  // Let go of everything held. Call when control is lost: the key-up events
+  // that follow are ignored, and a key held at that moment would stay down.
+  release(): void {
+    this.key_right = this.key_down = this.key_left = this.key_up = false;
+    this.key_shift = this.key_plus = this.key_minus = false;
+    this.key_f = this.key_r = false;
+    this.mb_right = this.mb_middle = this.mb_left = false;
+  }
+
   on_mouse_wheel(event: WheelEvent): void {
     // Firefox reports lines (deltaMode 1) where Chrome reports pixels; one
     // notch is ~3 lines or ~100 px

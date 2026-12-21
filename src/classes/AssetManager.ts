@@ -133,22 +133,21 @@ class AssetManager {
     texture.minFilter = LinearMipmapLinearFilter;
     const url = this.path + file;
     this.loadingManager.itemStart(url);
-    video.addEventListener(
-      'loadeddata',
-      () => {
-        texture.needsUpdate = true; // the first frame, also while paused
-        this.loadingManager.itemEnd(url);
-      },
-      { once: true },
-    );
-    video.addEventListener(
-      'error',
-      () => {
-        this.loadingManager.itemError(url);
-        this.loadingManager.itemEnd(url);
-      },
-      { once: true, capture: true }, // errors fire on the <source> elements
-    );
+    // Settle once: a second itemEnd would report the assets as loaded one
+    // item too early.
+    let settled = false;
+    const settle = (failed: boolean) => {
+      if (settled) return;
+      settled = true;
+      if (failed) this.loadingManager.itemError(url);
+      else texture.needsUpdate = true; // the first frame, also while paused
+      this.loadingManager.itemEnd(url);
+    };
+    video.addEventListener('loadeddata', () => settle(false));
+    // A source that can't be used fails on its own element, and the browser
+    // tries the next: only the last one's failure is final.
+    video.lastElementChild!.addEventListener('error', () => settle(true));
+    video.addEventListener('error', () => settle(true));
     video.load();
     this.videos.push(video);
     return texture;

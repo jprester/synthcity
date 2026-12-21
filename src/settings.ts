@@ -2,7 +2,7 @@
 // loaded; the dev panel can relaunch with other values).
 //
 // Query params (all optional):
-//   seed=<int>              world seed
+//   seed=<int or text>      world seed
 //   mode=drive|freeroam
 //   street=1                inspect the city at walking height in freeroam
 //   music=0|1  sfx=0|1
@@ -110,12 +110,14 @@ const oneOf = <T extends string>(value: string | null, allowed: readonly T[]): T
 
 export function applyQueryParams(search = window.location.search): UserSettings {
   const q = new URLSearchParams(search);
-  if (q.has('seed') && q.get('seed') !== '') userSettings.worldSeed = Number(q.get('seed'));
+  const seed = q.get('seed')?.trim();
+  // any text is a seed too (as a number it would be NaN: one city for every word)
+  if (seed) userSettings.worldSeed = Number.isFinite(Number(seed)) ? Number(seed) : seed;
   const mode = oneOf(q.get('mode'), ['drive', 'freeroam'] as const);
   if (mode) userSettings.mode = mode;
   if (q.has('music')) userSettings.music = q.get('music') == '1';
   if (q.has('sfx')) userSettings.soundFx = q.get('sfx') == '1';
-  if (q.has('scale')) userSettings.renderScaling = Number(q.get('scale'));
+  if (Number(q.get('scale')) > 0) userSettings.renderScaling = Number(q.get('scale'));
   if (q.has('dpr') && Number(q.get('dpr')) > 0) userSettings.maxPixelRatio = Number(q.get('dpr'));
   if (q.has('fps') && Number(q.get('fps')) >= 0) userSettings.maxFps = Number(q.get('fps'));
   const windshield = oneOf(q.get('windshield'), ['simple', 'advanced'] as const);

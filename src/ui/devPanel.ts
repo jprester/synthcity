@@ -255,18 +255,6 @@ export function createDevPanel(game: Game): GUI {
   emissive('ads', /^ads_(neon|posters|screens|videos)$/, 1);
   emissive('ground', /^ground$/, 2);
   emissive('traffic', /^cars$/, 3);
-  const brightness = (label: string, pattern: RegExp) => {
-    const materials = materialsMatching(assets, pattern);
-    if (!materials.length) return;
-    const group = groupProxy(
-      materials,
-      (m) => m.color.r,
-      (m, v) => void m.color.setScalar(v),
-    );
-    glow.add(group.proxy, 'value', 0, 3, 0.01).name(label).onChange(group.apply);
-  };
-  brightness('smoke', /^smoke_\d+$/);
-  brightness('spotlights', /^spotlight_\d+$/);
 
   /*----- actions -----*/
 

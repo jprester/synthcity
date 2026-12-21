@@ -233,6 +233,10 @@ export class Game {
     const done = () => {
       if (--pending === 0) this.onLoad();
     };
+    const loadFailed = (what: string, e: unknown) => {
+      console.error(what + ' failed to load', e);
+      setBootStatus('loading failed - reload to try again');
+    };
     this.assets = new AssetManager({ environment: this.environment, onLoad: done });
     this.assets.setPath('assets/');
     this.assets.load(launchAssets(userSettings));
@@ -242,7 +246,7 @@ export class Game {
           this.labTextures = textures;
           done();
         })
-        .catch((e) => console.error('Architecture textures failed to load', e));
+        .catch((e) => loadFailed('Architecture textures', e));
     }
     if (lab) {
       import('./classes/ArchitectureLab.ts')
@@ -251,7 +255,7 @@ export class Game {
           this.labTextures = await module.loadLabTextures('assets/');
           done();
         })
-        .catch((e) => console.error('Architecture lab failed to load', e));
+        .catch((e) => loadFailed('Architecture lab', e));
     }
   }
 
@@ -899,6 +903,7 @@ export class Game {
         this.showGraphics();
       }
     }
+    const interval = delta; // as measured; the simulation's step below is capped
     const k = frameScale(delta);
     delta = k / 60;
     const worldK = k * this.timeScale;
@@ -948,7 +953,7 @@ export class Game {
 
     if (this.stats) this.stats.begin();
     this.composer.render();
-    if (this.stats) this.stats.end(delta);
+    if (this.stats) this.stats.end(interval ?? delta);
     // this.renderer.render(this.scene, this.player.camera);
 
     // start collision checking
@@ -1166,6 +1171,7 @@ export class Game {
   }
   onControlsUnlock(): void {
     this.playerController.enabled = false;
+    this.playerController.release();
     if (this.uiOnUnfocus) {
       this.showGraphics();
       showPaused(this.settings.mode);

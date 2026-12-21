@@ -4,7 +4,7 @@ import type { PlayerController } from './PlayerController.ts';
 
 interface Track {
   path: string;
-  audio: Audio | null; // created on first play
+  audio: Audio | null; // while it is the current track
 }
 
 // Music playlist: shuffled, ] skips, P pauses.
@@ -14,6 +14,8 @@ class Radio {
   volume = 0.5;
   audioLoader = new AudioLoader();
   trackIndex = 0;
+  paused = false;
+  failures = 0; // tracks in a row that did not load
   tracks: Track[];
 
   constructor(params: { audioListener: AudioListener; controller: PlayerController }) {
@@ -98,40 +100,45 @@ class Radio {
       this.playNext();
     }
 
-    // pause
+    // pause (also while the track is still loading)
     if (this.controller.key_pressed_p) {
+      this.paused = !this.paused;
       const audio = this.tracks[this.trackIndex].audio;
-      if (audio?.isPlaying) {
-        audio.pause();
-      } else {
-        audio?.play();
+      if (audio?.buffer) {
+        if (this.paused) audio.pause();
+        else audio.play();
       }
     }
   }
 
   play(): void {
-    const currentTrack = this.tracks[this.trackIndex];
-
-    // load
-    if (currentTrack.audio == null) {
-      const audio = (currentTrack.audio = new Audio(this.audioListener));
-      this.audioLoader.load(currentTrack.path, (buffer) => {
+    const track = this.tracks[this.trackIndex];
+    const audio = (track.audio = new Audio(this.audioListener));
+    this.audioLoader.load(
+      track.path,
+      (buffer) => {
+        if (track.audio !== audio) return; // skipped while loading
+        this.failures = 0;
         audio.setBuffer(buffer);
         audio.setVolume(this.volume);
-        audio.onEnded = () => {
-          this.playNext();
-        };
-        // skipped while loading: don't start a track that's no longer current
-        if (this.tracks[this.trackIndex] === currentTrack) audio.play();
-      });
-    } else {
-      currentTrack.audio.play();
-    }
+        audio.onEnded = () => this.playNext();
+        if (!this.paused) audio.play();
+      },
+      undefined,
+      () => {
+        // try the next track, unless none of them load
+        if (track.audio === audio && ++this.failures < this.tracks.length) this.playNext();
+      },
+    );
   }
 
   playNext(): void {
-    const audio = this.tracks[this.trackIndex].audio;
-    if (audio?.buffer) audio.stop();
+    // Let go of the finished track: decoded, each takes some 50 MB.
+    const track = this.tracks[this.trackIndex];
+    if (track.audio?.buffer) track.audio.stop();
+    track.audio?.gain.disconnect();
+    track.audio = null;
+    this.paused = false;
 
     this.trackIndex++;
     if (this.trackIndex == this.tracks.length) {
