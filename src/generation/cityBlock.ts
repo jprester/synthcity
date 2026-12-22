@@ -19,6 +19,7 @@ import {
   type CatalogueEntry,
   type PlannedBlockObject,
   type PlannedBuildingObject,
+  mayHaveMediaWall,
 } from './cityPlan.ts';
 import type { DistrictKind } from './districts.ts';
 import { TOWER_REACH } from './families/tower.ts';
@@ -32,7 +33,7 @@ import {
 import { dropOverlappingSigns, placeSigns, type FacadeRect, type SignObject } from './signs.ts';
 import { CELL_SIZE, CITY_BLOCK_SIZE, districtAt, pick } from './world.ts';
 
-// Films on a tower, however many wall segments its shape has: most have none.
+// Films and floating ads on a tower, however many wall segments its shape has: most have none.
 export const TOWER_AD_LIMIT = 2;
 const SLOT = 23; // centres of the four tower places on a shared block
 
@@ -176,6 +177,9 @@ export function generateCityBlock(
   const kept = objects.filter((o) => o.kind !== 'sign' || !insideTower(towers, o.x, o.z, 1));
   const roof = Math.max(...plans(building).tiers.map((t) => t.y1));
   const signs: SignObject[] = [];
+  // one on the block, the low building's included
+  const mediaWall = mayHaveMediaWall(seed, x, z) ? district.mediaWall : 0;
+  const hasWall = () => [...kept, ...signs].some((o) => o.kind === 'sign' && o.mount === 'led');
   for (const [i, t] of towers.entries()) {
     // Keep the recessed glazing and exposed braces clear of wall screens.
     if (t.landmark) continue;
@@ -194,7 +198,7 @@ export function generateCityBlock(
       candidates,
       { x: t.x, z: t.z, rotation: t.rotation },
       seed,
-      { ...district, film },
+      { ...district, film, mediaWall: hasWall() ? 0 : mediaWall },
       {
         height: walls.height,
         rects: [],

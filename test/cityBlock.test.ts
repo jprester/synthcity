@@ -80,7 +80,7 @@ describe('city blocks', () => {
     expect(at('all', 0.15)).toBeLessThan(90);
   });
 
-  it('hangs a few films on the towers, one per face, and nothing opaque but their names', () => {
+  it('hangs a few films and floating ads on the towers, one per face, and nothing opaque but their names', () => {
     let outer = 0;
     for (const [x, z] of blocks(30)) {
       const towers = towersAt(SEED, noise, x, z);
@@ -101,7 +101,7 @@ describe('city blocks', () => {
           logos++;
           continue;
         }
-        expect(ad.mount).toBe('film');
+        expect(['film', 'holo', 'led']).toContain(ad.mount);
         campaigns++;
         faces.set(ad.yaw, (faces.get(ad.yaw) ?? 0) + 1);
         // on a wing's outer face, within the host's reach
@@ -118,6 +118,22 @@ describe('city blocks', () => {
       expect(Math.max(0, ...faces.values())).toBeLessThanOrEqual(1);
     }
     expect(outer).toBeGreaterThan(0);
+  });
+
+  it('keeps media walls rare: one tower’s on a block, none on the blocks beside it', () => {
+    const at = new Set<string>();
+    for (const [x, z] of blocks(30)) {
+      const walls = generateCityBlock(SEED, noise, x, z, plans).filter(
+        (o) => o.kind === 'sign' && o.mount === 'led',
+      );
+      expect(walls.length).toBeLessThanOrEqual(2);
+      if (walls.length) at.add(`${x},${z}`);
+    }
+    expect(at.size).toBeGreaterThan(5);
+    for (const key of at) {
+      const [x, z] = key.split(',').map(Number);
+      expect(at.has(`${x + CELL_SIZE},${z}`) || at.has(`${x},${z + CELL_SIZE}`)).toBe(false);
+    }
   });
 
   it('leaves no signs inside a tower and changes nothing in the city without them', () => {

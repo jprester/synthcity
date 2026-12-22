@@ -1,4 +1,4 @@
-// Generates the billboard ads with Nano Banana 3 on fal.ai (about $0.04 each)
+// Generates the billboard ads with Nano Banana 3 on fal.ai (about $0.05 each)
 // into assets-src/billboards/; then build_ad_atlases.py --billboards packs them.
 // Ads that are there already are skipped: delete one to have it made again.
 // Needs FAL_KEY, e.g. in .env (git ignores it):
@@ -38,6 +38,15 @@ const ADS = {
   'port-tsuki': [port, 'A luxury wristwatch whose face is a glowing full moon, midnight blue. Its brand name in large fine silver letters across the top of the ad: "TSUKI"'],
   'square-boba': [square, 'A giant cup of purple bubble tea, flat vivid graphic pop-art style, lilac ground. Text: "BOBA BOBA"'],
   'square-synapse': [square, 'A chrome human head in profile opening into flowers of light, white ground. Text: "SYNAPSE CLINIC"'],
+  // for the media walls: one bold figure or object that fills a tower's face
+  'tower-oni': [port, 'A lacquered red oni mask with glowing white eyes, half in shadow, smoke curling round it, black ground. Text down the side: "ONI" and "鬼"'],
+  'tower-astra': [port, 'Close portrait of an adult woman astronaut, her gold helmet visor reflecting a violet nebula, deep blue ground. Text in thin white capitals: "ASTRA COLONIES"'],
+  'tower-crane': [port, 'A white crane with spread wings before a huge red sun, dark indigo ground, modern ukiyo-e. Text: "TSURU SAKE" and "鶴"'],
+  'tower-pulse': [port, 'An adult DJ in silhouette, arms raised, concentric rings of magenta and cyan light bursting from behind. Text in massive letters: "PULSE"'],
+  'tower-hydra': [film, 'A tall slim glass bottle of glowing turquoise water with a tiny ocean and a whale inside, black ground. Text below in white: "HYDRA"'],
+  'tower-ronin': [film, 'Full-length adult samurai in black and chrome armour standing in the rain, one burning orange blade held downwards, dark teal ground. No text'],
+  'tower-seraph': [film, 'Full-length adult android woman in a flowing white and gold high-fashion gown, halo of thin light, deep crimson ground. Text at the foot in fine gold: "SERAPH"'],
+  'tower-phoenix': [film, 'A phoenix rising straight upwards, feathers of orange, gold and magenta fire, long tail reaching down, black ground. No text'],
   'film-dancer': [film, `A full-length dancer in long flowing translucent fabric, cyan and magenta. ${FILM}`],
   'film-koi': [film, `Three koi swimming upwards one over another, orange and white. ${FILM}`],
   'film-lotus': [film, `Tall stems of giant lotus flowers opening, pink and violet. ${FILM}`],
@@ -54,13 +63,14 @@ const unknown = only.filter((n) => !ADS[n]);
 if (unknown.length) throw new Error('No such ad: ' + unknown.join(', '));
 
 let cost = 0;
+let stop = ''; // why no more are bought
 async function make(name) {
   const [aspect_ratio, subject] = ADS[name];
   const res = await fetch('https://fal.run/google/nano-banana-3', {
     method: 'POST',
     headers: { Authorization: 'Key ' + key, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      prompt: aspect_ratio === film ? subject : `${subject}. ${AD}`,
+      prompt: name.startsWith('film-') ? subject : `${subject}. ${AD}`,
       aspect_ratio,
       resolution: '1K',
       output_format: 'webp',
@@ -68,7 +78,10 @@ async function make(name) {
   });
   if (!res.ok) throw new Error(`${name}: ${res.status} ${(await res.text()).slice(0, 300)}`);
   const { images, usage } = await res.json();
-  cost += usage?.cost ?? 0;
+  // without a known cost nothing more may be bought
+  if (!(usage?.cost > 0)) stop = 'fal reported no cost';
+  else if (usage.cost > PRICE * 1.5) stop = `an image cost $${usage.cost.toFixed(3)}, not $${PRICE}`;
+  cost += usage?.cost ?? PRICE;
   const image = await fetch(images[0].url);
   if (!image.ok) throw new Error(`${name}: download ${image.status}`);
   writeFileSync(`${OUT}${name}.webp`, Buffer.from(await image.arrayBuffer()));
@@ -85,12 +98,19 @@ if (queue.length * PRICE > MAX_SPEND) throw new Error(`That is over the limit of
 const key = process.env.FAL_KEY;
 if (!key) throw new Error('FAL_KEY is not set (see the top of this file)');
 mkdirSync(OUT, { recursive: true });
+const quoted = queue.length * PRICE; // never more than was announced
 let failed = 0;
-await Promise.all(
-  Array.from({ length: 4 }, async () => {
-    while (queue.length && cost < MAX_SPEND)
-      await make(queue.shift()).catch((e) => (failed++, console.error(e.message)));
-  }),
-);
-console.log(`$${cost.toFixed(2)}, ${failed} failed`);
-process.exitCode = failed ? 1 : 0;
+const buy = async () => {
+  while (queue.length && !stop) {
+    if (cost + PRICE > quoted + 1e-9) stop = 'the announced total is reached';
+    else
+      await make(queue.shift()).catch(
+        (e) => (failed++, (stop = 'a request failed'), console.error(e.message)),
+      );
+  }
+};
+// One at a time, so a wrong price is noticed after the first.
+// A failed request is never repeated: it may have been charged.
+await buy();
+console.log(`$${cost.toFixed(3)} spent, ${failed} failed${stop ? `; stopped: ${stop}` : ''}`);
+process.exitCode = failed || stop ? 1 : 0;

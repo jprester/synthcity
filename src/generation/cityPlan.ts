@@ -207,6 +207,14 @@ export function isCommercial(seed: Seed, x: number, z: number, district: Distric
   return hashFloat(seed, x, z, 'commercial') < district.commercial;
 }
 
+// Media walls are landmarks, so no two stand on neighbouring blocks: they keep
+// to every other block, as on a chessboard, and to MEDIA_WALL_SHARE of those.
+const MEDIA_WALL_SHARE = 0.7;
+export function mayHaveMediaWall(seed: Seed, x: number, z: number): boolean {
+  if ((Math.round(x / CELL_SIZE) + Math.round(z / CELL_SIZE)) % 2) return false;
+  return hashFloat(seed, x, z, 'media-wall-block') < MEDIA_WALL_SHARE;
+}
+
 export function plannedBuildingAt(
   seed: Seed,
   noise: Perlin,
@@ -286,14 +294,16 @@ export function generatePlannedBlock(
     !plan.adBays &&
     !FABRIC.has(plan.family) &&
     hashFloat(seed, x, z, 'city:ads') >= district.bigAdChance;
+  const mediaWall = mayHaveMediaWall(seed, x, z) ? district.mediaWall : 0;
   const style = shopping
     ? {
         ...district,
+        mediaWall,
         neonSigns: district.neonSigns * 3,
         posterChance: Math.min(1, district.posterChance * 1.5),
         roofBoards: district.roofBoards * 2,
       }
-    : district;
+    : { ...district, mediaWall };
   if (!quiet) placeSigns(signs, host, seed, style, cachedSignWalls(plan));
   objects.push(...dropOverlappingSigns(signs));
   objects.push({

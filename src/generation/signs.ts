@@ -4,7 +4,11 @@
 //   - posters on blank walls near the street
 //   - billboards on steel frames over low roofs
 //   - now and then a see-through film of LEDs over the lower floors of a
-//     tower: the windows behind it stay visible. Never an opaque board up there
+//     tower: the windows behind it stay visible
+//   - and, on some, a floating hologram of an ad: a see-through picture that
+//     hangs in the air well clear of the wall
+//   - on one tower per few blocks a media wall: a screen of LED rows built into
+//     most of one face, a landmark
 //   - on some towers a light show: a word down the top floors in rows of LEDs
 //   - small neon shop signs at street level, on the plan's neon slots; some
 //     stick out from the wall (blade signs)
@@ -17,6 +21,7 @@ import { hashFloat, hashRandom } from '../hash.ts';
 import type { Random, Seed } from '../hash.ts';
 import type { DistrictStyle } from './districts.ts';
 import type { AdBay } from './planContext.ts';
+import { CELL_SIZE, CITY_BLOCK_SIZE } from './world.ts';
 import atlasData from '../assets/adAtlases.json';
 
 // neon: shop signs; posters: posters and designs; screens: tall picture ads at
@@ -26,13 +31,16 @@ export type SignAtlas = 'neon' | 'posters' | 'screens' | 'videos' | 'lightshow' 
 
 // wall: flat against the wall or in its frame. blade: sticks out perpendicular
 // to it over a street. film: light over a tower's glass, see-through.
-// roof: on a steel frame over a roof (roofFrame)
-export type SignMount = 'wall' | 'blade' | 'film' | 'roof';
+// roof: on a steel frame over a roof (roofFrame). holo: a see-through picture
+// floating in the air in front of a tower. led: a media wall over a tower's face
+export type SignMount = 'wall' | 'blade' | 'film' | 'roof' | 'holo' | 'led';
 
 // how a sign moves (drawn by the sign shader, src/rendering/adArt.ts)
 // video: picture ads slowly zoom and pan, like a looping video ad
 // flicker: a failing neon tube that drops out now and then
-export type SignEffect = 'none' | 'video' | 'flicker' | 'show';
+// show: a light show's words writing themselves; holo: a floating hologram
+// led: a media wall's rows, panels and edge lamps
+export type SignEffect = 'none' | 'video' | 'flicker' | 'show' | 'holo' | 'led';
 
 export interface SignObject {
   kind: 'sign';
@@ -138,11 +146,33 @@ export const SIGN_LAYOUT = {
   },
   film: {
     minBuilding: 100,
-    fill: [0.6, 0.92] as [number, number], // share of the face's width
-    height: [32, 95] as [number, number],
+    fill: [0.8, 0.96] as [number, number], // share of the face's width
+    height: [50, 135] as [number, number],
+    minWidth: 17, // big, or not there at all
     start: [3, 22] as [number, number], // its bottom, over the street front below it
     high: 0.35, // share hung anywhere up the tower instead, for the traffic up there
-    perBuilding: 2,
+    perBuilding: 1,
+  },
+  holo: {
+    minBuilding: 90,
+    gap: [6, 10] as [number, number], // of air between the wall and the picture
+    width: [23, 46] as [number, number],
+    height: [17, 72] as [number, number],
+    fill: 0.95, // at most this share of the face's width
+    overhang: 0.25, // share of its own width it may reach past the wall's corner
+    zone: [0.05, 0.75] as [number, number], // where its bottom may hang, up the face
+    perBuilding: 1,
+  },
+  led: {
+    minBuilding: 90,
+    fill: 0.94, // share of the face's width
+    width: [18, 46] as [number, number],
+    height: [38, 135] as [number, number],
+    maxShare: 0.8, // of the face's height
+    // hung under the tower's top for the skyline, or low over the street
+    top: { chance: 0.5, drop: [5, 16] as [number, number] },
+    low: [4, 26] as [number, number],
+    corner: 0.65, // chance of a second screen round the corner
   },
   show: {
     minBuilding: 150,
@@ -188,6 +218,32 @@ const FILM_CHOICE = new RegExp(
 );
 const FILM_ART: Piece[] = (['billboards', 'posters', 'screens', 'videos'] as const).flatMap((atlas) =>
   ART[atlas].entries.flatMap(({ id, aspect }, art) => (FILM_CHOICE.test(id) ? [{ atlas, art, aspect }] : [])),
+);
+
+// Art for a floating hologram: whole ads, but on a dark ground, which is what
+// lets the windows through. Our own, the videos, which move,
+// and the darkest of the picture ads.
+const HOLO_ART: Piece[] = BOARD_ART.filter(({ atlas, art }) => {
+  const { id, edge } = ART[atlas].entries[art];
+  const darkest = { billboards: 0.3, videos: 0.3, screens: 0.06, posters: 0, neon: 0, lightshow: 0 }[atlas];
+  return edge < darkest && !id.startsWith('film-');
+});
+
+// Art for a media wall: tall pictures that hold up at the size of a tower.
+const LED_CHOICE =
+  /^(port-(hana|tsuki|atlas|mirage)|product_|.*_video$|.*_artwor_(?!d5248279|50621931.*_2$))/;
+const LED_ART: Piece[] = (['billboards', 'screens', 'videos'] as const).flatMap((atlas) =>
+  ART[atlas].entries.flatMap(({ id, aspect }, art) =>
+    // the ones made for it come up twice as often
+    id.startsWith('tower-')
+      ? [
+          { atlas, art, aspect },
+          { atlas, art, aspect },
+        ]
+      : aspect < 0.6 && LED_CHOICE.test(id)
+        ? [{ atlas, art, aspect }]
+        : [],
+  ),
 );
 
 interface Building {
@@ -290,6 +346,7 @@ function signEffect(seed: Seed, sign: SignObject): SignEffect {
   const e = SIGN_LAYOUT.effects;
   const roll = hashFloat(seed, sign.x, sign.z, Math.floor(sign.y), 'sign-effect');
   if (sign.atlas == 'lightshow') return 'show';
+  if (sign.mount == 'holo' || sign.mount == 'led') return sign.mount;
   if (sign.atlas == 'neon') return roll < e.neonFlicker ? 'flicker' : 'none';
   // a video already moves, and a film's edges are cut to its art
   if (sign.atlas == 'videos' || sign.mount == 'film') return 'none';
@@ -303,6 +360,7 @@ function placeOnWalls(
   district: DistrictStyle,
   facades: SignWalls,
 ): void {
+  const start = out.length;
   const L = SIGN_LAYOUT;
   const { margin, offset } = L;
   const random = hashRandom(seed, building.x, building.z, 'signs');
@@ -380,7 +438,7 @@ function placeOnWalls(
       if (!piece) break;
       const w = Math.min(room * (F.fill[0] + random() * (F.fill[1] - F.fill[0])), maxH * piece.aspect);
       const h = w / piece.aspect;
-      if (h < F.height[0]) continue;
+      if (h < F.height[0] || w < F.minWidth) continue;
       const s = (rect.s0 + rect.s1) / 2;
       const y0 = random() < F.high ? low + random() * (rect.y1 - margin - h - low) : low;
       const box: Box = [s - w / 2, s + w / 2, y0, y0 + h];
@@ -390,6 +448,12 @@ function placeOnWalls(
       out.push({ ...sign, switches: false });
       films++;
     }
+  const screens = placeMediaWall(building, seed, facades, district, hemmedIn);
+  if (screens.length) {
+    // the building's one statement: no other light on its faces
+    const others = out.splice(start).filter((s) => s.mount !== 'film');
+    out.push(...others, ...screens);
+  } else placeHolos(out, building, seed, facades, district, hemmedIn);
 
   // posters on blank walls, near the street
   const p = L.poster;
@@ -441,6 +505,103 @@ function placeOnWalls(
     const box: Box = [s - w / 2, s + w / 2, base, y + h / 2];
     if (hemmedIn(rect, box, VIEW_CLEAR.wall)) continue;
     out.push({ ...flat(building, rect, 'roof', atlas, art, w, h, s, y, random), base });
+  }
+}
+
+// Metres from a wall to the middle of the street it looks towards.
+function streetAhead(b: Building, rect: FacadeRect): number {
+  const [x, z] = wallPoint(b, rect, (rect.s0 + rect.s1) / 2, 0);
+  const [nx, nz] = worldDir(b, rect.n);
+  const [at, dir] = Math.abs(nx) > Math.abs(nz) ? [x, nx] : [z, nz];
+  // streets run between the blocks, half a road before each cell
+  const street = (at + (CELL_SIZE - CITY_BLOCK_SIZE) / 2) / CELL_SIZE;
+  return (dir > 0 ? Math.ceil(street) - street : street - Math.floor(street)) * CELL_SIZE;
+}
+
+// A media wall over a tower's face, for the traffic: a big face close to a
+// street comes first. Often a second screen shows the same round the corner.
+function placeMediaWall(
+  building: Building,
+  seed: Seed,
+  facades: SignWalls,
+  district: DistrictStyle,
+  hemmedIn: (rect: FacadeRect, box: Box, reach: number) => boolean,
+): SignObject[] {
+  const L = SIGN_LAYOUT.led;
+  const random = hashRandom(seed, building.x, building.z, 'media-wall');
+  if (random() >= district.mediaWall || facades.height < L.minBuilding) return [];
+  const high = random() < L.top.chance;
+  const corner = random() < L.corner;
+  const drop = L.top.drop[0] + random() * (L.top.drop[1] - L.top.drop[0]);
+  const lift = L.low[0] + random() * (L.low[1] - L.low[0]);
+  const pick = random();
+  const widthOn = (r: FacadeRect, aspect: number) => {
+    const tall = r.y1 - r.y0;
+    const h = Math.min(L.height[1], tall * L.maxShare, tall - (high ? drop : lift) - 3);
+    const w = Math.min((r.s1 - r.s0) * L.fill, L.width[1], h * aspect);
+    return w < L.width[0] || w / aspect < L.height[0] ? 0 : w;
+  };
+  const screen = (r: FacadeRect, { atlas, art, aspect }: Piece, w: number): SignObject | null => {
+    const h = w / aspect;
+    const s = (r.s0 + r.s1) / 2;
+    const y0 = high ? r.y1 - drop - h : r.y0 + lift;
+    if (!w || hemmedIn(r, [s - w / 2, s + w / 2, y0, y0 + h], VIEW_CLEAR.film)) return null;
+    return { ...flat(building, r, 'led', atlas, art, w, h, s, y0 + h / 2, random), switches: false };
+  };
+  const score = (r: FacadeRect) =>
+    ((r.s1 - r.s0) * Math.min(r.y1 - r.y0, 120)) / (20 + streetAhead(building, r));
+  const faces = [...facades.screens].sort((a, b) => score(b) - score(a));
+  for (const r of faces) {
+    const fits = LED_ART.filter((p) => widthOn(r, p.aspect));
+    if (!fits.length) continue;
+    const piece = fits[Math.floor(pick * fits.length)];
+    const first = screen(r, piece, widthOn(r, piece.aspect));
+    if (!first) continue;
+    if (corner)
+      for (const q of faces) {
+        // the face beside it, at the same height
+        if (Math.abs(q.n[0] * r.n[0] + q.n[1] * r.n[1]) > 0.1 || q.y0 !== r.y0 || q.y1 !== r.y1) continue;
+        const second = screen(q, piece, widthOn(q, piece.aspect));
+        if (second) return [first, second];
+      }
+    return [first];
+  }
+  return [];
+}
+
+// Ads floating in front of a tower's faces. A stream of their own, so they
+// move none of the other signs; a face with a film or light show has none.
+function placeHolos(
+  out: SignObject[],
+  building: Building,
+  seed: Seed,
+  facades: SignWalls,
+  district: DistrictStyle,
+  hemmedIn: (rect: FacadeRect, box: Box, reach: number) => boolean,
+): void {
+  const L = SIGN_LAYOUT.holo;
+  if (facades.height < L.minBuilding) return;
+  const random = hashRandom(seed, building.x, building.z, 'holo-ads');
+  const between = ([a, b]: [number, number]) => a + random() * (b - a);
+  const taken = new Set(out.filter((s) => s.mount === 'film').map((s) => s.yaw.toFixed(3)));
+  let count = 0;
+  for (const rect of facades.screens) {
+    if (count >= L.perBuilding || random() >= district.holo) continue;
+    const { atlas, art, aspect } = HOLO_ART[Math.floor(random() * HOLO_ART.length)];
+    const tall = rect.y1 - rect.y0;
+    const w = Math.min(between(L.width), (rect.s1 - rect.s0) * L.fill, L.height[1] * aspect);
+    const h = w / aspect;
+    const y0 = rect.y0 + tall * between(L.zone);
+    const gap = between(L.gap);
+    if (w < L.width[0] || h < L.height[0] || y0 + h > rect.y1 - SIGN_LAYOUT.margin) continue;
+    const s = (rect.s0 + rect.s1) / 2 + (random() - 0.5) * (rect.s1 - rect.s0 - w + 2 * L.overhang * w);
+    if (hemmedIn(rect, [s - w / 2, s + w / 2, y0, y0 + h], VIEW_CLEAR.film)) continue;
+    const at = { ...rect, d: rect.d + gap - SIGN_LAYOUT.offset };
+    const sign = flat(building, at, 'holo', atlas, art, w, h, s, y0 + h / 2, random);
+    if (taken.has(sign.yaw.toFixed(3))) continue;
+    taken.add(sign.yaw.toFixed(3));
+    out.push({ ...sign, switches: false });
+    count++;
   }
 }
 

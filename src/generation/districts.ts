@@ -22,6 +22,8 @@ export interface DistrictStyle {
   posterChance: number; // a poster per ~22 m of blank wall near the street
   roofBoards: number; // a billboard per roof edge over the street
   film: number; // a see-through film per outer face of a tower
+  mediaWall: number; // a face-high screen on a tower, where cityPlan.ts mayHaveMediaWall
+  holo: number; // an ad floating in front of an outer face of a tower
   lightShow: number; // a word of light down a tower
   neonSigns: number; // small neon signs, scales their chances
   bladeShare: number; // share of those sticking out of walls that face a street
@@ -40,6 +42,8 @@ export const DISTRICT_STYLES: Record<DistrictKind, DistrictStyle> = {
     posterChance: 0.22,
     roofBoards: 0.03,
     film: 0.1,
+    mediaWall: 1,
+    holo: 0.2,
     lightShow: 0.13,
     neonSigns: 5,
     bladeShare: 0.3,
@@ -55,6 +59,8 @@ export const DISTRICT_STYLES: Record<DistrictKind, DistrictStyle> = {
     posterChance: 0.2,
     roofBoards: 0.04,
     film: 0.2,
+    mediaWall: 1,
+    holo: 0.38,
     lightShow: 0.24,
     neonSigns: 3,
     bladeShare: 0.15,
@@ -70,6 +76,8 @@ export const DISTRICT_STYLES: Record<DistrictKind, DistrictStyle> = {
     posterChance: 0.4,
     roofBoards: 0.07,
     film: 0.26,
+    mediaWall: 1,
+    holo: 0.5,
     lightShow: 0.26,
     neonSigns: 9,
     bladeShare: 0.5,
@@ -85,6 +93,8 @@ export const DISTRICT_STYLES: Record<DistrictKind, DistrictStyle> = {
     posterChance: 0.12,
     roofBoards: 0.015,
     film: 0,
+    mediaWall: 0,
+    holo: 0.04,
     lightShow: 0,
     neonSigns: 1.5,
     bladeShare: 0.1,
@@ -100,6 +110,8 @@ export const DISTRICT_STYLES: Record<DistrictKind, DistrictStyle> = {
     posterChance: 0.08,
     roofBoards: 0.01,
     film: 0,
+    mediaWall: 0.2,
+    holo: 0.08,
     lightShow: 0.05,
     neonSigns: 3,
     bladeShare: 0.25,

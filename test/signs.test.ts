@@ -21,7 +21,9 @@ import { CELL_SIZE, createDistrictNoise } from '../src/generation/world.ts';
 
 const SEED = 9746;
 // every film that may hang does
-const STYLE = { ...DISTRICT_STYLES.neon, film: 1 };
+const STYLE = { ...DISTRICT_STYLES.neon, film: 1, holo: 0, mediaWall: 0 };
+// and a district where every tower face has a floating ad
+const HOLO_STYLE = { ...DISTRICT_STYLES.neon, film: 0, lightShow: 0, holo: 1, mediaWall: 0 };
 const EPS = 1e-6;
 
 // the lowest and tallest plan of every family, turned each way, in a
@@ -101,6 +103,82 @@ describe('wall signs', () => {
     }
   });
 
+  it('floats see-through ads clear of the towers’ walls, away from other signs', () => {
+    let count = 0;
+    for (const { plan, building } of all) {
+      const walls = cachedSignWalls(plan);
+      const signs: SignObject[] = [];
+      placeSigns(signs, building, SEED, HOLO_STYLE, walls);
+      const holos = signs.filter((s) => s.mount === 'holo');
+      const { gap, height, perBuilding, overhang } = SIGN_LAYOUT.holo;
+      expect(holos.length).toBeLessThanOrEqual(perBuilding);
+      expect(new Set(holos.map((s) => s.yaw)).size).toBe(holos.length); // one per face
+      for (const sign of holos) {
+        count++;
+        expect(sign.effect).toBe('holo');
+        expect(sign.switches).toBe(false);
+        const art = AD_ATLASES[sign.atlas].entries[sign.art];
+        expect(sign.width / sign.height).toBeCloseTo(art.aspect, 6);
+        expect(sign.height).toBeLessThanOrEqual(height[1] + EPS);
+        const { p, n } = inPlan(sign, building);
+        const fits = walls.screens.some((r) => {
+          const along = -r.n[1] * p[0] + r.n[0] * p[1];
+          const out = r.n[0] * p[0] + r.n[1] * p[1] - r.d;
+          return (
+            r.n[0] * n[0] + r.n[1] * n[1] > 1 - 1e-4 &&
+            out >= gap[0] - EPS &&
+            out <= gap[1] + EPS &&
+            along - sign.width / 2 >= r.s0 - overhang * sign.width - EPS &&
+            along + sign.width / 2 <= r.s1 + overhang * sign.width + EPS &&
+            sign.y - sign.height / 2 >= r.y0 - EPS &&
+            sign.y + sign.height / 2 <= r.y1 + EPS
+          );
+        });
+        expect(fits, `${plan.family} r${building.rotation}`).toBe(true);
+      }
+    }
+    expect(count).toBeGreaterThan(20);
+  });
+
+  it('builds a media wall into one face of a tower, or two at a corner, with no other light on it', () => {
+    let count = 0;
+    for (const { plan, building } of all) {
+      const walls = cachedSignWalls(plan);
+      const signs: SignObject[] = [];
+      placeSigns(signs, building, SEED, { ...STYLE, lightShow: 1, holo: 1, mediaWall: 1 }, walls);
+      const found = signs.filter((s) => s.mount === 'led');
+      expect(found.length).toBeLessThanOrEqual(2);
+      if (found.length > 1) {
+        expect(found[0].art).toBe(found[1].art);
+        expect(Math.abs(Math.cos(found[0].yaw - found[1].yaw))).toBeLessThan(0.1);
+      }
+      for (const sign of found) {
+        count++;
+        const { width, height } = SIGN_LAYOUT.led;
+        expect(signs.some((s) => s.mount === 'film' || s.mount === 'holo')).toBe(false);
+        expect(sign.effect).toBe('led');
+        expect(sign.width / sign.height).toBeCloseTo(AD_ATLASES[sign.atlas].entries[sign.art].aspect, 6);
+        expect(sign.width).toBeGreaterThanOrEqual(width[0]);
+        expect(sign.height).toBeLessThanOrEqual(height[1] + EPS);
+        const { p, n } = inPlan(sign, building);
+        const fits = walls.screens.some((r) => {
+          const along = -r.n[1] * p[0] + r.n[0] * p[1];
+          const out = r.n[0] * p[0] + r.n[1] * p[1] - r.d;
+          return (
+            r.n[0] * n[0] + r.n[1] * n[1] > 1 - 1e-4 &&
+            Math.abs(out - SIGN_LAYOUT.offset) < 1e-3 &&
+            along - sign.width / 2 >= r.s0 - EPS &&
+            along + sign.width / 2 <= r.s1 + EPS &&
+            sign.y - sign.height / 2 >= r.y0 - EPS &&
+            sign.y + sign.height / 2 <= r.y1 + EPS
+          );
+        });
+        expect(fits, `${plan.family} r${building.rotation}`).toBe(true);
+      }
+    }
+    expect(count).toBeGreaterThan(10);
+  });
+
   it('keeps opaque ads low, and only see-through films on towers', () => {
     const { film, poster, roof, show } = SIGN_LAYOUT;
     for (const { plan, signs } of flat)
@@ -119,6 +197,7 @@ describe('wall signs', () => {
           }
           expect(sign.height).toBeLessThanOrEqual(film.height[1] + EPS);
           expect(sign.height).toBeGreaterThanOrEqual(film.height[0] - EPS);
+          expect(sign.width).toBeGreaterThanOrEqual(film.minWidth - EPS);
           // clear glass where the art is dark
           expect(AD_ATLASES[sign.atlas].entries[sign.art].edge).toBeLessThan(0.05);
         } else if (plan.adBays) expect(top).toBeLessThan(plan.height + 15);

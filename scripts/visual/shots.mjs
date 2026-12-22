@@ -86,7 +86,7 @@ SHOTS.push({
   name: 'cinematic-windows',
   seed: 9746,
   mode: 'freeroam',
-  view: { at: '-12,200', alt: 95, yaw: -50, pitch: 4, fov: 53 },
+  view: { at: '-12,-300', alt: 130, yaw: 20, pitch: 0, fov: 60 },
   frames: [1],
 });
 // Rain (opt-in). The dry shots above must not change.
@@ -94,7 +94,7 @@ for (const [name, seed, at, alt, yaw, pitch, fov, frames] of [
   ['street', 4217, '-12,-62', 16, 0, -14, 62, [1, 180]],
   ['express', 9746, '-12,-406', 36, 0, -21, 58, [1]],
   ['downtown', 9746, '-12,456', 780, 0, -20, 45, [1]],
-  ['windows', 9746, '-12,200', 95, -50, 4, 53, [1]],
+  ['windows', 9746, '-12,-300', 130, 20, 0, 60, [1]],
   // street level under the crossing deck: puddles and wet reflections
   ['underpass', 9746, '-12,-420', 5, 180, 3, 70, [1, 240]],
 ]) {
@@ -286,7 +286,8 @@ SHOTS.push({
   view: { street: '1' },
   frames: [2],
 });
-// Ads: a commercial crossing, and light shows on the towers.
+// Ads: a commercial crossing, light shows on the towers, and the towers' big ads:
+// a media wall round a corner and a floating hologram.
 SHOTS.push(
   {
     name: 'ads-crossing',
@@ -299,7 +300,14 @@ SHOTS.push(
     name: 'ads-lightshow',
     mode: 'freeroam',
     seed: 9746,
-    view: { at: '100,-160', alt: 430, yaw: 0, pitch: 0, fov: 55 },
+    view: { at: '-772,-1250', alt: 250, yaw: 6, pitch: 6, fov: 55 },
+    frames: [1],
+  },
+  {
+    name: 'ads-towers',
+    mode: 'freeroam',
+    seed: 9746,
+    view: { at: '-12,67', alt: 65, yaw: 0, pitch: 6, fov: 65 },
     frames: [1],
   },
 );

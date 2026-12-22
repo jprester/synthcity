@@ -74,7 +74,7 @@ src/generation/         pure world generation: plain data from (seed, position),
                         monolith, machine, emporium)
   cityBlock.ts          a city block: the planned building with one or several towers (families/tower.ts: spire, colossus) set back inside them
   districts.ts          district kinds (mixed/downtown/neon/industrial/residential): a data table of their density, ads and light hues
-  signs.ts              ads and signs, placed as in real cities: every place built for one on commercial blocks (families/emporium.ts adBays; cityPlan.ts isCommercial puts them round crossings), posters near the street, billboards on low roofs, shop neon; on towers only light: see-through films and light shows
+  signs.ts              ads and signs, placed as in real cities: every place built for one on commercial blocks (families/emporium.ts adBays; cityPlan.ts isCommercial puts them round crossings), posters near the street, billboards on low roofs, shop neon; on towers few but big and bright: media walls (`placeMediaWall`), ads floating as holograms (`placeHolos`), films and light shows
   spectacle.ts          holograms and searchlights over the tall city's roofs: chances per district, the art that works as a hologram
   traffic.ts            generateTrafficCell: starting state of the vehicles in a cell
   cruise.ts             the cruise's endless seeded route along the streets, between the traffic's storeys

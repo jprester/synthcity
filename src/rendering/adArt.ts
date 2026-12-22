@@ -57,7 +57,14 @@ export const FILM_ATLASES = ['posters', 'screens', 'videos', 'billboards', 'ligh
 export const filmKey = (atlas: SignAtlas) => 'film_' + atlas;
 
 // effect codes in the instance data
-export const SIGN_EFFECTS: Record<SignEffect, number> = { none: 0, video: 1, flicker: 2, show: 3 };
+export const SIGN_EFFECTS: Record<SignEffect, number> = {
+  none: 0,
+  video: 1,
+  flicker: 2,
+  show: 3,
+  holo: 4,
+  led: 5,
+};
 // how long a screen takes to wipe from one ad to the next, seconds
 export const SWITCH_TIME = 0.9;
 
@@ -105,7 +112,7 @@ export function signData(
 // glitch wipe when a screen switches its art.
 export function useInstanceArt(material: Material, time: { value: number }, film = false): void {
   const [data, prev, anim] = INSTANCE_DATA;
-  const varyings = film ? VARYINGS + 'varying float vFilmY;\n' : VARYINGS;
+  const varyings = film ? VARYINGS + 'varying vec2 vFilm;\n' : VARYINGS;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = time;
     shader.vertexShader =
@@ -116,8 +123,17 @@ export function useInstanceArt(material: Material, time: { value: number }, film
         vQuadUv = uv;
         vRect = ${data};
         vPrev = ${prev};
-        vAnim = ${anim};${film ? '\nvFilmY = uv.y * length(instanceMatrix[1].xyz);' : ''}`,
+        vAnim = ${anim};${film ? '\nvFilm = uv * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));' : ''}`,
       );
+    // a floating ad bobs a little in the air
+    if (film)
+      shader.vertexShader =
+        'uniform float uTime;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          if (abs(${anim}.x - 4.) < .5) transformed.y += .5 * sin(uTime * .6 + ${anim}.y * 40.) / length(instanceMatrix[1].xyz);`,
+        );
     shader.fragmentShader =
       `uniform float uTime;\n${varyings}${ART_FRAGMENT_FUNCTIONS}` +
       shader.fragmentShader
@@ -164,7 +180,71 @@ const ART_FOG = `#ifdef USE_FOG
 const SHOW_LIGHT = 3; // stands out among the lit windows from far off
 const FILM_FRAGMENT = `
 float filmVeil;
-{
+if (vAnim.x > 4.5) {
+  // a media wall: a dark screen of LED rows in panels, lamps down its sides.
+  // Close by the rows and dots show; from afar it is a plain bright picture
+  vec2 size = vFilm / max(vQuadUv, vec2(1e-3)); // metres
+  float t = uTime + vAnim.y * 100.;
+  const float RIM = 1.1; // the dark border the lamps sit on
+  vec2 q = (vFilm - RIM) / (size - 2. * RIM);
+  float inside = step(0., min(min(q.x, q.y), min(1. - q.x, 1. - q.y)));
+  vec2 span = vRect.zw - vRect.xy;
+  vec3 art = textureGrad(emissiveMap, vRect.xy + clamp(q, 0., 1.) * span, dFdx(vQuadUv) * span, dFdy(vQuadUv) * span).rgb;
+  float px = max(fwidth(vFilm.x), fwidth(vFilm.y));
+  float near = 1. - smoothstep(.12, .4, px);
+  float rows = mix(.68, smoothstep(.1, .3, abs(fract(vFilm.y / .8) - .5) * 2.) * .9, near);
+  float dots = mix(1., .8 + .2 * cos(vFilm.x * 6.2832 / .4), 1. - smoothstep(.05, .16, px));
+  vec2 panel = size / max(floor(size / vec2(6., 9.) + .5), 1.);
+  vec2 seam = min(mod(vFilm, panel), panel - mod(vFilm, panel));
+  float joint = mix(.55, 1., smoothstep(.06, .06 + max(.08, px), min(seam.x, seam.y)));
+  float roll = fract(vQuadUv.y + t * .05) - .5;
+  vec3 light = art * inside * rows * dots * joint * (1. + .25 * exp(-roll * roll * 60.)) * mix(2.3, 1.8, near);
+  // lamps every few metres, a few of them twinkling
+  vec2 lamp = vec2(min(vFilm.x, size.x - vFilm.x) - RIM * .5, mod(vFilm.y, 4.) - 2.);
+  float id = floor(vFilm.y / 4.) + (vQuadUv.x > .5 ? 57. : 0.);
+  float on = .55 + .45 * step(.3, signHash(id + floor(t * .8 + signHash(id) * 9.)));
+  float r = max(.3, px);
+  light += vec3(1., .86, .62) * on * 2.2 * (1. - smoothstep(r * .6, r * 1.3, length(lamp))) * min(1., .3 / px);
+  totalEmissiveRadiance = emissive * light;
+  #ifdef USE_COLOR
+    totalEmissiveRadiance *= vColor.r;
+  #endif
+  filmVeil = 1.;
+} else if (vAnim.x > 3.5) {
+  // a floating ad: a picture of light in thin air. Its dark parts are clear,
+  // its bright ones half hide the windows behind; fine scan lines, colours
+  // that part a little at the sides, and now and then a glitch
+  vec2 size = vFilm / max(vQuadUv, vec2(1e-3)); // metres
+  float t = uTime + vAnim.y * 100.;
+  float glitch = step(.93, signHash(floor(t * .7))) * step(.5, signHash(floor(t * 14.)));
+  float shift = (signHash(floor(vFilm.y * .8) + floor(t * 14.)) - .5) * .045 * glitch;
+  vec2 q = vec2(vQuadUv.x + shift, vQuadUv.y);
+  float split = .12 / size.x + abs(vQuadUv.x - .5) * .006 + .012 * glitch;
+  vec2 span = vRect.zw - vRect.xy;
+  vec2 gx = dFdx(vQuadUv) * span, gy = dFdy(vQuadUv) * span;
+  vec3 art = vec3(
+    textureGrad(emissiveMap, vRect.xy + clamp(q - vec2(split, 0.), 0., 1.) * span, gx, gy).r,
+    textureGrad(emissiveMap, vRect.xy + clamp(q, 0., 1.) * span, gx, gy).g,
+    textureGrad(emissiveMap, vRect.xy + clamp(q + vec2(split, 0.), 0., 1.) * span, gx, gy).b);
+  float px = fwidth(vFilm.y);
+  float rows = mix(.7, .55 + .45 * cos(vFilm.y * 6.2832 / .4), 1. - smoothstep(.06, .2, px));
+  float roll = fract(vQuadUv.y + t * .09) - .5;
+  vec2 rim = min(vFilm, size - vFilm);
+  float lum = max(art.r, max(art.g, art.b));
+  float fade = smoothstep(0., .9, min(rim.x, rim.y));
+  vec3 light = art * smoothstep(.02, .25, lum) * rows * (1. + .5 * exp(-roll * roll * 160.)) * fade;
+  // the projector's frame: a hairline, and brighter corners
+  float width = max(.14, px);
+  float line = 1. - smoothstep(width, width * 2., min(rim.x, rim.y));
+  float corner = step(max(rim.x, rim.y), min(size.x, size.y) * .14);
+  vec3 tint = mix(vec3(.25, .8, 1.), vec3(1., .35, .8), step(.6, vAnim.y));
+  light = light * 2.3 / (1. + .8 * lum) + tint * (.018 * rows * fade + line * (.15 + .8 * corner));
+  totalEmissiveRadiance = emissive * light;
+  #ifdef USE_COLOR
+    totalEmissiveRadiance *= vColor.r;
+  #endif
+  filmVeil = fade * mix(.72, .95, smoothstep(.03, .4, lum));
+} else {
   float lum = max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b));
   totalEmissiveRadiance *= smoothstep(.03, .3, lum);
   vec2 rim = smoothstep(vec2(0.), vec2(.07, .035), min(vQuadUv, 1. - vQuadUv));
@@ -181,10 +261,11 @@ float filmVeil;
     totalEmissiveRadiance *= on * ${SHOW_LIGHT.toFixed(1)} * (1. + 2. * line + .8 * exp(-glint * glint * 160.));
     filmVeil = .75 * rim.x * rim.y * smoothstep(0., .2, drawn - down) * smoothstep(0., .2, down - wiped + .2);
   } else {
-  float px = fwidth(vFilmY); // metres
-  float rows = mix(.55, .5 + .5 * cos(vFilmY * 6.2832 / .5), .75 * (1. - smoothstep(.08, .25, px)));
-  totalEmissiveRadiance *= .35 + .65 * rows;
-  filmVeil = .4 * rim.x * rim.y;
+  float px = fwidth(vFilm.y); // metres
+  float rows = mix(.55, .5 + .5 * cos(vFilm.y * 6.2832 / .5), .75 * (1. - smoothstep(.08, .25, px)));
+  // bright enough to stand out across the skyline, dark art lifted the most
+  totalEmissiveRadiance *= (.35 + .65 * rows) * 5.5 / (1. + 2. * lum);
+  filmVeil = mix(.55, .9, smoothstep(.03, .4, lum)) * rim.x * rim.y;
   }
 }
 `;
