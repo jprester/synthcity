@@ -39,7 +39,10 @@ const all = FAMILY_NAMES.flatMap((family, f) =>
     });
   }),
 );
-const flat = all.map((c) => ({ ...c, signs: c.signs.filter((s) => s.atlas !== 'neon') }));
+const flat = all.map((c) => ({
+  ...c,
+  signs: c.signs.filter((s) => s.atlas !== 'neon' && s.mount !== 'logo'),
+}));
 
 // a sign's centre and outward normal back in its plan's own space
 function inPlan(sign: SignObject, b: (typeof all)[number]['building']) {
@@ -179,6 +182,42 @@ describe('wall signs', () => {
     expect(count).toBeGreaterThan(10);
   });
 
+  it('puts one company’s logo on a tower’s crown, on it or standing on its rail', () => {
+    const { slim, standing, minHeight } = SIGN_LAYOUT.logo;
+    const seen = new Set<string>();
+    let onRail = 0;
+    for (const { plan, building } of all) {
+      const crowns = cachedSignWalls(plan).crowns ?? [];
+      for (const kind of ['downtown', 'neon', 'industrial', 'residential', 'mixed'] as const) {
+        const signs: SignObject[] = [];
+        placeSigns(signs, building, SEED, DISTRICT_STYLES[kind], cachedSignWalls(plan));
+        const logos = signs.filter((s) => s.mount === 'logo');
+        expect(logos.length).toBeLessThanOrEqual(crowns.length);
+        const names = new Set(logos.map((s) => AD_ATLASES.logos.entries[s.art].id.split('-')[0]));
+        expect(names.size).toBeLessThanOrEqual(1);
+        for (const n of names) seen.add(n);
+        for (const sign of logos) {
+          const { p, n } = inPlan(sign, building);
+          const r = crowns.find((c) => c.n[0] * n[0] + c.n[1] * n[1] > 0.99)!;
+          const along = -r.n[1] * p[0] + r.n[0] * p[1];
+          expect(sign.height).toBeGreaterThanOrEqual(minHeight);
+          expect(sign.width).toBeLessThanOrEqual(r.s1 - r.s0);
+          expect(along).toBeCloseTo((r.s0 + r.s1) / 2, 4);
+          if (r.y1 - r.y0 < slim) {
+            onRail++;
+            expect(sign.y - sign.height / 2).toBeGreaterThan(r.y1);
+            expect(sign.height).toBeLessThanOrEqual(standing[1] + EPS);
+          } else {
+            expect(sign.y - sign.height / 2).toBeGreaterThanOrEqual(r.y0 - EPS);
+            expect(sign.y + sign.height / 2).toBeLessThanOrEqual(r.y1 + EPS);
+          }
+        }
+      }
+    }
+    expect(seen.size).toBeGreaterThan(3);
+    expect(onRail).toBeGreaterThan(0);
+  });
+
   it('keeps opaque ads low, and only see-through films on towers', () => {
     const { film, poster, roof, show } = SIGN_LAYOUT;
     for (const { plan, signs } of flat)
@@ -191,8 +230,9 @@ describe('wall signs', () => {
           if (sign.atlas === 'lightshow') {
             expect(sign.effect).toBe('show');
             expect(sign.width).toBeLessThanOrEqual(show.maxWidth + EPS);
-            // up where the skyline sees it
+            // up where the skyline sees it, and down much of the tower
             expect(top).toBeGreaterThan(plan.height * 0.5);
+            expect(sign.height).toBeGreaterThanOrEqual(show.minHeight);
             continue;
           }
           expect(sign.height).toBeLessThanOrEqual(film.height[1] + EPS);

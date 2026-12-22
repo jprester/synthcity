@@ -213,11 +213,11 @@ export function generateCityBlock(
     const facing = new Set<number>();
     let campaigns = 0;
     let logos = 0;
-    // A crown carries its own company name on at most two sides.
+    // A crown carries its company's logo, on each side.
     candidates.sort((a, b) => b.width * b.height - a.width * a.height);
     for (const s of candidates) {
-      const logo = s.atlas === 'neon';
-      if (logo ? logos >= 2 : campaigns >= TOWER_AD_LIMIT || facing.has(s.yaw)) continue;
+      const logo = s.mount === 'logo';
+      if (logo ? logos >= 4 : campaigns >= TOWER_AD_LIMIT || facing.has(s.yaw)) continue;
       if (towers.some((other) => other !== t && blockedByTower(s, other, plans(other).height))) continue;
       if (blockedByStreet(s, building)) continue;
       if (spectacle.some((o) => o.kind === 'hologram' && behindHologram(s, o))) continue;

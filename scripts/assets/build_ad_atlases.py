@@ -37,6 +37,8 @@ under the additive ad material).
       repack screens with the three product ads (assets-src/campaigns/README.md)
   python3 scripts/assets/build_ad_atlases.py --billboards assets-src/billboards
       rebuild only the billboards atlas (made by generate_billboards.mjs)
+  python3 scripts/assets/build_ad_atlases.py --logos
+      redraw only the companies' logos (company_logos.py; needs macOS's fonts)
   python3 scripts/assets/build_ad_atlases.py --lightshow
       draw the towers' light shows (words and patterns in rows of LEDs)
   python3 scripts/assets/build_ad_atlases.py --lights
@@ -124,12 +126,16 @@ def build_campaigns(original):
     path.write_text(json.dumps(data, indent=1) + '\n')
 
 
+SCALE = {'stack': 0.5}  # art that is drawn smaller than the rest of its atlas
+
+
 def pack(images, long_side, size=SIZE):
     """Shelf-pack images scaled to long_side; placements by index, or None if they don't fit."""
     sized = []
-    for i, (_, _, im) in enumerate(images):
+    for i, (_, kind, im) in enumerate(images):
         a = im.width / im.height
-        w, h = (round(long_side * a), long_side) if a < 1 else (long_side, round(long_side / a))
+        side = long_side * SCALE.get(kind, 1)
+        w, h = (round(side * a), round(side)) if a < 1 else (round(side), round(side / a))
         sized.append((i, max(w, 1), max(h, 1)))
     sized.sort(key=lambda s: -s[2])
     x = y = GUTTER
@@ -427,70 +433,68 @@ def build_billboards(folder: Path):
     add_atlas('billboards', images, SIZE)
 
 
-# Light shows: what a tower's facade lights write down its height, one
-# character over another. Every character is DOTS rows of short LED strips, as
-# if they ran along the floors; the colours run from top to bottom.
-DOTS, DOT = 26, 6  # per character; pixels per dot
+def build_logos():
+    from company_logos import company_logos
+    images = [(f'{name}-{layout}', layout, image) for name, layout, image in company_logos()]
+    add_atlas('logos', images, 3072, 92, gain=1.5)  # lamps of one kind
+
+
+# Light shows: words down a tower's height in glowing tubes, one character
+# over another on clear ground. Colours: the tubes', from top to bottom. The
+# last word of an id names the company it belongs to (signs.ts, advertiser).
 SHOWS = [
-    ('活力新都', (255, 246, 190), (190, 255, 120)),  # vibrant new capital
-    ('永夜都市', (120, 220, 255), (90, 110, 255)),  # city of endless night
-    ('未来都市', (255, 120, 220), (110, 120, 255)),  # city of the future
-    ('電光石火', (255, 226, 120), (255, 120, 40)),  # quick as a spark
-    ('千客万来', (255, 90, 70), (255, 170, 60)),  # may guests come in thousands
-    ('新世界', (150, 255, 235), (40, 170, 255)),  # new world
-    ('銀河', (230, 236, 255), (120, 160, 255)),  # galaxy
-    ('東雲', (255, 170, 110), (255, 90, 140)),  # daybreak
-    ('龍神', (120, 255, 170), (30, 200, 190)),  # dragon god
-    ('ネオン', (255, 80, 170), (190, 80, 255)),  # neon
-    ('MIRAI', (235, 245, 255), (110, 210, 255)),
-    ('KAZE', (255, 110, 90), (255, 60, 90)),
+    ('ネオン', '', (255, 60, 160), (190, 80, 255)),  # neon
+    ('千客万来', '', (255, 70, 50), (255, 150, 40)),  # may guests come in thousands
+    ('永夜都市', '', (70, 200, 255), (80, 100, 255)),  # city of endless night
+    ('未来都市', '', (255, 90, 210), (120, 110, 255)),  # city of the future
+    ('電光石火', '', (255, 205, 60), (255, 110, 30)),  # quick as a spark
+    ('シナプス', 'synapse', (255, 80, 190), (255, 80, 190)),
+    ('KAZE', 'kaze', (255, 58, 48), (255, 58, 48)),
+    ('HYDRA', 'hydra', (50, 235, 225), (50, 200, 255)),
+    ('ホログラム', '', (80, 235, 255), (80, 235, 255)),  # hologram
+    ('アンドロイド', '', (90, 255, 170), (40, 210, 200)),  # android
+    ('宇宙開発機構', 'orbital', (120, 190, 255), (120, 150, 255)),  # space development agency
+    ('月面旅行会社', 'tsuki', (200, 215, 255), (150, 175, 255)),  # moon travel company
+    ('未来生活研究所', 'mirai', (70, 235, 190), (70, 200, 255)),  # future living laboratory
+    ('東海道高速鉄道', 'tokaido', (80, 150, 255), (80, 150, 255)),  # Tokaido high-speed railway
+    ('二十四時間営業', '', (255, 90, 70), (255, 70, 120)),  # open 24 hours
+    ('人工知能研究所', '', (190, 110, 255), (110, 130, 255)),  # artificial intelligence laboratory
+    ('アストラ植民地', 'astra', (168, 130, 255), (130, 120, 255)),  # Astra colonies
+    ('MONOLITH', 'monolith', (225, 235, 255), (225, 235, 255)),
+    ('黒鉄重工業株式会社', 'kurogane', (255, 134, 40), (255, 100, 30)),  # Kurogane Heavy Industries, Ltd.
 ]
 
 
 def build_lightshow():
     import glob
-    from PIL import ImageDraw, ImageFont
-    font_file = glob.glob('/System/Library/Fonts/*W7.ttc')[0]  # Hiragino Kaku Gothic, macOS
-
-    def strips(mask, top, bottom):
-        """mask: rows x columns, 0..1 -> an image of LED strips"""
-        rows, cols = mask.shape
-        mask = np.pad(mask, 2)
-        cell = np.zeros((DOT, DOT))
-        cell[1:5, :] = 1
-        lit = np.kron(mask, cell)[..., None]
-        k = np.clip((np.arange(lit.shape[0]) / DOT - 2) / rows, 0, 1)[:, None, None]
-        colour = np.array(top) * (1 - k) + np.array(bottom) * k
-        return Image.fromarray((lit * colour).astype(np.uint8), 'RGB')
-
+    from PIL import ImageDraw, ImageFilter, ImageFont
+    font_file = glob.glob('/System/Library/Fonts/*W4.ttc')
+    font_file = next(f for f in font_file if 'ProN' in f)  # Hiragino Maru Gothic, macOS: round ends
+    em, pitch, pad = 400, 460, 50  # pixels: a character, one to the next, the ground round them
+    font = ImageFont.truetype(font_file, em)
     images = []
-    for word, top, bottom in SHOWS:
-        n = len(word)
-        big = 8  # drawn large, then averaged onto the dots
-        im = Image.new('L', (DOTS * big, DOTS * big * n))
+    for word, company, top, bottom in SHOWS:
+        im = Image.new('L', (em + 2 * pad, pitch * (len(word) - 1) + em + 2 * pad))
         draw = ImageDraw.Draw(im)
-        latin = word.isascii()
-        font = ImageFont.truetype(font_file, round(DOTS * big * (1.12 if latin else 0.96)))
         for i, c in enumerate(word):
-            draw.text((im.width / 2, (i + 0.5) * DOTS * big), c, 255, font, anchor='mm')
-        small = np.asarray(im.resize((DOTS, DOTS * n), Image.BOX), dtype=np.float32) / 255
-        images.append((word, 'show', strips(np.clip((small - 0.3) * 3, 0, 1), top, bottom)))
-    # patterns: bars that thin out downwards, chevrons, a wave
-    r, c = np.mgrid[0:96, 0:24]
-    u = np.abs((c + 0.5) / 24 - 0.5) * 2
-    bars = ((r % 12) < np.maximum(1, 9 - r // 12)) & (u < 0.95)
-    chevrons = ((r + u * 12) % 16) < 5
-    wave = np.abs(np.sin(r / 96 * 9.4 + 0.6) * 0.62 - ((c + 0.5) / 12 - 1)) < 0.3
-    for name, mask, top, bottom in (
-        ('bars', bars, (255, 250, 225), (255, 190, 90)),
-        ('chevrons', chevrons, (120, 245, 255), (60, 120, 255)),
-        ('wave', wave, (255, 110, 200), (90, 160, 255)),
-    ):
-        images.append((name, 'show', strips(mask.astype(np.float32), top, bottom)))
-    add_atlas('lightshow', images, 2048, 92, gain=1.5)  # lamps of one kind
+            at = (im.width / 2, pad + em / 2 + i * pitch)
+            draw.text(at, c, 255, font, anchor='mm', stroke_width=5, stroke_fill=255)
+        shape = np.asarray(im, dtype=np.float32)[..., None] / 255
+        # the tubes' middles are paler than their rims
+        inner = im.filter(ImageFilter.GaussianBlur(9))
+        core = np.clip(np.asarray(inner, dtype=np.float32)[..., None] / 255 * 2.4 - 1.3, 0, 1)
+        k = np.linspace(0, 1, im.height)[:, None, None]
+        colour = np.array(top) * (1 - k) + np.array(bottom) * k
+        colour = colour + (255 - colour) * 0.4 * core
+        art = Image.fromarray((shape * colour).astype(np.uint8), 'RGB')
+        images.append((f'{word}-{company}' if company else word, 'show', art))
+    add_atlas('lightshow', images, 3072, 92, gain=1.5)  # lamps of one kind
 
 
 def main():
+    if sys.argv[1] == '--logos':
+        build_logos()
+        return
     if sys.argv[1] == '--billboards':
         build_billboards(Path(sys.argv[2]))
         return

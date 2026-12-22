@@ -9,38 +9,41 @@
 //     hangs in the air well clear of the wall
 //   - on one tower per few blocks a media wall: a screen of LED rows built into
 //     most of one face, a landmark
-//   - on some towers a light show: a word down the top floors in rows of LEDs
+//   - on some towers a light show: a word in tubes of light down the tower's height
 //   - small neon shop signs at street level, on the plan's neon slots; some
 //     stick out from the wall (blade signs)
-//   - a company's name on a tower's crown
+//   - on a tower's crown the logo of the company it belongs to, in light: on
+//     the screen round its roof, or standing on the rail where that is slim
 // Sizes are metres and each sign keeps its art's aspect, so nothing is cropped
 // or stretched. Signs never overlap and keep a margin from the wall's edges.
 // Everything is a hash of (seed, building position).
 
 import { hashFloat, hashRandom } from '../hash.ts';
 import type { Random, Seed } from '../hash.ts';
-import type { DistrictStyle } from './districts.ts';
+import type { DistrictKind, DistrictStyle } from './districts.ts';
 import type { AdBay } from './planContext.ts';
 import { CELL_SIZE, CITY_BLOCK_SIZE } from './world.ts';
 import atlasData from '../assets/adAtlases.json';
 
 // neon: shop signs; posters: posters and designs; screens: tall picture ads at
 // high resolution; videos: looping video ads
-// lightshow: words and patterns in LED strips; billboards: ads of our own make
-export type SignAtlas = 'neon' | 'posters' | 'screens' | 'videos' | 'lightshow' | 'billboards';
+// lightshow: words in tubes of light; billboards: ads of our own make
+// logos: the city's companies, in two layouts each
+export type SignAtlas = 'neon' | 'posters' | 'screens' | 'videos' | 'lightshow' | 'billboards' | 'logos';
 
 // wall: flat against the wall or in its frame. blade: sticks out perpendicular
 // to it over a street. film: light over a tower's glass, see-through.
 // roof: on a steel frame over a roof (roofFrame). holo: a see-through picture
 // floating in the air in front of a tower. led: a media wall over a tower's face
-export type SignMount = 'wall' | 'blade' | 'film' | 'roof' | 'holo' | 'led';
+// logo: a company's sign, glowing letters without a panel
+export type SignMount = 'wall' | 'blade' | 'film' | 'roof' | 'holo' | 'led' | 'logo';
 
 // how a sign moves (drawn by the sign shader, src/rendering/adArt.ts)
 // video: picture ads slowly zoom and pan, like a looping video ad
 // flicker: a failing neon tube that drops out now and then
 // show: a light show's words writing themselves; holo: a floating hologram
 // led: a media wall's rows, panels and edge lamps
-export type SignEffect = 'none' | 'video' | 'flicker' | 'show' | 'holo' | 'led';
+export type SignEffect = 'none' | 'video' | 'flicker' | 'show' | 'holo' | 'led' | 'logo';
 
 export interface SignObject {
   kind: 'sign';
@@ -177,12 +180,21 @@ export const SIGN_LAYOUT = {
   show: {
     minBuilding: 150,
     minWall: 60, // the face's height
-    top: [4, 14] as [number, number], // below the face's top
-    fill: [0.55, 0.8] as [number, number], // share of the face's width
-    maxWidth: 34,
-    maxShare: 0.62, // of the face's height
+    margin: [4, 10] as [number, number], // of wall over and under the word
+    fill: [0.6, 0.85] as [number, number], // share of the face's width
+    maxWidth: 48,
+    minWidth: 10,
+    cover: 0.72, // share of the face's height a word should run down, if one can
     minHeight: 40,
     both: 0.6, // chance the far side shows it too
+  },
+  logo: {
+    slim: 5, // a crown lower than this carries its sign on the rail instead
+    fill: 0.86, // share of the crown's height and width
+    standing: [5, 11] as [number, number], // height of one on the rail
+    minHeight: 3.5,
+    minCrown: 11, // no sign on a face narrower than this
+    home: 0.8, // chance the company is one of the district's own trades
   },
   bayFit: 0.13, // an ad may be this far off its frame's shape
   ownArt: 0.6, // chance an ad comes from the billboards atlas, where one fits
@@ -225,7 +237,15 @@ const FILM_ART: Piece[] = (['billboards', 'posters', 'screens', 'videos'] as con
 // and the darkest of the picture ads.
 const HOLO_ART: Piece[] = BOARD_ART.filter(({ atlas, art }) => {
   const { id, edge } = ART[atlas].entries[art];
-  const darkest = { billboards: 0.3, videos: 0.3, screens: 0.06, posters: 0, neon: 0, lightshow: 0 }[atlas];
+  const darkest = {
+    billboards: 0.3,
+    videos: 0.3,
+    screens: 0.06,
+    posters: 0,
+    neon: 0,
+    lightshow: 0,
+    logos: 0,
+  }[atlas];
   return edge < darkest && !id.startsWith('film-');
 });
 
@@ -287,32 +307,72 @@ export function placeSigns(
 ): void {
   const start = out.length;
   placeOnWalls(out, building, seed, district, walls);
-  placeCrown(out, building, seed, walls);
+  placeCrown(out, building, seed, district, walls, out.slice(start));
   // effects: hashes of each sign's own position, apart from the placement stream
   for (let i = start; i < out.length; i++) out[i].effect = signEffect(seed, out[i]);
 }
 
-// names that read as a company's, on a tower's crown
-const COMPANIES = /^h_(biolab|capsule|cells|datacafe|hotel|implants|netdive|pachinko|synth|vr)_/;
-const CROWN_ART = (atlasData.neon.entries as { id: string; aspect: number }[]).flatMap(
-  ({ id, aspect }, art) => (COMPANIES.test(id) ? [{ aspect, art }] : []),
-);
+// The companies (scripts/assets/company_logos.py) and where they have their
+// towers: banks downtown, entertainment in the neon district, works in the
+// industrial one.
+const TRADES: Record<DistrictKind, readonly string[]> = {
+  downtown: ['lumen', 'monolith', 'orbital', 'tsuki', 'nexa', 'astra', 'tokaido'],
+  neon: ['vanta', 'ocula', 'pulse', 'synapse', 'kitsu', 'nexa', 'volt', 'hydra'],
+  industrial: ['kaze', 'kurogane', 'helix', 'volt', 'tokaido'],
+  residential: ['sakura', 'mirai', 'hydra', 'kitsu'],
+  mixed: [],
+};
+const LOGOS = new Map<string, Piece[]>(); // by company: its layouts
+for (const [art, { id, aspect }] of ART.logos.entries.entries()) {
+  const company = id.slice(0, id.lastIndexOf('-'));
+  LOGOS.set(company, [...(LOGOS.get(company) ?? []), { atlas: 'logos', art, aspect }]);
+}
+export const COMPANIES = [...LOGOS.keys()];
 
-// The same name on every face of a crown, or on two.
-function placeCrown(out: SignObject[], building: Building, seed: Seed, walls: SignWalls): void {
+const advertiser = (s: SignObject) =>
+  ART[s.atlas].entries[s.art].id
+    .toLowerCase()
+    .split('-')
+    .find((word) => LOGOS.has(word));
+
+// One company's logo on every face of a crown, or on two.
+function placeCrown(
+  out: SignObject[],
+  building: Building,
+  seed: Seed,
+  district: DistrictStyle,
+  walls: SignWalls,
+  ads: readonly SignObject[], // already on the building
+): void {
   const crowns = walls.crowns ?? [];
   if (!crowns.length) return;
-  const random = hashRandom(seed, building.x, building.z, 'crown-sign');
-  const { aspect, art } = CROWN_ART[Math.floor(random() * CROWN_ART.length)];
-  const every = random() < 0.5 ? 1 : 2;
+  const L = SIGN_LAYOUT.logo;
+  const random = hashRandom(seed, building.x, building.z, 'crown-logo');
+  const own = TRADES[district.kind];
+  const from = own.length && random() < L.home ? own : COMPANIES;
+  const picked = from[Math.floor(random() * from.length)];
+  // a tower with a company's own ad on it is that company's
+  const layouts = LOGOS.get(ads.map(advertiser).find((c) => c) ?? picked)!;
+  const every = random() < 0.6 ? 1 : 2;
   for (let i = 0; i < crowns.length; i += every) {
     const r = crowns[i];
-    const h = Math.min((r.y1 - r.y0) * 0.8, ((r.s1 - r.s0) * 0.85) / aspect);
-    if (h < 2.5) continue;
+    const room = (r.s1 - r.s0) * L.fill;
+    const slim = r.y1 - r.y0 < L.slim;
+    const tall = slim ? Math.min(L.standing[1], Math.max(L.standing[0], room * 0.5)) : (r.y1 - r.y0) * L.fill;
+    // the layout that gives the bigger sign here
+    const heightOf = (p: Piece) => Math.min(tall, room / p.aspect);
+    const piece = layouts.reduce((a, b) =>
+      heightOf(b) ** 2 * b.aspect > heightOf(a) ** 2 * a.aspect ? b : a,
+    );
+    const h = heightOf(piece);
+    if (h < L.minHeight || r.s1 - r.s0 < L.minCrown) continue;
+    const y = slim ? r.y1 + RAIL + h / 2 : (r.y0 + r.y1) / 2;
     const s = (r.s0 + r.s1) / 2;
-    out.push(flat(building, r, 'wall', 'neon', art, h * aspect, h, s, (r.y0 + r.y1) / 2, random));
+    const sign = flat(building, r, 'logo', 'logos', piece.art, h * piece.aspect, h, s, y, random);
+    out.push({ ...sign, switches: false });
   }
 }
+const RAIL = 1.3; // from a crown rect's top to the top of its rail
 
 // Neighbouring buildings on a block can share a wall line, so their signs can
 // land on the same plane and fight over the same pixels (placeSigns only keeps
@@ -346,7 +406,7 @@ function signEffect(seed: Seed, sign: SignObject): SignEffect {
   const e = SIGN_LAYOUT.effects;
   const roll = hashFloat(seed, sign.x, sign.z, Math.floor(sign.y), 'sign-effect');
   if (sign.atlas == 'lightshow') return 'show';
-  if (sign.mount == 'holo' || sign.mount == 'led') return sign.mount;
+  if (sign.mount == 'holo' || sign.mount == 'led' || sign.mount == 'logo') return sign.mount;
   if (sign.atlas == 'neon') return roll < e.neonFlicker ? 'flicker' : 'none';
   // a video already moves, and a film's edges are cut to its art
   if (sign.atlas == 'videos' || sign.mount == 'film') return 'none';
@@ -605,7 +665,7 @@ function placeHolos(
   }
 }
 
-// A word or pattern of light down the top floors of a tower's widest face, and
+// A word in tubes of light down the whole height of a tower's widest face, and
 // often the face behind it. Returns whether there is one.
 const SHOW_ART = ART.lightshow.entries.map(({ aspect }, art) => ({ art, aspect }));
 function placeShow(
@@ -618,29 +678,53 @@ function placeShow(
 ): boolean {
   const L = SIGN_LAYOUT.show;
   if (random() >= district.lightShow || facades.height < L.minBuilding) return false;
-  const { art, aspect } = SHOW_ART[Math.floor(random() * SHOW_ART.length)];
+  const pick = random();
   const fill = L.fill[0] + random() * (L.fill[1] - L.fill[0]);
-  const drop = L.top[0] + random() * (L.top[1] - L.top[0]);
+  const margin = L.margin[0] + random() * (L.margin[1] - L.margin[0]);
   const both = random() < L.both;
   const top = Math.max(...facades.screens.map((r) => r.y1));
-  const faces: SignObject[] = [];
   const area = (r: FacadeRect) => (r.s1 - r.s0) * (r.y1 - r.y0);
-  for (const r of [...facades.screens].sort((a, b) => area(b) - area(a))) {
-    if (faces.length > (both ? 1 : 0) || r.y1 < top - 60 || r.y1 - r.y0 < L.minWall) continue;
-    const width = Math.min(L.maxWidth, (r.s1 - r.s0) * fill, (r.y1 - r.y0) * L.maxShare * aspect);
-    const h = width / aspect;
+
+  // a word as large as the face takes it; one that ends well above the
+  // face's foot hangs from its top
+  const fit = (r: FacadeRect, { art, aspect }: { art: number; aspect: number }) => {
+    const room = r.y1 - r.y0 - 2 * margin;
+    const width = Math.min(L.maxWidth, (r.s1 - r.s0) * fill, room * aspect);
+    const height = width / aspect;
+    const cover = height / room;
+    const y1 = r.y1 - margin - (cover < L.cover ? 0 : (room - height) / 2);
     const s = (r.s0 + r.s1) / 2;
-    const y1 = r.y1 - drop;
-    if (h < L.minHeight || hemmedIn(r, [s - width / 2, s + width / 2, y1 - h, y1], VIEW_CLEAR.film)) continue;
-    const sign = flat(building, r, 'film', 'lightshow', art, width, h, s, y1 - h / 2, random);
-    // the second one: the opposite face, in step with the first
-    const first = faces[0];
-    if (first && Math.cos(first.yaw - sign.yaw) > -0.99) continue;
-    if (first) Object.assign(sign, { interval: first.interval, counter: first.counter });
-    faces.push({ ...sign, switches: false });
+    const box: Box = [s - width / 2, s + width / 2, y1 - height, y1];
+    const fits = height >= L.minHeight && width >= L.minWidth && !hemmedIn(r, box, VIEW_CLEAR.film);
+    return { art, width, height, cover, s, y: y1 - height / 2, fits };
+  };
+  const hang = (r: FacadeRect, w: ReturnType<typeof fit>) => ({
+    ...flat(building, r, 'film', 'lightshow', w.art, w.width, w.height, w.s, w.y, random),
+    switches: false,
+  });
+
+  let first: SignObject | undefined;
+  for (const r of [...facades.screens].sort((a, b) => area(b) - area(a))) {
+    if (r.y1 < top - 60 || r.y1 - r.y0 < L.minWall) continue;
+    if (!first) {
+      const words = SHOW_ART.map((w) => fit(r, w)).filter((w) => w.fits);
+      if (!words.length) continue;
+      const tall = words.filter((w) => w.cover >= L.cover);
+      const word = tall.length
+        ? tall[Math.floor(pick * tall.length)]
+        : words.reduce((a, b) => (b.width * b.height > a.width * a.height ? b : a));
+      out.push((first = hang(r, word)));
+      if (!both) break;
+    } else {
+      // the opposite face, in step with the first
+      const word = fit(r, SHOW_ART[first.art]);
+      const sign = hang(r, word);
+      if (!word.fits || Math.cos(first.yaw - sign.yaw) > -0.99) continue;
+      out.push({ ...sign, interval: first.interval, counter: first.counter });
+      break;
+    }
   }
-  out.push(...faces);
-  return faces.length > 0;
+  return first !== undefined;
 }
 
 // Neon shop signs on a planned building's slots, at real sizes (metres).

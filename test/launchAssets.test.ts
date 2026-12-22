@@ -15,6 +15,7 @@ describe('launch asset selection', () => {
       'ads_posters',
       'ads_screens',
       'ads_billboards',
+      'ads_logos',
       'ads_lightshow',
       'ads_videos',
     ]);

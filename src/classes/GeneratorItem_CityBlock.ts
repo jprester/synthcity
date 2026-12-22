@@ -152,7 +152,10 @@ class GeneratorItem_CityBlock implements GeneratorItem {
     const { assets, instances } = this.context;
     const art = AD_ATLASES[o.atlas].entries[o.art];
     const faces = o.mount == 'blade' ? [o.yaw, o.yaw + Math.PI] : [o.yaw];
-    const film = o.mount == 'film' || o.mount == 'holo' || o.mount == 'led' ? filmKey(o.atlas) : null;
+    const film =
+      o.mount == 'film' || o.mount == 'holo' || o.mount == 'led' || o.mount == 'logo'
+        ? filmKey(o.atlas)
+        : null;
     if (o.atlas != 'lightshow') this.lights.push(...signLight(o, art)); // that comes and goes
     for (const yaw of faces) {
       _position.set(o.x, o.y, o.z);

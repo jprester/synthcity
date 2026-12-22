@@ -97,7 +97,7 @@ describe('city blocks', () => {
       const faces = new Map<number, number>();
       for (const ad of ads) {
         if (ad.kind !== 'sign') continue;
-        if (ad.atlas === 'neon') {
+        if (ad.mount === 'logo') {
           logos++;
           continue;
         }
@@ -113,7 +113,7 @@ describe('city blocks', () => {
           CITY_BLOCK_SIZE / 2,
         );
       }
-      expect(logos).toBeLessThanOrEqual(2);
+      expect(logos).toBeLessThanOrEqual(4);
       expect(campaigns).toBeLessThanOrEqual(TOWER_AD_LIMIT);
       expect(Math.max(0, ...faces.values())).toBeLessThanOrEqual(1);
     }

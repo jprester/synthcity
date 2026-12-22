@@ -41,6 +41,7 @@ export const AD_MATERIALS: Record<SignAtlas, string> = {
   videos: 'ads_videos',
   billboards: 'ads_billboards',
   lightshow: 'film_lightshow', // always light over glass
+  logos: 'film_logos',
 };
 export const SIGN_MODELS: Record<SignAtlas, string> = {
   neon: 'sign_neon',
@@ -49,11 +50,12 @@ export const SIGN_MODELS: Record<SignAtlas, string> = {
   videos: 'sign_videos',
   billboards: 'sign_billboards',
   lightshow: 'film_lightshow',
+  logos: 'film_logos',
 };
 
 // A film's, by atlas: see-through light over a tower's glass (AssetManager).
 // Its quads are its own, as each batch needs a geometry to itself.
-export const FILM_ATLASES = ['posters', 'screens', 'videos', 'billboards', 'lightshow'] as const;
+export const FILM_ATLASES = ['posters', 'screens', 'videos', 'billboards', 'lightshow', 'logos'] as const;
 export const filmKey = (atlas: SignAtlas) => 'film_' + atlas;
 
 // effect codes in the instance data
@@ -64,6 +66,7 @@ export const SIGN_EFFECTS: Record<SignEffect, number> = {
   show: 3,
   holo: 4,
   led: 5,
+  logo: 6,
 };
 // how long a screen takes to wipe from one ad to the next, seconds
 export const SWITCH_TIME = 0.9;
@@ -177,10 +180,46 @@ const ART_FOG = `#ifdef USE_FOG
 // A film of LEDs on dark mesh: its light is added over the glass behind, which
 // the mesh dims a little (filmVeil). The art's dark ground gives no light, its
 // edges fade out, and close by the light breaks up into the mesh's rows.
-const SHOW_LIGHT = 3; // stands out among the lit windows from far off
 const FILM_FRAGMENT = `
 float filmVeil;
-if (vAnim.x > 4.5) {
+bool show = abs(vAnim.x - 3.) < .5;
+if (show || vAnim.x > 5.5) {
+  // a company's sign, or a word down a tower: solid glowing letters on clear
+  // ground, and their light on the wall behind them (the art again, blurred by
+  // its smaller mips)
+  vec2 span = vRect.zw - vRect.xy, at = vRect.xy + vQuadUv * span;
+  vec2 gx = dFdx(vQuadUv) * span, gy = dFdy(vQuadUv) * span;
+  vec3 art = textureGrad(emissiveMap, at, gx, gy).rgb;
+  float wide = 26. / 3072.; // atlas units the glow spreads
+  vec3 halo = vec3(0.);
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * .7854;
+    vec2 p = at + vec2(cos(a), sin(a)) * wide * (mod(float(i), 2.) < .5 ? .5 : 1.);
+    halo += textureGrad(emissiveMap, clamp(p, vRect.xy, vRect.zw), vec2(wide, 0.), vec2(0., wide)).rgb;
+  }
+  vec2 rim = smoothstep(vec2(0.), show ? vec2(.1, .015) : vec2(.05, .1), min(vQuadUv, 1. - vQuadUv));
+  float lum = max(art.r, max(art.g, art.b));
+  // white lamps are dimmer than coloured ones, or the bloom swallows the name
+  float white = dot(art, vec3(.2126, .7152, .0722));
+  vec3 light = art * 1.7 / (1. + 1.5 * white * white) + halo / 8. * .3 * rim.x * rim.y * (1. - lum);
+  filmVeil = smoothstep(.05, .5, lum);
+  if (show) {
+    // every 20 s it writes itself downwards, holds while a glint runs over it
+    // now and then, and is wiped off the same way
+    float t = fract(uTime / 20. + vAnim.y) * 20.;
+    float down = 1. - vQuadUv.y;
+    float drawn = clamp(t / 3., 0., 1.) * 1.05, wiped = clamp((t - 17.) / 2., 0., 1.) * 1.05;
+    float on = smoothstep(0., .02, drawn - down) * smoothstep(0., .02, down - wiped + .02);
+    float line = (1. - smoothstep(0., .05, abs(down - drawn))) * step(t, 3.);
+    float glint = down - fract(t / 5.) * 1.6 + .3;
+    light *= on * (1. + line + .4 * exp(-glint * glint * 160.));
+    filmVeil *= on;
+  }
+  totalEmissiveRadiance = emissive * light;
+  #ifdef USE_COLOR
+    totalEmissiveRadiance *= vColor.r;
+  #endif
+} else if (vAnim.x > 4.5) {
   // a media wall: a dark screen of LED rows in panels, lamps down its sides.
   // Close by the rows and dots show; from afar it is a plain bright picture
   vec2 size = vFilm / max(vQuadUv, vec2(1e-3)); // metres
@@ -249,24 +288,11 @@ if (vAnim.x > 4.5) {
   totalEmissiveRadiance *= smoothstep(.03, .3, lum);
   vec2 rim = smoothstep(vec2(0.), vec2(.07, .035), min(vQuadUv, 1. - vQuadUv));
   totalEmissiveRadiance *= rim.x * rim.y;
-  if (abs(vAnim.x - 3.) < .5) {
-    // a light show, every 20 s: it writes itself downwards, holds while a
-    // glint runs over it now and then, and is wiped off the same way
-    float t = fract(uTime / 20. + vAnim.y) * 20.;
-    float down = 1. - vQuadUv.y;
-    float drawn = clamp(t / 3., 0., 1.) * 1.05, wiped = clamp((t - 17.) / 2., 0., 1.) * 1.05;
-    float on = smoothstep(0., .02, drawn - down) * smoothstep(0., .02, down - wiped + .02);
-    float line = (1. - smoothstep(0., .05, abs(down - drawn))) * step(t, 3.);
-    float glint = down - fract(t / 5.) * 1.6 + .3;
-    totalEmissiveRadiance *= on * ${SHOW_LIGHT.toFixed(1)} * (1. + 2. * line + .8 * exp(-glint * glint * 160.));
-    filmVeil = .75 * rim.x * rim.y * smoothstep(0., .2, drawn - down) * smoothstep(0., .2, down - wiped + .2);
-  } else {
   float px = fwidth(vFilm.y); // metres
   float rows = mix(.55, .5 + .5 * cos(vFilm.y * 6.2832 / .5), .75 * (1. - smoothstep(.08, .25, px)));
   // bright enough to stand out across the skyline, dark art lifted the most
   totalEmissiveRadiance *= (.35 + .65 * rows) * 5.5 / (1. + 2. * lum);
   filmVeil = mix(.55, .9, smoothstep(.03, .4, lum)) * rim.x * rim.y;
-  }
 }
 `;
 
