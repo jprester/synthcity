@@ -14,6 +14,8 @@ describe('launch asset selection', () => {
       'ads_neon',
       'ads_posters',
       'ads_screens',
+      'ads_billboards',
+      'ads_lightshow',
       'ads_videos',
     ]);
     expect(textures).toContain('env_night');

@@ -12,7 +12,7 @@ import {
 
 import { hashFloat, hashRandom } from '../hash.ts';
 import type { Random } from '../hash.ts';
-import { AD_ATLASES, AD_MATERIALS, SIGN_MODELS, signData } from '../rendering/adArt.ts';
+import { AD_ATLASES, AD_MATERIALS, SIGN_MODELS, filmKey, signData } from '../rendering/adArt.ts';
 import type { AdArt } from '../rendering/adArt.ts';
 import type { PlannedBuildingObject } from '../generation/cityPlan.ts';
 import type { PlanLight, PlanPlume } from '../generation/planContext.ts';
@@ -152,15 +152,16 @@ class GeneratorItem_CityBlock implements GeneratorItem {
     const { assets, instances } = this.context;
     const art = AD_ATLASES[o.atlas].entries[o.art];
     const faces = o.mount == 'blade' ? [o.yaw, o.yaw + Math.PI] : [o.yaw];
-    this.lights.push(...signLight(o, art));
+    const film = o.mount == 'film' ? filmKey(o.atlas) : null;
+    if (o.atlas != 'lightshow') this.lights.push(...signLight(o, art)); // that comes and goes
     for (const yaw of faces) {
       _position.set(o.x, o.y, o.z);
       _rotation.setFromAxisAngle(_up, yaw);
       _scale.set(o.width, o.height, 1);
       _matrix.compose(_position, _rotation, _scale);
       const handle = instances.add(
-        assets.getModel(SIGN_MODELS[o.atlas]),
-        assets.getMaterial(AD_MATERIALS[o.atlas]),
+        assets.getModel(film ?? SIGN_MODELS[o.atlas]),
+        assets.getMaterial(film ?? AD_MATERIALS[o.atlas]),
         _matrix,
         art.gain * signSizeGain(o.width, o.height),
         signData(art, o.width / o.height, o.effect, o.counter / o.interval),

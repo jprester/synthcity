@@ -15,13 +15,16 @@ export interface DistrictStyle {
   kind: DistrictKind;
   // block layout by the block's density value (0..1)
   emptyBelow: number; // no buildings
-  // ads
-  bigAdChance: number; // chance a big block or tower has ads
-  // wall signs on buildings with ads (src/generation/signs.ts)
-  neonSigns: number; // small neon signs per 100 units of wall width, low on the building
+  // ads and signs (src/generation/signs.ts)
+  bigAdChance: number; // chance a big block or tower has any
+  commercial: number; // share of commercial blocks away from the crossings (cityPlan.ts)
+  adBays: number; // share of the places built for ads that are let
+  posterChance: number; // a poster per ~22 m of blank wall near the street
+  roofBoards: number; // a billboard per roof edge over the street
+  film: number; // a see-through film per outer face of a tower
+  lightShow: number; // a word of light down a tower
+  neonSigns: number; // small neon signs, scales their chances
   bladeShare: number; // share of those sticking out of walls that face a street
-  posterChance: number; // chance per ~110 units of a wall's middle band of a big poster
-  bannerChance: number; // chance per ~70 units of a skyscraper's wall width of a tall banner
   // district lights (GeneratorItem_CityLight): hue range, as in HSL (0..1)
   lightHue: [number, number];
 }
@@ -32,10 +35,14 @@ export const DISTRICT_STYLES: Record<DistrictKind, DistrictStyle> = {
     kind: 'mixed',
     emptyBelow: 0.1,
     bigAdChance: 0.55,
+    commercial: 0.08,
+    adBays: 0.8,
+    posterChance: 0.22,
+    roofBoards: 0.03,
+    film: 0.1,
+    lightShow: 0.13,
     neonSigns: 5,
     bladeShare: 0.3,
-    posterChance: 0.65,
-    bannerChance: 0.65,
     lightHue: [0.5, 1],
   },
   // dense core: big ads, cold light
@@ -43,10 +50,14 @@ export const DISTRICT_STYLES: Record<DistrictKind, DistrictStyle> = {
     kind: 'downtown',
     emptyBelow: 0,
     bigAdChance: 0.85,
+    commercial: 0.1,
+    adBays: 0.92,
+    posterChance: 0.2,
+    roofBoards: 0.04,
+    film: 0.2,
+    lightShow: 0.24,
     neonSigns: 3,
     bladeShare: 0.15,
-    posterChance: 0.8,
-    bannerChance: 0.85,
     lightHue: [0.5, 0.66],
   },
   // entertainment strip: ads and signs everywhere
@@ -54,10 +65,14 @@ export const DISTRICT_STYLES: Record<DistrictKind, DistrictStyle> = {
     kind: 'neon',
     emptyBelow: 0.05,
     bigAdChance: 1,
+    commercial: 0.18,
+    adBays: 0.97,
+    posterChance: 0.4,
+    roofBoards: 0.07,
+    film: 0.26,
+    lightShow: 0.26,
     neonSigns: 9,
     bladeShare: 0.5,
-    posterChance: 0.6,
-    bannerChance: 0.75,
     lightHue: [0.8, 0.95],
   },
   // spread out, few ads, sodium-amber light
@@ -65,10 +80,14 @@ export const DISTRICT_STYLES: Record<DistrictKind, DistrictStyle> = {
     kind: 'industrial',
     emptyBelow: 0.2,
     bigAdChance: 0.25,
+    commercial: 0,
+    adBays: 0.5,
+    posterChance: 0.12,
+    roofBoards: 0.015,
+    film: 0,
+    lightShow: 0,
     neonSigns: 1.5,
     bladeShare: 0.1,
-    posterChance: 0.12,
-    bannerChance: 0.05,
     lightHue: [0.04, 0.1],
   },
   // small, quiet buildings, a few ads, violet light
@@ -76,10 +95,14 @@ export const DISTRICT_STYLES: Record<DistrictKind, DistrictStyle> = {
     kind: 'residential',
     emptyBelow: 0.1,
     bigAdChance: 0.3,
+    commercial: 0.02,
+    adBays: 0.7,
+    posterChance: 0.08,
+    roofBoards: 0.01,
+    film: 0,
+    lightShow: 0.05,
     neonSigns: 3,
     bladeShare: 0.25,
-    posterChance: 0.2,
-    bannerChance: 0.05,
     lightHue: [0.7, 0.85],
   },
 };

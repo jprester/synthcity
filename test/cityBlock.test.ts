@@ -80,16 +80,17 @@ describe('city blocks', () => {
     expect(at('all', 0.15)).toBeLessThan(90);
   });
 
-  it('retains the outer screens of a lone colossus and limits campaigns by district', () => {
+  it('hangs a few films on the towers, one per face, and nothing opaque but their names', () => {
     let outer = 0;
-    for (const [x, z] of blocks(16)) {
+    for (const [x, z] of blocks(30)) {
       const towers = towersAt(SEED, noise, x, z);
       if (towers.length !== 1) continue;
       const [host] = towers;
-      const { district, building } = cityBuildingAt(SEED, noise, x, z, towers);
+      const { building } = cityBuildingAt(SEED, noise, x, z, towers);
       const roof = Math.max(...plans(building).tiers.map((t) => t.y1));
       const ads = generateCityBlock(SEED, noise, x, z, plans).filter(
-        (o) => o.kind === 'sign' && o.y > roof + 3,
+        // the billboards on the low building's own roofs stay near them
+        (o) => o.kind === 'sign' && o.mount !== 'roof' && o.y > roof + 3,
       );
       let campaigns = 0,
         logos = 0;
@@ -100,9 +101,10 @@ describe('city blocks', () => {
           logos++;
           continue;
         }
+        expect(ad.mount).toBe('film');
         campaigns++;
         faces.set(ad.yaw, (faces.get(ad.yaw) ?? 0) + 1);
-        // Previously discarded because the host counted as an obstruction.
+        // on a wing's outer face, within the host's reach
         if (Math.hypot(ad.x - host.x, ad.z - host.z) > 23 && insideTower(towers, ad.x, ad.z)) outer++;
         expect(Math.abs(ad.x - host.x) + (Math.abs(Math.cos(ad.yaw)) * ad.width) / 2).toBeLessThan(
           CITY_BLOCK_SIZE / 2,
@@ -112,8 +114,8 @@ describe('city blocks', () => {
         );
       }
       expect(logos).toBeLessThanOrEqual(2);
-      expect(campaigns).toBeLessThanOrEqual(TOWER_AD_LIMIT[district.kind]);
-      expect(Math.max(0, ...faces.values())).toBeLessThanOrEqual(district.kind === 'neon' ? 2 : 1);
+      expect(campaigns).toBeLessThanOrEqual(TOWER_AD_LIMIT);
+      expect(Math.max(0, ...faces.values())).toBeLessThanOrEqual(1);
     }
     expect(outer).toBeGreaterThan(0);
   });
@@ -138,7 +140,7 @@ describe('city blocks', () => {
 });
 
 describe('tower bases', () => {
-  const families = ['cluster', 'arcade', 'midrise', 'galleria'] as const;
+  const families = ['cluster', 'arcade', 'midrise', 'galleria', 'emporium'] as const;
   const bases = families.flatMap((family) =>
     [0, 1].flatMap((heightClass) =>
       Array.from({ length: VARIANTS }, (_, variant) =>

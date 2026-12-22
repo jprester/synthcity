@@ -219,6 +219,17 @@ export interface SignArea {
   y1: number;
 }
 
+// A place built for an ad (families/emporium.ts), its rect on the surface the
+// ad sits on, along the tangent [-n.z, n.x]:
+//   frame: a framed panel on a blank wall
+//   blade: a projecting sign on arms (s0 = s1)
+//   roof:  a billboard's space over a roof, standing at height base
+export interface AdBay {
+  kind: 'frame' | 'blade' | 'roof';
+  rect: { n: [number, number]; d: number; s0: number; s1: number; y0: number; y1: number };
+  base?: number;
+}
+
 export interface Bounds {
   x0: number;
   x1: number;
@@ -277,6 +288,7 @@ export interface BuildingPlan {
   plumes: PlanPlume[];
   height: number; // top of the bounds before the rooftop equipment (roofscape.ts)
   signs: SignArea[];
+  adBays?: AdBay[];
   colliders: Bounds[];
   entrance: { face: Face; u: number; width: number; height: number };
   core?: Rect; // a tower base's deck, kept clear for the towers

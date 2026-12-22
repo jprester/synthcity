@@ -26,6 +26,8 @@ export const TEXTURES: TextureEntry[] = [
   { key: 'ads_neon', file: 'textures/ads_neon.webp', anisotropic: true, srgb: true },
   { key: 'ads_posters', file: 'textures/ads_posters.webp', anisotropic: true, srgb: true },
   { key: 'ads_screens', file: 'textures/ads_screens.webp', anisotropic: true, srgb: true },
+  { key: 'ads_billboards', file: 'textures/ads_billboards.webp', anisotropic: true, srgb: true },
+  { key: 'ads_lightshow', file: 'textures/ads_lightshow.webp', anisotropic: true, srgb: true },
   {
     key: 'ads_videos',
     file: 'textures/ads_videos.webm', // VP9

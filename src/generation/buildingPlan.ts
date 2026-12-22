@@ -10,6 +10,7 @@
 
 import { planCurved } from './families/curved.ts';
 import { planCorporate } from './families/corporate.ts';
+import { planEmporium } from './families/emporium.ts';
 import { planIndustrial } from './families/industrial.ts';
 import { planArcade } from './families/arcade.ts';
 import { planMachine } from './families/machine.ts';
@@ -92,6 +93,8 @@ function planFamily(ctx: PlanContext): BuildingPlan {
       return planCluster(ctx, true);
     case 'walkup':
       return planWalkup(ctx);
+    case 'emporium':
+      return planEmporium(ctx);
     case 'arcade':
       return planArcade(ctx);
   }

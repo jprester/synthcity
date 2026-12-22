@@ -10,9 +10,16 @@ import type { Perlin } from '../lib/perlin.js';
 import { FAMILY_NAMES, type FamilyName } from './buildingFamilies.ts';
 import { generateBuildingPlan, type BuildingPlan, type FacadeRun, type Wall } from './buildingPlan.ts';
 import { planPrototype, type LandmarkModel } from './families/prototypes.ts';
-import { FACES, faceAlong, faceFrame, faceNormal } from './planContext.ts';
-import { districtStyleAt, type DistrictKind, type DistrictStyle } from './districts.ts';
-import { placeSigns, type FacadeRect, type NeonSlot, type SignObject, type SignWalls } from './signs.ts';
+import { FACES, faceAlong, faceFrame, faceNormal, type AdBay } from './planContext.ts';
+import { NEIGHBOURHOOD_SIZE, districtStyleAt, type DistrictKind, type DistrictStyle } from './districts.ts';
+import {
+  dropOverlappingSigns,
+  placeSigns,
+  type FacadeRect,
+  type NeonSlot,
+  type SignObject,
+  type SignWalls,
+} from './signs.ts';
 import { CELL_SIZE, CITY_BLOCK_SIZE, districtAt, pick } from './world.ts';
 
 // floors per height class, lowest first
@@ -33,12 +40,11 @@ export const HEIGHT_CLASSES: Record<FamilyName, readonly number[]> = {
   machine: [48, 66, 88],
   spire: [26, 36, 48, 62, 78, 94],
   colossus: [92, 112, 134, 156, 178],
+  emporium: [6, 8, 11],
 };
 export const VARIANTS = 6;
 // the lot every catalogue plan is drawn for: a block less its sidewalks
 export const PLAN_LOT = CITY_BLOCK_SIZE - 16;
-// sign sizes on planned buildings, relative to the original models' scale
-export const SIGN_SCALE = 0.45;
 
 export interface CatalogueEntry {
   family: FamilyName;
@@ -178,6 +184,29 @@ function isLandmark(seed: Seed, x: number, z: number, kind: DistrictKind): boole
   return hashFloat(seed, gi, gj, 'city:landmark') < chance;
 }
 
+// Advertising gathers where the crowds are. Each neighbourhood (4×4 blocks) may
+// have one great crossing, and the four blocks that meet at it are commercial.
+export const CROSSING_CHANCE: Record<DistrictKind, number> = {
+  neon: 1,
+  downtown: 0.75,
+  mixed: 0.4,
+  residential: 0.08,
+  industrial: 0,
+};
+export function isCommercial(seed: Seed, x: number, z: number, district: DistrictStyle): boolean {
+  const i = Math.floor(x / NEIGHBOURHOOD_SIZE);
+  const j = Math.floor(z / NEIGHBOURHOOD_SIZE);
+  if (hashFloat(seed, i, j, 'crossing') < CROSSING_CHANCE[district.kind]) {
+    // the crossing's block to the north-west: 0..2, so all four are in here
+    const a = Math.floor(hashFloat(seed, i, j, 'crossing-x') * 3);
+    const b = Math.floor(hashFloat(seed, i, j, 'crossing-z') * 3);
+    const u = Math.round((x - i * NEIGHBOURHOOD_SIZE) / CELL_SIZE);
+    const v = Math.round((z - j * NEIGHBOURHOOD_SIZE) / CELL_SIZE);
+    if (u - a >= 0 && u - a <= 1 && v - b >= 0 && v - b <= 1) return true;
+  }
+  return hashFloat(seed, x, z, 'commercial') < district.commercial;
+}
+
 export function plannedBuildingAt(
   seed: Seed,
   noise: Perlin,
@@ -207,6 +236,7 @@ export function plannedBuildingAt(
     district.kind !== 'residential'
   )
     family = 'galleria';
+  if (!infill && !landmark && isCommercial(seed, x, z, district)) family = 'emporium';
   const classes = HEIGHT_CLASSES[family].length;
   const t = (density - district.emptyBelow) / Math.max(1e-6, 1 - district.emptyBelow);
   // skewed, so the tallest classes stand out as peaks over the district
@@ -247,21 +277,25 @@ export function generatePlannedBlock(
     z: building.z,
     rotation: building.rotation,
   };
-  // a block without the district's ads roll keeps only its big screens;
-  // the shopping street always has ads, and three times the neon, and the
-  // small street buildings always have their shop signs
+  // a block without the district's ads roll has none; commercial blocks, the
+  // small street buildings and the shopping street always do, and the shopping
+  // street has three times the neon
   const shopping = plan.family === 'arcade';
-  const bannersOnly =
-    !shopping && !FABRIC.has(plan.family) && hashFloat(seed, x, z, 'city:ads') >= district.bigAdChance;
+  const quiet =
+    !shopping &&
+    !plan.adBays &&
+    !FABRIC.has(plan.family) &&
+    hashFloat(seed, x, z, 'city:ads') >= district.bigAdChance;
   const style = shopping
     ? {
         ...district,
         neonSigns: district.neonSigns * 3,
         posterChance: Math.min(1, district.posterChance * 1.5),
+        roofBoards: district.roofBoards * 2,
       }
     : district;
-  placeSigns(signs, host, seed, style, bannersOnly, cachedSignWalls(plan), SIGN_SCALE);
-  objects.push(...signs);
+  if (!quiet) placeSigns(signs, host, seed, style, cachedSignWalls(plan));
+  objects.push(...dropOverlappingSigns(signs));
   objects.push({
     kind: 'ground',
     model: 'ground',
@@ -317,74 +351,42 @@ function rectOf(
   return { n: [nx, nz], d: nx * ox + nz * oz + clear, s0: Math.min(s0, s1), s1: Math.max(s0, s1), y0, y1 };
 }
 
-// Families whose towers carry screens over their windows.
-const SCREEN_TOWERS = new Set<FamilyName>([
-  'residential',
-  'office',
-  'megatower',
-  'anchored',
-  'spire',
-  'colossus',
-]);
+// Office families whose lower floors may carry a film. Nobody lives behind an ad.
+const FILM_TOWERS = new Set<FamilyName>(['corporate', 'office']);
+// Low commercial and street buildings whose roofs may carry a billboard.
+const BOARD_ROOFS = new Set<FamilyName>(['cluster', 'anchored', 'walkup', 'midrise']);
 
-// Where signs may go on a plan: posters and neon on opaque walls and on the
-// street-level glazing; big screens on tall opaque walls, on the upper side
-// faces of corporate blades and on the faces of residential towers. Signs
-// must look out over open air (volumes; see placeSigns), so walls facing
-// another part of the building, like the gap between two towers, stay bare.
+// Where signs may go on a plan (see SignWalls). Signs must look out over open
+// air (volumes; see placeSigns), so walls facing another part of the building,
+// like the gap between two towers, stay bare.
 export function signWalls(plan: BuildingPlan): SignWalls {
   const rects: FacadeRect[] = [];
-  const banners: FacadeRect[] = [];
   const screens: FacadeRect[] = [];
   const ground = new Set(
     plan.tiers.filter((t) => t.kind === 'lobby' || t.kind === 'podium').map((t) => t.id),
   );
   for (const wall of plan.walls as Wall[]) {
-    const height = wall.height;
+    if (plan.adBays) break; // its ads have places of their own
     if (plan.tiers[wall.tier].radius || wall.role === 'furnace') continue; // a glowing seam, never covered
     // armour stands in front of these walls: no signs on the landmark's shaft
     if (ARMOURED.has(plan.family) && !ground.has(wall.tier)) continue;
-    if (plan.family === 'megatower' && plan.tiers[wall.tier].kind === 'core' && height > 40) {
-      // the megatower's spine: one tall screen
-      screens.push(rectOf(wall, wall.y0, wall.y0 + height, WALL_CLEARANCE));
-      continue;
-    }
-    if (wall.length < 6 || height < 3) continue;
-    const rect = rectOf(wall, wall.y0, wall.y0 + height, WALL_CLEARANCE);
-    rects.push(rect);
-    if (height > 40 && wall.length > 12) banners.push(rect);
+    if (wall.length < 6 || wall.height < 3) continue;
+    rects.push(rectOf(wall, wall.y0, wall.y0 + wall.height, WALL_CLEARANCE));
   }
-  const fabric = FABRIC.has(plan.family);
-  for (const run of plan.runs as FacadeRun[]) {
-    const rect = rectOf(run, run.y0, run.y0 + run.floors * run.floorHeight, RUN_CLEARANCE);
-    if (ground.has(run.tier)) rects.push(rect);
-  }
-  if (plan.family === 'corporate') {
-    // the blades' side faces above the podium, as one tall screen wall per face
-    for (const face of [1, 3] as const) {
-      const runs = plan.runs.filter(
-        (r) => r.face === face && plan.tiers[r.tier].stack === 1 && plan.tiers[r.tier].kind === 'section',
-      );
-      if (runs.length === 0) continue;
-      const y0 = Math.min(...runs.map((r) => r.y0));
-      const y1 = Math.max(...runs.map((r) => r.y0 + r.floors * r.floorHeight));
-      if (y1 - y0 > 60) screens.push(rectOf(runs[0], y0 + (y1 - y0) * 0.35, y1, RUN_CLEARANCE));
-    }
-  }
-  if (SCREEN_TOWERS.has(plan.family)) {
-    // the towers' faces, one screen wall per face; placeSigns keeps only
-    // those that look out over open air, not at the other tower
+  if (FILM_TOWERS.has(plan.family)) {
+    // the towers' faces, one per face; placeSigns keeps only those that look
+    // out over open air, not at the other tower
     for (const tier of plan.tiers) {
-      if (tier.kind !== 'section' || tier.y1 - tier.y0 <= 60) continue;
+      if (tier.kind !== 'section' || tier.y1 - tier.y0 <= 45) continue;
       for (const face of tier.faces) {
         const run = plan.runs.find((r) => r.tier === tier.id && r.face === face);
-        if (run) screens.push(rectOf(run, tier.y0 + (tier.y1 - tier.y0) * 0.35, tier.y1, RUN_CLEARANCE));
+        if (run) screens.push(rectOf(run, tier.y0, tier.y1, RUN_CLEARANCE));
       }
     }
   }
   if (plan.family === 'spire' || plan.family === 'colossus') {
-    // Whole faces of the tall city's towers: a screen may hang across the
-    // plant belts, which lie a little behind the glass.
+    // Whole faces of the tall city's towers: a film may hang across the plant
+    // belts, which lie a little behind the glass.
     const faces = new Map<string, FacadeRect>();
     for (const run of plan.runs as FacadeRun[]) {
       const tier = plan.tiers[run.tier];
@@ -395,7 +397,7 @@ export function signWalls(plan: BuildingPlan): SignWalls {
       if (below) below.y1 = rect.y1;
       else faces.set(key, rect);
     }
-    screens.push(...[...faces.values()].filter((r) => r.y1 - r.y0 > 60));
+    screens.push(...[...faces.values()].filter((r) => r.y1 - r.y0 > 45));
   }
   // the screen round a tower's roof, between its light and its top rail
   const crowns: FacadeRect[] = [];
@@ -419,10 +421,10 @@ export function signWalls(plan: BuildingPlan): SignWalls {
     }
   }
   const volumes = plan.tiers.map((t) => ({ ...t.rect, y0: t.y0, y1: t.y1 }));
-  // the small street buildings' roof edges, for a sign standing on the roof:
+  // low buildings' roof edges, for a sign standing on the roof:
   // each stack's top tier, on its windowed faces, set back behind the parapet
   const roofs: FacadeRect[] = [];
-  if (fabric) {
+  if (BOARD_ROOFS.has(plan.family)) {
     for (const tier of plan.tiers) {
       if (plan.tiers.some((t) => t.stack === tier.stack && t.y1 > tier.y1)) continue;
       for (const run of plan.runs as FacadeRun[]) {
@@ -431,20 +433,30 @@ export function signWalls(plan: BuildingPlan): SignWalls {
       }
     }
   }
+  const slots = neonSlots(
+    // rooftop equipment never moves a sign
+    { ...plan, solids: plan.solids.filter((s) => !s.tag.startsWith('roof-')) },
+    ground,
+  );
   return {
     height: plan.height,
     rects,
-    banners,
     screens,
     volumes,
     roofs,
     crowns,
-    neonSlots: neonSlots(
-      // rooftop equipment never moves a sign
-      { ...plan, solids: plan.solids.filter((s) => !s.tag.startsWith('roof-')) },
-      ground,
-    ),
+    bays: plan.adBays,
+    neonSlots: plan.adBays
+      ? slots.filter((slot) => !plan.adBays!.some((bay) => crowds(bay, slot.rect)))
+      : slots,
   };
+}
+
+// is a neon slot over a place built for an ad, or beside its projecting sign?
+function crowds({ kind, rect: a }: AdBay, b: FacadeRect): boolean {
+  if (a.n[0] !== b.n[0] || a.n[1] !== b.n[1] || Math.abs(a.d - b.d) > 3) return false;
+  const m = kind === 'blade' ? 2 : 0.4;
+  return a.s0 < b.s1 + m && b.s0 < a.s1 + m && a.y0 < b.y1 + 0.3 && b.y0 < a.y1 + 0.3;
 }
 
 // Shop signs keep to the street: nothing above this height (metres).

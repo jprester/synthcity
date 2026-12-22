@@ -32,16 +32,8 @@ import {
 import { dropOverlappingSigns, placeSigns, type FacadeRect, type SignObject } from './signs.ts';
 import { CELL_SIZE, CITY_BLOCK_SIZE, districtAt, pick } from './world.ts';
 
-const TOWER_SCREENS = 1.3; // towers carry more big screens than other buildings
-// Limit advertising independently of how many wall segments a shape has.
-// One screen per direction by default. Neon can stack a second campaign.
-export const TOWER_AD_LIMIT: Record<DistrictKind, number> = {
-  downtown: 3,
-  neon: 5,
-  mixed: 2,
-  residential: 1,
-  industrial: 1,
-};
+// Films on a tower, however many wall segments its shape has: most have none.
+export const TOWER_AD_LIMIT = 2;
 const SLOT = 23; // centres of the four tower places on a shared block
 
 export interface TowerObject extends CatalogueEntry {
@@ -148,9 +140,10 @@ export function cityBuildingAt(
       if (r < share) break;
       r -= share;
     }
+    if (building.family === 'emporium') entry.family = 'emporium';
     entry.heightClass = hashFloat(seed, x, z, 'hybrid:podium-height') < 0.5 ? 0 : 1;
     entry.towerBase = true;
-  } else if (district.kind === 'downtown' || district.kind === 'neon') {
+  } else if (building.family !== 'emporium' && (district.kind === 'downtown' || district.kind === 'neon')) {
     entry.heightClass = Math.min(HEIGHT_CLASSES[entry.family].length - 1, entry.heightClass + 2);
   }
   return { building: { ...building, ...entry }, district };
@@ -194,36 +187,33 @@ export function generateCityBlock(
         return r.y1 - y0 < 12 ? [] : [{ ...r, y0 }];
       });
     const candidates: SignObject[] = [];
+    const quiet = hashFloat(seed, x, z, 'hybrid:ads', i) >= district.bigAdChance;
+    // over a great crossing most towers have one
+    const film = quiet ? 0 : building.family === 'emporium' ? Math.min(1, district.film * 2) : district.film;
     placeSigns(
       candidates,
       { x: t.x, z: t.z, rotation: t.rotation },
       seed,
-      { ...district, bannerChance: Math.min(0.97, district.bannerChance * TOWER_SCREENS) },
-      hashFloat(seed, x, z, 'hybrid:ads', i) >= district.bigAdChance,
+      { ...district, film },
       {
         height: walls.height,
-        rects: above(walls.rects),
-        banners: above(walls.banners),
+        rects: [],
         screens: above(walls.screens),
         volumes: walls.volumes,
         crowns: walls.crowns,
         neonSlots: [], // the street's signs are the low building's
       },
-      t.family === 'colossus' ? 0.85 : 0.55,
     );
     // placeSigns checks the host's own volumes. Only other towers can
     // obstruct its screens here, including when a screen is off-centre.
-    const facing = new Map<number, number>();
-    const limit = TOWER_AD_LIMIT[district.kind];
+    const facing = new Set<number>();
     let campaigns = 0;
     let logos = 0;
-    // Prefer monumental vertical art over small posters. A crown carries
-    // its own company name on at most two sides, outside the ad budget.
+    // A crown carries its own company name on at most two sides.
     candidates.sort((a, b) => b.width * b.height - a.width * a.height);
     for (const s of candidates) {
       const logo = s.atlas === 'neon';
-      const count = facing.get(s.yaw) ?? 0;
-      if (logo ? logos >= 2 : campaigns >= limit || count >= (district.kind === 'neon' ? 2 : 1)) continue;
+      if (logo ? logos >= 2 : campaigns >= TOWER_AD_LIMIT || facing.has(s.yaw)) continue;
       if (towers.some((other) => other !== t && blockedByTower(s, other, plans(other).height))) continue;
       if (blockedByStreet(s, building)) continue;
       if (spectacle.some((o) => o.kind === 'hologram' && behindHologram(s, o))) continue;
@@ -235,7 +225,7 @@ export function generateCityBlock(
       if (logo) logos++;
       else {
         campaigns++;
-        facing.set(s.yaw, count + 1);
+        facing.add(s.yaw);
       }
       signs.push(s);
     }

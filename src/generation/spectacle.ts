@@ -53,15 +53,19 @@ export const HOLOGRAM_LAYOUT = {
 
 // Pieces that work without their background: a figure on near-black, which
 // the hologram leaves see-through. A full-bleed picture would read as a lit
-// rectangle. Chosen by eye; video ads move by themselves.
+// rectangle. Chosen by eye.
 const CHOSEN = [
   'thenightocean_vertical_digital_billboard_advertisement_artwor_4ea793ce-de1e-4515-a9ef-f9bd014b8019_3', // dragon
   'thenightocean_vertical_digital_billboard_advertisement_artwor_8f6a0b7d', // red dragon
   'thenightocean_vertical_digital_billboard_advertisement_artwor_6e8749bf', // robed figure
   'thenightocean_vertical_digital_billboard_advertisement_artwor_ac320c90-2044-44ef-aad4-4ea6ace49bbc_2', // figure in a long coat
   'thenightocean_vertical_digital_billboard_advertisement_artwor_1f8a274e', // head in a ring
-  'thenightocean_tall_vertical_holo~-9b0392ee0586', // lettering, a bottle
-  'thenightocean_tall_vertical_holo~-8f0ef78e8dbe',
+  'film-dancer',
+  'film-dragon',
+  'film-jelly',
+  'film-koi',
+  'film-lotus',
+  'film-tiger',
   'thenightocean_beautiful_cyberpun~-a1dbe6b26c20', // katana
   'thenightocean_cyberpunk_japanese~-6e5cb92cb9e4', // neon lettering
   'thenightocean_cyberpunk_poster_J~-b8a22122baf8_1', // face
@@ -71,8 +75,6 @@ const CHOSEN = [
   'orbit-ramen',
   'aero-9',
   'nova',
-  'koi-ad_video',
-  'koi-ad2_video',
 ];
 
 interface Entry {
@@ -83,7 +85,7 @@ const ART = atlasData as unknown as Record<SignAtlas, { entries: Entry[] }>;
 
 // each chosen piece once, though some are in an atlas twice
 export const HOLOGRAM_ART = CHOSEN.flatMap((id) => {
-  for (const atlas of ['screens', 'videos', 'posters'] as const) {
+  for (const atlas of ['billboards', 'screens', 'videos', 'posters'] as const) {
     const art = ART[atlas].entries.findIndex((e) => e.id.startsWith(id));
     if (art >= 0) return [{ atlas, art, aspect: ART[atlas].entries[art].aspect }];
   }

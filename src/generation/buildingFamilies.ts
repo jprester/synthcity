@@ -19,7 +19,8 @@ export type FamilyName =
   | 'monolith'
   | 'machine'
   | 'spire'
-  | 'colossus';
+  | 'colossus'
+  | 'emporium';
 // new families go at the end: a family's index keys its catalogue plans
 export const FAMILY_NAMES: readonly FamilyName[] = [
   'corporate',
@@ -38,6 +39,7 @@ export const FAMILY_NAMES: readonly FamilyName[] = [
   'machine',
   'spire',
   'colossus',
+  'emporium',
 ];
 
 // What a glazed facade run looks like from outside, and which room the
@@ -229,6 +231,18 @@ const spire: FamilySpec = {
   },
 };
 export const FAMILIES: Record<FamilyName, FamilySpec> = {
+  // commercial blocks full of ads (families/emporium.ts)
+  emporium: {
+    ...corporate,
+    name: 'emporium',
+    floorHeight: [4, 4.5],
+    lobbyHeight: [5.6, 6.6],
+    pier: [0.6, 0.9],
+    floors: [5, 11],
+    crown: [0, 0],
+    palettes: [0, 2, 3, 6],
+    occupancy: { ...corporate.occupancy, warmth: [0.25, 0.7] },
+  },
   spire,
   colossus: {
     ...spire,

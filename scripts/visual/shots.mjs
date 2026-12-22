@@ -286,6 +286,23 @@ SHOTS.push({
   view: { street: '1' },
   frames: [2],
 });
+// Ads: a commercial crossing, and light shows on the towers.
+SHOTS.push(
+  {
+    name: 'ads-crossing',
+    mode: 'freeroam',
+    seed: 9746,
+    view: { at: '-316,-420', alt: 70, yaw: 0, pitch: 12, fov: 70 },
+    frames: [1],
+  },
+  {
+    name: 'ads-lightshow',
+    mode: 'freeroam',
+    seed: 9746,
+    view: { at: '100,-160', alt: 430, yaw: 0, pitch: 0, fov: 55 },
+    frames: [1],
+  },
+);
 // A row of shops under a mid-rise: from the front, and along it in the rain.
 SHOTS.push(
   {

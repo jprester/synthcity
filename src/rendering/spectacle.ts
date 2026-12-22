@@ -31,7 +31,7 @@ const FIGURE_INTENSITY = 0.62; // the signs' is 0.3, without the shoulder below
 const PROJECTOR_INTENSITY = 0.05;
 const SEARCHLIGHT_INTENSITY = 0.0182;
 const CAPACITY = 1024; // per batch; about 1250 blocks are loaded at a time
-const ATLASES = ['posters', 'screens', 'videos'] as const satisfies readonly SignAtlas[];
+const ATLASES = ['posters', 'screens', 'videos', 'billboards'] as const satisfies readonly SignAtlas[];
 
 const COMMON = /* glsl */ `
   uniform float uTime;

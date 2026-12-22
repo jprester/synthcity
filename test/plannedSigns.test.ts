@@ -101,11 +101,13 @@ describe('planned shop sign placement', () => {
     if (!cache.has(key)) cache.set(key, cataloguePlan(SEED, entry));
     return cache.get(key)!;
   };
-  const signs: (SignObject & { block: string })[] = [];
+  // commercial buildings' columns of tenant signs climb higher (signs.test.ts)
+  const signs: (SignObject & { block: string; tenant: boolean })[] = [];
   for (let i = -2; i <= 2; i++)
     for (let j = -2; j <= 2; j++) {
       const objects = generatePlannedBlock(SEED, noise, i * CELL_SIZE, j * CELL_SIZE, plansFor);
-      for (const o of objects) if (o.kind === 'sign') signs.push({ ...o, block: `${i},${j}` });
+      const tenant = objects.some((o) => o.kind === 'planned' && !!plansFor(o).adBays);
+      for (const o of objects) if (o.kind === 'sign') signs.push({ ...o, block: `${i},${j}`, tenant });
     }
 
   it('places shop neon at street scale and keeps it below the band', () => {
@@ -113,6 +115,7 @@ describe('planned shop sign placement', () => {
     let walls = 0;
     for (const sign of signs) {
       if (sign.atlas !== 'neon' || (sign.mount !== 'wall' && sign.mount !== 'blade')) continue;
+      if (sign.mount === 'blade' && sign.tenant) continue;
       const top = sign.y + sign.height / 2;
       const bottom = sign.y - sign.height / 2;
       expect(bottom).toBeGreaterThanOrEqual(0);

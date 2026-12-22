@@ -5,14 +5,16 @@ import { InstancePool } from '../src/classes/InstancePool.ts';
 import { PlannedKit } from '../src/classes/PlannedKit.ts';
 import { StorefrontKit, shopLight } from '../src/classes/StorefrontKit.ts';
 import { BlockFurniture, StreetFurnitureKit } from '../src/classes/StreetFurnitureKit.ts';
-import { createDistrictNoise } from '../src/generation/world.ts';
+import { CELL_SIZE, createDistrictNoise } from '../src/generation/world.ts';
 import { districtKindAt } from '../src/generation/districts.ts';
 import {
   generatePlannedBlock,
   cataloguePlan,
+  plannedBuildingAt,
   type PlannedBuildingObject,
 } from '../src/generation/cityPlan.ts';
 import { BUSINESSES, storefronts } from '../src/generation/storefronts.ts';
+import type { SignObject } from '../src/generation/signs.ts';
 import { makeWorld } from './helpers.ts';
 
 const seed = 4217;
@@ -50,11 +52,24 @@ describe('street shops', () => {
   });
   it('keeps the residential entrance clear and honours the existing ramen sign by the sidewalk', () => {
     const noise = createDistrictNoise(seed);
-    const objects = generatePlannedBlock(seed, noise, 0, -152, (e) => cataloguePlan(seed, e));
-    const lot = objects.find((o) => o.kind === 'planned')!;
-    const p = cataloguePlan(seed, lot);
-    const shops = storefronts(seed, districtKindAt(noise, 0, -152), lot, p, objects);
-    const shop = shops.find((s) => Math.abs(s.x - 12) < 0.1 && Math.abs(s.z + 45.65) < s.width / 2)!;
+    // an unrotated residential block with a ramen sign over one of its shops
+    const plans = (e: Parameters<typeof cataloguePlan>[1]) => cataloguePlan(seed, e);
+    const isRamen = (o: SignObject) => /^h_ramen/.test(atlas.neon.entries[o.art].id);
+    let found;
+    for (let k = 0; k < 1600 && !found; k++) {
+      const [x, z] = [((k % 40) - 20) * CELL_SIZE, (Math.floor(k / 40) - 20) * CELL_SIZE];
+      const lot = plannedBuildingAt(seed, noise, x, z).building;
+      if (lot.family !== 'residential' || lot.rotation !== 0) continue;
+      const objects = generatePlannedBlock(seed, noise, x, z, plans);
+      const p = plans(lot);
+      const shops = storefronts(seed, districtKindAt(noise, x, z), lot, p, objects);
+      for (const o of objects) {
+        if (o.kind !== 'sign' || o.atlas !== 'neon' || o.mount !== 'wall' || o.y > 6 || !isRamen(o)) continue;
+        const shop = shops.find((s) => Math.hypot(s.x - o.x, s.z - o.z) < s.width / 4);
+        if (shop) found = { lot, p, shops, shop };
+      }
+    }
+    const { lot, p, shops, shop } = found!;
     expect(BUSINESSES[shop.cell].name).toBe('ramen');
     expect(shop.sign).toBe('');
     expect(shop.gain).toBeGreaterThan(0);

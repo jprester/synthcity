@@ -1,35 +1,38 @@
-// Wall signs: ads placed on a building's exposed walls at the art's own shape.
-//
-// The walls come from the building's plan (cityPlan.ts signWalls), the art from
-// the ad atlases (src/assets/adAtlases.json).
-//
-// Placement follows how signage sits on real streets:
-//   - tall banners down the walls of skyscrapers
-//   - big posters and designs in the middle band, more on tall walls
+// Ads and signs on buildings, where real cities put them:
+//   - on commercial buildings built for them, in every frame, sign column and
+//     roof board the plan provides (adBays, families/emporium.ts)
+//   - posters on blank walls near the street
+//   - billboards on steel frames over low roofs
+//   - now and then a see-through film of LEDs over the lower floors of a
+//     tower: the windows behind it stay visible. Never an opaque board up there
+//   - on some towers a light show: a word down the top floors in rows of LEDs
 //   - small neon shop signs at street level, on the plan's neon slots; some
 //     stick out from the wall (blade signs)
-//   - now and then a wide neon sign on a small building's roof edge
-// Sizes are physical (world units) and each sign keeps its art's aspect, so
-// nothing is cropped or stretched. Signs never overlap and keep a margin from
-// the wall's edges. Everything is a hash of (seed, building position).
+//   - a company's name on a tower's crown
+// Sizes are metres and each sign keeps its art's aspect, so nothing is cropped
+// or stretched. Signs never overlap and keep a margin from the wall's edges.
+// Everything is a hash of (seed, building position).
 
 import { hashFloat, hashRandom } from '../hash.ts';
 import type { Random, Seed } from '../hash.ts';
 import type { DistrictStyle } from './districts.ts';
+import type { AdBay } from './planContext.ts';
 import atlasData from '../assets/adAtlases.json';
 
-// neon: shop signs; posters: posters and designs; screens: tall picture ads
-// for skyscraper screens, at high resolution; videos: looping video ads
-export type SignAtlas = 'neon' | 'posters' | 'screens' | 'videos';
+// neon: shop signs; posters: posters and designs; screens: tall picture ads at
+// high resolution; videos: looping video ads
+// lightshow: words and patterns in LED strips; billboards: ads of our own make
+export type SignAtlas = 'neon' | 'posters' | 'screens' | 'videos' | 'lightshow' | 'billboards';
 
-// wall: flat against the wall. blade: sticks out perpendicular to it (neon
-// shop signs over a street). banner: a tall billboard down a skyscraper.
-export type SignMount = 'wall' | 'blade' | 'banner' | 'roof'; // roof: on a steel frame over a roof (roofFrame)
+// wall: flat against the wall or in its frame. blade: sticks out perpendicular
+// to it over a street. film: light over a tower's glass, see-through.
+// roof: on a steel frame over a roof (roofFrame)
+export type SignMount = 'wall' | 'blade' | 'film' | 'roof';
 
 // how a sign moves (drawn by the sign shader, src/rendering/adArt.ts)
 // video: picture ads slowly zoom and pan, like a looping video ad
 // flicker: a failing neon tube that drops out now and then
-export type SignEffect = 'none' | 'video' | 'flicker';
+export type SignEffect = 'none' | 'video' | 'flicker' | 'show';
 
 export interface SignObject {
   kind: 'sign';
@@ -62,7 +65,7 @@ export interface Volume {
 // How much open air a sign needs in front of it: no part of its own building
 // may stand within this distance of its face (the gap between two blades, a
 // setback niche). Big screens need to be seen from further away.
-const VIEW_CLEAR = { banner: 40, wall: 16 };
+const VIEW_CLEAR = { film: 40, wall: 16 };
 
 export interface FacadeRect {
   n: [number, number]; // outward normal, x and z
@@ -73,23 +76,21 @@ export interface FacadeRect {
   y1: number;
 }
 
-// A building's sign walls (plan space, metres). rects: flat walls for posters;
-// banners: tall walls; screens: a tower's outer faces, where big screens hang
-// on frames.
+// A building's sign walls (plan space, metres).
 export interface SignWalls {
   height: number;
-  rects: FacadeRect[];
+  rects: FacadeRect[]; // blank walls, for posters
   // the building's own volumes: a sign must look out over open air, not into
   // a neighbouring part of the building
   volumes: Volume[];
-  banners: FacadeRect[];
-  screens: FacadeRect[];
-  // roof edges for a neon sign standing on the roof, facing out (its bottom
-  // at y0, the rect set back onto the roof); placed last
+  screens: FacadeRect[]; // a tower's glazed outer faces, for a film
+  // roof edges over the street (the bottom at y0, the rect set back onto the
+  // roof), for billboards and neon; placed last
   roofs?: FacadeRect[];
   // a tower's crown: the faces of the screen round its roof, for a company's
   // name in lights
   crowns?: FacadeRect[];
+  bays?: readonly AdBay[]; // places built for ads
   // exactly where neon shop signs may go
   neonSlots: NeonSlot[];
 }
@@ -108,90 +109,85 @@ export interface NeonSlot {
   surface: number;
   rect: FacadeRect;
 }
-const ART = atlasData as unknown as Record<SignAtlas, { entries: { aspect: number }[] }>;
+interface Art {
+  id: string;
+  aspect: number;
+  edge: number;
+}
+const ART = atlasData as unknown as Record<SignAtlas, { entries: Art[] }>;
 
-// how signs sit on a building (world units, fractions of the building's height)
+// how signs sit on a building (metres)
 export const SIGN_LAYOUT = {
   offset: 0.6, // in front of the wall: clear of ledges and frames
-  margin: 2, // from the wall's edges and between signs
-  // a sign standing on a small building's roof edge: wide art only
+  margin: 1.2, // from the wall's edges and between signs
+  // on the edge of a low roof
   roof: {
-    chance: 0.012, // per edge, times the district's neonSigns
-    minAspect: 1.6,
-    size: [9, 22] as [number, number], // width
-    minHeight: 2.5,
-    lift: [1.2, 2.4] as [number, number], // the board's bottom over the roof
+    heights: [9, 55] as [number, number], // of the roof
+    lift: [1.4, 2.4] as [number, number], // the board's bottom over the roof
+    // a billboard: a chance per edge of the district's roofBoards
+    board: { minAspect: 1.3, size: [9, 17] as [number, number], minHeight: 4 },
+    // a wide neon sign: a chance per edge, times the district's neonSigns
+    neon: { chance: 0.012, minAspect: 1.6, size: [9, 22] as [number, number], minHeight: 2.5 },
   },
   bladeGap: 0.6, // between a wall and a blade sign's inner edge
   poster: {
-    height: [35, 80] as [number, number],
-    skyscraperHeight: [60, 130] as [number, number], // bigger on 250+ unit buildings
-    minHeight: 24, // smaller than this after fitting the wall: skip
-    spacing: 110, // one poster chance per this much band height
-    zone: [0.45, 0.85] as [number, number],
-    switchChance: 0.35,
+    zone: [3.5, 34] as [number, number], // heights a passer-by looks at
+    height: [6, 15] as [number, number],
+    minHeight: 4, // smaller than this after fitting the wall: skip
+    spacing: 22, // one chance per this much wall length
   },
-  // big screens on skyscraper faces, filling most of a wall's width
-  banner: {
-    minBuilding: 250, // only on buildings at least this tall
-    minWall: 120, // and walls at least this tall
-    maxAspect: 1, // upright to square art
-    fill: [0.72, 0.95] as [number, number], // share of the wall's width a screen spans
-    minFill: 0.55, // narrower than this share after fitting: not a screen, skip
-    maxHeight: 420,
-    minHeight: 70,
-    zone: [0.2, 0.98] as [number, number], // band of the building's height
-    perWall: 3, // screens stacked on one wall at most; each further one is less likely
-    stackFalloff: 0.55,
-    screenShare: 0.65, // chance a screen shows one of the picture ads made for screens
+  film: {
+    minBuilding: 100,
+    fill: [0.6, 0.92] as [number, number], // share of the face's width
+    height: [32, 95] as [number, number],
+    start: [3, 22] as [number, number], // its bottom, over the street front below it
+    high: 0.35, // share hung anywhere up the tower instead, for the traffic up there
+    perBuilding: 2,
   },
-  // share of skyscraper screens showing a video ad instead of a picture (the
-  // videos are few, so they stay a highlight)
-  videoShare: 0.12,
-  videoCrop: 0.6, // a screen may show down to this share of a video's width
+  show: {
+    minBuilding: 150,
+    minWall: 60, // the face's height
+    top: [4, 14] as [number, number], // below the face's top
+    fill: [0.55, 0.8] as [number, number], // share of the face's width
+    maxWidth: 34,
+    maxShare: 0.62, // of the face's height
+    minHeight: 40,
+    both: 0.6, // chance the far side shows it too
+  },
+  bayFit: 0.13, // an ad may be this far off its frame's shape
+  ownArt: 0.6, // chance an ad comes from the billboards atlas, where one fits
   // chance of each effect, by kind of sign
-  effects: {
-    bannerVideo: 0.6,
-    posterVideo: 0.35,
-    neonFlicker: 0.07,
-  },
+  effects: { posterVideo: 0.3, neonFlicker: 0.07 },
+  switchChance: 0.3,
 };
 
-// The layout with every length multiplied by k (fractions, chances and
-// counts stay).
-function scaledLayout(k: number): typeof SIGN_LAYOUT {
-  const L = SIGN_LAYOUT;
-  const r = (v: [number, number]): [number, number] => [v[0] * k, v[1] * k];
-  return {
-    ...L,
-    margin: L.margin * k,
-    roof: { ...L.roof, size: r(L.roof.size), minHeight: L.roof.minHeight * k },
-    poster: {
-      ...L.poster,
-      height: r(L.poster.height),
-      skyscraperHeight: r(L.poster.skyscraperHeight),
-      minHeight: L.poster.minHeight * k,
-      spacing: L.poster.spacing * k,
-    },
-    banner: {
-      ...L.banner,
-      minBuilding: L.banner.minBuilding * k,
-      minWall: L.banner.minWall * k,
-      maxHeight: L.banner.maxHeight * k,
-      minHeight: L.banner.minHeight * k,
-    },
-  };
+// Art for boards: pictures that fill their frame. Left out are pieces that are
+// in an atlas twice, and those that are little more than a dark ground.
+const DARK_ART = /^(thenightocean_tall_vertical_holo|mori-synth|thenightocean_cyberpunk_advertis)/;
+interface Piece {
+  atlas: SignAtlas;
+  art: number;
+  aspect: number;
 }
-
-// a framed screen may stand this far in front of the building (see the extractor)
-const SCREEN_DEPTH = 12;
-
-// tall art from both atlases, for banners
-// banners are picture ads (posters atlas), never neon text signs
-const TALL = (['screens', 'posters'] as SignAtlas[]).flatMap((atlas) =>
-  ART[atlas].entries.flatMap((e, art) =>
-    e.aspect <= SIGN_LAYOUT.banner.maxAspect ? [{ atlas, art, aspect: e.aspect }] : [],
-  ),
+const seen = new Set<string>();
+const BOARD_ART: Piece[] = (['billboards', 'posters', 'screens', 'videos'] as const).flatMap((atlas) =>
+  ART[atlas].entries.flatMap(({ id, aspect }, art) => {
+    if (DARK_ART.test(id) || seen.has(id)) return [];
+    seen.add(id);
+    return [{ atlas, art, aspect }];
+  }),
+);
+// Art for a film, chosen by eye: one clear shape of light on black ground, which
+// stays clear glass. Full pictures turn into pale slabs.
+const FILM_CHOICE = new RegExp(
+  '^(film-|nova$|product_|koi-ad' +
+    '|.*(8f6a0b7d-2fda-4446-b5d5-992a74ace4ec_1' + // red dragon
+    '|4ea793ce-de1e-4515-a9ef-f9bd014b8019_3' + // jade dragon
+    '|7e9fed19-33ae-449f-9c9e-97afa85a2b4e_3' + // motorcycle
+    '|d76cb82f-45a6-440e-9362-142eb7e0ed0b_3|1f8a274e-6d57-4813-a314-e94e218de786_3)$)', // haloed figures
+);
+const FILM_ART: Piece[] = (['billboards', 'posters', 'screens', 'videos'] as const).flatMap((atlas) =>
+  ART[atlas].entries.flatMap(({ id, aspect }, art) => (FILM_CHOICE.test(id) ? [{ atlas, art, aspect }] : [])),
 );
 
 interface Building {
@@ -226,24 +222,18 @@ function worldDir(b: Building, [x, z]: [number, number]): [number, number] {
 }
 
 // Signs for one building with ads, appended to out.
-// bannersOnly: a skyscraper without the district's ads roll still gets banners
 export function placeSigns(
   out: SignObject[],
   building: Building,
   seed: Seed,
   district: DistrictStyle,
-  bannersOnly: boolean,
   walls: SignWalls,
-  scale = 1, // sign sizes and spacing (planned buildings are drawn at human scale)
 ): void {
   const start = out.length;
-  placeOnWalls(out, building, seed, district, bannersOnly, walls, scale);
+  placeOnWalls(out, building, seed, district, walls);
   placeCrown(out, building, seed, walls);
-  // videos and effects: hashes of each sign's own position, apart from the placement stream
-  for (let i = start; i < out.length; i++) {
-    useVideo(seed, out[i]);
-    out[i].effect = signEffect(seed, out[i]);
-  }
+  // effects: hashes of each sign's own position, apart from the placement stream
+  for (let i = start; i < out.length; i++) out[i].effect = signEffect(seed, out[i]);
 }
 
 // names that read as a company's, on a tower's crown
@@ -268,35 +258,14 @@ function placeCrown(out: SignObject[], building: Building, seed: Seed, walls: Si
   }
 }
 
-const VIDEOS = ART.videos?.entries ?? [];
-
-// A skyscraper screen may show a video instead. It keeps its height and
-// centre. A narrower screen shows the middle of the video (the sides cropped,
-// down to VIDEO_CROP of its width; see artRect); a slightly wider one narrows
-// to the video's shape, so it still fits its wall.
-function useVideo(seed: Seed, sign: SignObject): void {
-  if (sign.mount != 'banner' || VIDEOS.length == 0) return;
-  const aspect = sign.width / sign.height;
-  const { videoCrop, videoShare } = SIGN_LAYOUT;
-  const fits = VIDEOS.flatMap((v, i) =>
-    aspect >= v.aspect * videoCrop && aspect <= v.aspect / 0.85 ? [i] : [],
-  );
-  if (fits.length == 0) return;
-  const random = hashRandom(seed, sign.x, sign.z, Math.floor(sign.y), 'sign-video');
-  if (random() >= videoShare) return;
-  sign.atlas = 'videos';
-  sign.art = fits[Math.floor(random() * fits.length)];
-  sign.width = sign.height * Math.min(aspect, VIDEOS[sign.art].aspect);
-}
-
 // Neighbouring buildings on a block can share a wall line, so their signs can
 // land on the same plane and fight over the same pixels (placeSigns only keeps
 // one building's signs apart). Of two signs that overlap there, this keeps the
-// more prominent one (banners, then posters, then neon; first placed on a tie)
+// more prominent one (ads before neon; first placed on a tie)
 // and drops the other. Everything else keeps its order.
 export function dropOverlappingSigns<T extends { kind: string }>(objects: T[]): T[] {
   const signs = objects.filter((o): o is T & SignObject => o.kind == 'sign');
-  const rank = (s: SignObject) => (s.mount == 'banner' ? 0 : s.atlas == 'neon' ? 2 : 1);
+  const rank = (s: SignObject) => (s.atlas == 'neon' ? 1 : 0);
   const kept: SignObject[] = [];
   const dropped = new Set<object>();
   for (const sign of [...signs].sort((a, b) => rank(a) - rank(b))) {
@@ -306,15 +275,13 @@ export function dropOverlappingSigns<T extends { kind: string }>(objects: T[]): 
   return dropped.size == 0 ? objects : objects.filter((o) => !dropped.has(o));
 }
 
-// Do two signs cover the same area, facing the same way? Banners stand up to a
-// screen's frame depth in front of a wall, so they count from further away.
+// Do two signs cover the same area, facing the same way?
 export function signsOverlap(a: SignObject, b: SignObject): boolean {
   const n = [Math.sin(a.yaw), Math.cos(a.yaw)];
   if (Math.abs(n[0] * Math.sin(b.yaw) + n[1] * Math.cos(b.yaw)) < 0.999) return false;
   const dx = b.x - a.x;
   const dz = b.z - a.z;
-  const depth = a.mount == 'banner' || b.mount == 'banner' ? SCREEN_DEPTH + 2 : 1.5;
-  if (Math.abs(dx * n[0] + dz * n[1]) > depth) return false;
+  if (Math.abs(dx * n[0] + dz * n[1]) > 1.5) return false;
   const along = Math.abs(dx * n[1] - dz * n[0]);
   return along < (a.width + b.width) / 2 && Math.abs(b.y - a.y) < (a.height + b.height) / 2;
 }
@@ -322,9 +289,11 @@ export function signsOverlap(a: SignObject, b: SignObject): boolean {
 function signEffect(seed: Seed, sign: SignObject): SignEffect {
   const e = SIGN_LAYOUT.effects;
   const roll = hashFloat(seed, sign.x, sign.z, Math.floor(sign.y), 'sign-effect');
+  if (sign.atlas == 'lightshow') return 'show';
   if (sign.atlas == 'neon') return roll < e.neonFlicker ? 'flicker' : 'none';
-  if (sign.atlas == 'videos') return 'none'; // already moving
-  return roll < (sign.mount == 'banner' ? e.bannerVideo : e.posterVideo) ? 'video' : 'none';
+  // a video already moves, and a film's edges are cut to its art
+  if (sign.atlas == 'videos' || sign.mount == 'film') return 'none';
+  return roll < e.posterVideo ? 'video' : 'none';
 }
 
 function placeOnWalls(
@@ -332,19 +301,11 @@ function placeOnWalls(
   building: Building,
   seed: Seed,
   district: DistrictStyle,
-  bannersOnly: boolean,
   facades: SignWalls,
-  scale: number,
 ): void {
-  const L = scale === 1 ? SIGN_LAYOUT : scaledLayout(scale);
+  const L = SIGN_LAYOUT;
+  const { margin, offset } = L;
   const random = hashRandom(seed, building.x, building.z, 'signs');
-  const height = facades.height;
-  // skyscrapers lead with big picture ads
-  const tall = height >= L.banner.minBuilding;
-  const { margin } = L;
-  // tall banners down skyscrapers, on their own (coarser) walls; the areas
-  // they take are blocked for the posters and neon signs placed after them
-  const blocked: { rect: FacadeRect; box: Box }[] = [];
   // is the view out from a box on a wall blocked by the building's own
   // volumes within reach?
   const hemmedIn = (rect: FacadeRect, box: Box, reach: number) => {
@@ -364,114 +325,161 @@ function placeOnWalls(
       );
     });
   };
-  // does a box on a wall overlap a banner already on that wall, or on a
-  // parallel wall a screen's frame depth away?
-  const underBanner = (rect: FacadeRect, box: Box) =>
-    blocked.some(
-      (b) =>
-        Math.abs(b.rect.n[0] - rect.n[0]) < 1e-3 &&
-        Math.abs(b.rect.n[1] - rect.n[1]) < 1e-3 &&
-        Math.abs(b.rect.d - rect.d) < SCREEN_DEPTH + 2 &&
-        overlaps(b.box, box, margin),
-    );
+  // each picture once on a building, while there are others that would do
+  const used = new Set<Piece>();
+  const choose = (pool: Piece[]): Piece | null => {
+    const fresh = pool.filter((p) => !used.has(p));
+    let from = fresh.length ? fresh : pool;
+    if (!from.length) return null;
+    // our own ads are the best of them
+    const own = from.filter((p) => p.atlas === 'billboards');
+    if (own.length && random() < SIGN_LAYOUT.ownArt) from = own;
+    const piece = from[Math.floor(random() * from.length)];
+    used.add(piece);
+    return piece;
+  };
 
-  const bn = L.banner;
-  if (height >= bn.minBuilding) {
-    // framed screens on the tower's outer faces first, then the ribbed walls
-    for (const rect of [...facades.screens, ...facades.banners]) {
-      const wall: Box = [rect.s0, rect.s1, rect.y0, rect.y1];
-      const wallWidth = wall[1] - wall[0];
-      if (wall[3] - wall[2] < bn.minWall) continue;
-      const y0 = Math.max(wall[2], height * bn.zone[0]);
-      const y1 = Math.min(wall[3], height * bn.zone[1]);
-      const usable = wallWidth - 2 * margin;
-      const maxH = Math.min(bn.maxHeight, y1 - y0 - 2 * margin);
-      let chance = district.bannerChance;
-      for (let k = 0; k < bn.perWall && random() < chance; k++, chance *= bn.stackFalloff) {
-        const targetW = usable * (bn.fill[0] + random() * (bn.fill[1] - bn.fill[0]));
-        // art that, at the target width, fits the band; else as tall as the band allows
-        const fits = TALL.map((t) => {
-          const h = Math.min(targetW / t.aspect, maxH);
-          return { ...t, h, w: h * t.aspect };
-        }).filter((t) => t.h >= bn.minHeight && t.w >= usable * bn.minFill);
-        if (fits.length == 0) break;
-        // prefer the high-resolution picture ads made for screens
-        const screens = fits.filter((t) => t.atlas == 'screens');
-        const pool = screens.length > 0 && random() < bn.screenShare ? screens : fits;
-        const pick = pool[Math.floor(random() * pool.length)];
-        const { w, h } = pick;
-        // centred on the face, with a little play
-        const s = wall[0] + margin + w / 2 + (0.5 + (random() - 0.5) * 0.4) * (usable - w);
-        let placed = false;
-        for (let attempt = 0; attempt < 4 && !placed; attempt++) {
-          const y = y0 + margin + h / 2 + random() * (y1 - y0 - 2 * margin - h);
-          const box: Box = [s - w / 2, s + w / 2, y - h / 2, y + h / 2];
-          if (underBanner(rect, box) || hemmedIn(rect, box, VIEW_CLEAR.banner)) continue;
-          blocked.push({ rect, box });
-          out.push(flat(building, rect, 'banner', pick.atlas, pick.art, w, h, s, y, random));
-          placed = true;
-        }
-      }
+  // the places built for ads
+  for (const { kind, rect, base } of facades.bays ?? []) {
+    if (random() >= district.adBays) continue; // dark: to let
+    const height = rect.y1 - rect.y0;
+    const y = (rect.y0 + rect.y1) / 2;
+    if (kind === 'blade') {
+      const pool = UPRIGHT.filter((i) => ART.neon.entries[i].aspect * height <= 2.1);
+      if (!pool.length) continue;
+      const art = pool[Math.floor(random() * pool.length)];
+      const w = ART.neon.entries[art].aspect * height;
+      const at = { ...rect, d: rect.d - L.bladeGap + SHOP_SIGNS.blade.gap };
+      out.push(bladeSign(building, at, art, w, height, rect.s0, y, random));
+      continue;
     }
+    const width = rect.s1 - rect.s0;
+    const shape = width / height;
+    const piece = choose(BOARD_ART.filter((a) => Math.abs(Math.log(a.aspect / shape)) < L.bayFit));
+    if (!piece) continue;
+    const rim = kind === 'frame' ? 0.12 : 0; // the frame shows round the ad
+    const h = Math.min(height - 2 * rim, (width - 2 * rim) / piece.aspect);
+    const at = { ...rect, d: rect.d - offset + 0.05 };
+    const s = (rect.s0 + rect.s1) / 2;
+    const mount = kind === 'roof' ? 'roof' : 'wall';
+    const sign = flat(building, at, mount, piece.atlas, piece.art, h * piece.aspect, h, s, y, random);
+    out.push(kind === 'roof' ? { ...sign, base } : sign);
   }
-  if (bannersOnly) return;
 
+  // a light show, or a film of light over a tower's floors
+  const show = placeShow(out, building, facades, district, random, hemmedIn);
+  const F = L.film;
+  let films = 0;
+  if (!show && facades.height >= F.minBuilding)
+    for (const rect of facades.screens) {
+      if (films >= F.perBuilding || random() >= district.film) continue;
+      const room = rect.s1 - rect.s0 - 2 * margin;
+      const low = rect.y0 + F.start[0] + random() * (F.start[1] - F.start[0]);
+      const maxH = Math.min(F.height[1], rect.y1 - margin - low);
+      const piece = choose(FILM_ART);
+      if (!piece) break;
+      const w = Math.min(room * (F.fill[0] + random() * (F.fill[1] - F.fill[0])), maxH * piece.aspect);
+      const h = w / piece.aspect;
+      if (h < F.height[0]) continue;
+      const s = (rect.s0 + rect.s1) / 2;
+      const y0 = random() < F.high ? low + random() * (rect.y1 - margin - h - low) : low;
+      const box: Box = [s - w / 2, s + w / 2, y0, y0 + h];
+      if (hemmedIn(rect, box, VIEW_CLEAR.film)) continue;
+      const sign = flat(building, rect, 'film', piece.atlas, piece.art, w, h, s, y0 + h / 2, random);
+      // the next picture would be one with a ground of its own
+      out.push({ ...sign, switches: false });
+      films++;
+    }
+
+  // posters on blank walls, near the street
+  const p = L.poster;
   for (const rect of facades.rects) {
-    const wall: Box = [rect.s0, rect.s1, rect.y0, rect.y1];
-    const wallWidth = wall[1] - wall[0];
+    const width = rect.s1 - rect.s0;
+    const y0 = Math.max(rect.y0, p.zone[0]);
+    const y1 = Math.min(rect.y1, p.zone[1]);
     const taken: Box[] = [];
-    const free = (box: Box) =>
-      !taken.some((t) => overlaps(t, box, margin)) &&
-      !underBanner(rect, box) &&
-      !hemmedIn(rect, box, VIEW_CLEAR.wall);
-    // centre of a w-wide, h-tall sign placed at random within [s0, s1] x [y0, y1]
-    const spot = (w: number, h: number, y0: number, y1: number): [number, number] => [
-      wall[0] + margin + w / 2 + random() * (wallWidth - 2 * margin - w),
-      y0 + margin + h / 2 + random() * (y1 - y0 - 2 * margin - h),
-    ];
-
-    // big posters in the middle band: a chance per ~spacing units of it
-    const p = L.poster;
-    const py0 = Math.max(wall[2], height * p.zone[0]);
-    const py1 = Math.min(wall[3], height * p.zone[1]);
-    const chances = Math.max(1, Math.floor((py1 - py0) / p.spacing));
-    for (let i = 0; i < chances; i++) {
+    for (let i = 0; i < Math.max(1, Math.floor(width / p.spacing)); i++) {
       if (random() >= district.posterChance) continue;
-      const art = Math.floor(random() * ART.posters.entries.length);
-      const aspect = ART.posters.entries[art].aspect;
-      const range = tall ? p.skyscraperHeight : p.height;
-      let h = range[0] + random() * (range[1] - range[0]);
-      h = Math.min(h, py1 - py0 - 2 * margin, (wallWidth - 2 * margin) / aspect);
-      if (h < p.minHeight) continue;
-      const w = h * aspect;
-      const [s, y] = spot(w, h, py0, py1);
+      const tallest = Math.min(p.height[0] + random() * (p.height[1] - p.height[0]), y1 - y0 - 2 * margin);
+      if (tallest < p.minHeight) continue;
+      const piece = choose(BOARD_ART.filter((a) => (width - 2 * margin) / a.aspect >= p.minHeight));
+      if (!piece) continue;
+      const h = Math.min(tallest, (width - 2 * margin) / piece.aspect);
+      const w = h * piece.aspect;
+      const s = rect.s0 + margin + w / 2 + random() * (width - 2 * margin - w);
+      const y = y0 + margin + h / 2 + random() * (y1 - y0 - 2 * margin - h);
       const box: Box = [s - w / 2, s + w / 2, y - h / 2, y + h / 2];
-      if (!free(box)) continue;
+      if (taken.some((t) => overlaps(t, box, margin)) || hemmedIn(rect, box, VIEW_CLEAR.wall)) continue;
       taken.push(box);
-      out.push(flat(building, rect, 'wall', 'posters', art, w, h, s, y, random));
+      out.push(flat(building, rect, 'wall', piece.atlas, piece.art, w, h, s, y, random));
     }
   }
 
   placeShopSigns(out, building, facades.neonSlots, district, random, hemmedIn);
 
-  // now and then a wide neon sign on a roof edge, over the street
-  const ro = L.roof;
-  const wide = ART.neon.entries.flatMap((e, i) => (e.aspect >= ro.minAspect ? [i] : []));
+  // over the street on a low roof's edge: a billboard, or a wide neon sign
+  const R = L.roof;
+  const wide = ART.neon.entries.flatMap((e, i) => (e.aspect >= R.neon.minAspect ? [i] : []));
+  const boards = BOARD_ART.filter((a) => a.aspect >= R.board.minAspect);
   for (const rect of facades.roofs ?? []) {
-    if (wide.length === 0 || random() >= district.neonSigns * ro.chance) continue;
-    const art = wide[Math.floor(random() * wide.length)];
-    const aspect = ART.neon.entries[art].aspect;
+    const roll = random();
+    const isBoard = roll < district.roofBoards;
+    if (!isBoard && roll >= district.roofBoards + district.neonSigns * R.neon.chance) continue;
+    if (rect.y0 < R.heights[0] || rect.y0 > R.heights[1]) continue;
+    const kind = isBoard ? R.board : R.neon;
+    const piece = isBoard ? choose(boards) : null;
+    const atlas = piece?.atlas ?? 'neon';
+    const art = piece?.art ?? wide[Math.floor(random() * wide.length)];
+    const { aspect } = ART[atlas].entries[art];
     const room = rect.s1 - rect.s0 - 2 * margin;
-    const w = Math.min(ro.size[0] + random() * (ro.size[1] - ro.size[0]), room);
+    const w = Math.min(kind.size[0] + random() * (kind.size[1] - kind.size[0]), room);
     const h = w / aspect;
-    if (h < ro.minHeight) continue;
+    if (h < kind.minHeight) continue;
     const s = (rect.s0 + rect.s1) / 2 + (random() - 0.5) * (room - w);
     const base = rect.y0;
-    const y = base + ro.lift[0] + random() * (ro.lift[1] - ro.lift[0]) + h / 2;
+    const y = base + R.lift[0] + random() * (R.lift[1] - R.lift[0]) + h / 2;
     const box: Box = [s - w / 2, s + w / 2, base, y + h / 2];
     if (hemmedIn(rect, box, VIEW_CLEAR.wall)) continue;
-    out.push({ ...flat(building, rect, 'roof', 'neon', art, w, h, s, y, random), base });
+    out.push({ ...flat(building, rect, 'roof', atlas, art, w, h, s, y, random), base });
   }
+}
+
+// A word or pattern of light down the top floors of a tower's widest face, and
+// often the face behind it. Returns whether there is one.
+const SHOW_ART = ART.lightshow.entries.map(({ aspect }, art) => ({ art, aspect }));
+function placeShow(
+  out: SignObject[],
+  building: Building,
+  facades: SignWalls,
+  district: DistrictStyle,
+  random: Random,
+  hemmedIn: (rect: FacadeRect, box: Box, reach: number) => boolean,
+): boolean {
+  const L = SIGN_LAYOUT.show;
+  if (random() >= district.lightShow || facades.height < L.minBuilding) return false;
+  const { art, aspect } = SHOW_ART[Math.floor(random() * SHOW_ART.length)];
+  const fill = L.fill[0] + random() * (L.fill[1] - L.fill[0]);
+  const drop = L.top[0] + random() * (L.top[1] - L.top[0]);
+  const both = random() < L.both;
+  const top = Math.max(...facades.screens.map((r) => r.y1));
+  const faces: SignObject[] = [];
+  const area = (r: FacadeRect) => (r.s1 - r.s0) * (r.y1 - r.y0);
+  for (const r of [...facades.screens].sort((a, b) => area(b) - area(a))) {
+    if (faces.length > (both ? 1 : 0) || r.y1 < top - 60 || r.y1 - r.y0 < L.minWall) continue;
+    const width = Math.min(L.maxWidth, (r.s1 - r.s0) * fill, (r.y1 - r.y0) * L.maxShare * aspect);
+    const h = width / aspect;
+    const s = (r.s0 + r.s1) / 2;
+    const y1 = r.y1 - drop;
+    if (h < L.minHeight || hemmedIn(r, [s - width / 2, s + width / 2, y1 - h, y1], VIEW_CLEAR.film)) continue;
+    const sign = flat(building, r, 'film', 'lightshow', art, width, h, s, y1 - h / 2, random);
+    // the second one: the opposite face, in step with the first
+    const first = faces[0];
+    if (first && Math.cos(first.yaw - sign.yaw) > -0.99) continue;
+    if (first) Object.assign(sign, { interval: first.interval, counter: first.counter });
+    faces.push({ ...sign, switches: false });
+  }
+  out.push(...faces);
+  return faces.length > 0;
 }
 
 // Neon shop signs on a planned building's slots, at real sizes (metres).
@@ -581,7 +589,7 @@ function common(random: Random, atlas: SignAtlas) {
   return {
     interval,
     counter: random() * interval,
-    switches: atlas != 'neon' && random() < SIGN_LAYOUT.poster.switchChance,
+    switches: atlas != 'neon' && random() < SIGN_LAYOUT.switchChance,
     effect: 'none' as SignEffect, // set by placeSigns
   };
 }

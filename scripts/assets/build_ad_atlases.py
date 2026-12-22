@@ -35,6 +35,10 @@ under the additive ad material).
       to its lit part plus a margin); the other atlases stay as they are
   python3 scripts/assets/build_ad_atlases.py --campaigns <original-screens.webp>
       repack screens with the three product ads (assets-src/campaigns/README.md)
+  python3 scripts/assets/build_ad_atlases.py --billboards assets-src/billboards
+      rebuild only the billboards atlas (made by generate_billboards.mjs)
+  python3 scripts/assets/build_ad_atlases.py --lightshow
+      draw the towers' light shows (words and patterns in rows of LEDs)
   python3 scripts/assets/build_ad_atlases.py --lights
       measure light from the atlases already built (no sources needed) and
       write it into adAtlases.json
@@ -120,7 +124,7 @@ def build_campaigns(original):
     path.write_text(json.dumps(data, indent=1) + '\n')
 
 
-def pack(images, long_side):
+def pack(images, long_side, size=SIZE):
     """Shelf-pack images scaled to long_side; placements by index, or None if they don't fit."""
     sized = []
     for i, (_, _, im) in enumerate(images):
@@ -132,10 +136,10 @@ def pack(images, long_side):
     shelf_h = 0
     places = {}
     for i, w, h in sized:
-        if x + w + GUTTER > SIZE:
+        if x + w + GUTTER > size:
             y += shelf_h + GUTTER
             x, shelf_h = GUTTER, 0
-        if y + h + GUTTER > SIZE:
+        if y + h + GUTTER > size:
             return None
         places[i] = (x, y, w, h)
         x += w + GUTTER
@@ -176,17 +180,17 @@ def light(image):
     return [round(float(c), 5) for c in linear.reshape(-1, 3).mean(axis=0)]
 
 
-def build(name, images, out_json):
+def build(name, images, out_json, size=SIZE, quality=88):
     # never upscale past the sources
     lo, hi = 64, min(2048, max(max(im.size) for _, _, im in images))
     while lo < hi:  # the largest long side that fits
         mid = (lo + hi + 1) // 2
-        if pack(images, mid):
+        if pack(images, mid, size):
             lo = mid
         else:
             hi = mid - 1
-    places = pack(images, lo)
-    atlas = Image.new('RGB', (SIZE, SIZE), (0, 0, 0))
+    places = pack(images, lo, size)
+    atlas = Image.new('RGB', (size, size), (0, 0, 0))
     entries = []
     for i, (entry_id, kind, im) in enumerate(images):
         x, y, w, h = places[i]
@@ -201,15 +205,15 @@ def build(name, images, out_json):
             'edge': round(edge(resized), 5),
             'light': light(resized),
             'uv': [
-                round((x + 0.5) / SIZE, 6),
-                round(1 - (y + h - 0.5) / SIZE, 6),
-                round((x + w - 0.5) / SIZE, 6),
-                round(1 - (y + 0.5) / SIZE, 6),
+                round((x + 0.5) / size, 6),
+                round(1 - (y + h - 0.5) / size, 6),
+                round((x + w - 0.5) / size, 6),
+                round(1 - (y + 0.5) / size, 6),
             ],
         })
     file = f'textures/ads_{name}.webp'
-    atlas.save(REPO / 'public' / 'assets' / file, 'WEBP', quality=88, method=6)
-    out_json[name] = {'file': file, 'size': SIZE, 'longSide': lo, 'entries': entries}
+    atlas.save(REPO / 'public' / 'assets' / file, 'WEBP', quality=quality, method=6)
+    out_json[name] = {'file': file, 'size': size, 'longSide': lo, 'entries': entries}
     print(f'{name}: {len(entries)} entries, long side {lo}px -> public/assets/{file}')
 
 
@@ -398,7 +402,101 @@ def build_neon(folder: Path):
     print(f'-> {path.relative_to(REPO)} (run Prettier on it)')
 
 
+def add_atlas(name, images, size, quality=88, gain=None):
+    """Build one atlas of its own next to the others, on their brightness target
+    unless given a gain."""
+    path = REPO / 'src' / 'assets' / 'adAtlases.json'
+    data = json.loads(path.read_text())
+    out = {}
+    build(name, images, out, size, quality)
+    still = [e for n in ('neon', 'posters', 'screens') for e in data[n]['entries']]
+    target = float(np.median([e['brightness'] for e in still]))
+    for e in out[name]['entries']:
+        e['gain'] = gain or round(min(max(target / e['brightness'], GAIN_RANGE[0]), GAIN_RANGE[1]), 4)
+    data[name] = out[name]
+    path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + '\n')
+    print(f'-> {path.relative_to(REPO)} (run Prettier on it)')
+
+
+def build_billboards(folder: Path):
+    images = []
+    for f in sorted(folder.glob('*.webp')):
+        image = Image.open(f).convert('RGB')
+        # light on black for the towers' films: only as much black as it needs
+        images.append((f.stem, 'ad', trim(image, 0.05) if f.stem.startswith('film-') else image))
+    add_atlas('billboards', images, SIZE)
+
+
+# Light shows: what a tower's facade lights write down its height, one
+# character over another. Every character is DOTS rows of short LED strips, as
+# if they ran along the floors; the colours run from top to bottom.
+DOTS, DOT = 26, 6  # per character; pixels per dot
+SHOWS = [
+    ('活力新都', (255, 246, 190), (190, 255, 120)),  # vibrant new capital
+    ('永夜都市', (120, 220, 255), (90, 110, 255)),  # city of endless night
+    ('未来都市', (255, 120, 220), (110, 120, 255)),  # city of the future
+    ('電光石火', (255, 226, 120), (255, 120, 40)),  # quick as a spark
+    ('千客万来', (255, 90, 70), (255, 170, 60)),  # may guests come in thousands
+    ('新世界', (150, 255, 235), (40, 170, 255)),  # new world
+    ('銀河', (230, 236, 255), (120, 160, 255)),  # galaxy
+    ('東雲', (255, 170, 110), (255, 90, 140)),  # daybreak
+    ('龍神', (120, 255, 170), (30, 200, 190)),  # dragon god
+    ('ネオン', (255, 80, 170), (190, 80, 255)),  # neon
+    ('MIRAI', (235, 245, 255), (110, 210, 255)),
+    ('KAZE', (255, 110, 90), (255, 60, 90)),
+]
+
+
+def build_lightshow():
+    import glob
+    from PIL import ImageDraw, ImageFont
+    font_file = glob.glob('/System/Library/Fonts/*W7.ttc')[0]  # Hiragino Kaku Gothic, macOS
+
+    def strips(mask, top, bottom):
+        """mask: rows x columns, 0..1 -> an image of LED strips"""
+        rows, cols = mask.shape
+        mask = np.pad(mask, 2)
+        cell = np.zeros((DOT, DOT))
+        cell[1:5, :] = 1
+        lit = np.kron(mask, cell)[..., None]
+        k = np.clip((np.arange(lit.shape[0]) / DOT - 2) / rows, 0, 1)[:, None, None]
+        colour = np.array(top) * (1 - k) + np.array(bottom) * k
+        return Image.fromarray((lit * colour).astype(np.uint8), 'RGB')
+
+    images = []
+    for word, top, bottom in SHOWS:
+        n = len(word)
+        big = 8  # drawn large, then averaged onto the dots
+        im = Image.new('L', (DOTS * big, DOTS * big * n))
+        draw = ImageDraw.Draw(im)
+        latin = word.isascii()
+        font = ImageFont.truetype(font_file, round(DOTS * big * (1.12 if latin else 0.96)))
+        for i, c in enumerate(word):
+            draw.text((im.width / 2, (i + 0.5) * DOTS * big), c, 255, font, anchor='mm')
+        small = np.asarray(im.resize((DOTS, DOTS * n), Image.BOX), dtype=np.float32) / 255
+        images.append((word, 'show', strips(np.clip((small - 0.3) * 3, 0, 1), top, bottom)))
+    # patterns: bars that thin out downwards, chevrons, a wave
+    r, c = np.mgrid[0:96, 0:24]
+    u = np.abs((c + 0.5) / 24 - 0.5) * 2
+    bars = ((r % 12) < np.maximum(1, 9 - r // 12)) & (u < 0.95)
+    chevrons = ((r + u * 12) % 16) < 5
+    wave = np.abs(np.sin(r / 96 * 9.4 + 0.6) * 0.62 - ((c + 0.5) / 12 - 1)) < 0.3
+    for name, mask, top, bottom in (
+        ('bars', bars, (255, 250, 225), (255, 190, 90)),
+        ('chevrons', chevrons, (120, 245, 255), (60, 120, 255)),
+        ('wave', wave, (255, 110, 200), (90, 160, 255)),
+    ):
+        images.append((name, 'show', strips(mask.astype(np.float32), top, bottom)))
+    add_atlas('lightshow', images, 2048, 92, gain=1.5)  # lamps of one kind
+
+
 def main():
+    if sys.argv[1] == '--billboards':
+        build_billboards(Path(sys.argv[2]))
+        return
+    if sys.argv[1] == '--lightshow':
+        build_lightshow()
+        return
     if sys.argv[1] == '--campaigns':
         build_campaigns(Path(sys.argv[2]))
         return

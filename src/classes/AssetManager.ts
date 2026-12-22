@@ -16,10 +16,12 @@ import {
 import { setLoadProgress } from '../ui/boot.ts';
 import type { BufferGeometry, Material, Texture } from 'three';
 import type { launchAssets } from '../assets/manifest.ts';
-import { useInstanceArt } from '../rendering/adArt.ts';
+import { FILM_ATLASES, filmKey, useInstanceArt } from '../rendering/adArt.ts';
 import type { TextureEntry } from '../assets/manifest.ts';
 
 // Loads the selected textures and creates the shared geometry and materials, keyed by name.
+const FILM_LIGHT = 0.8; // a film's brightness, next to a screen's
+
 class AssetManager {
   streetSeed!: number;
   path = '';
@@ -75,6 +77,8 @@ class AssetManager {
     this.models['sign_posters'] = new PlaneGeometry(1, 1);
     this.models['sign_screens'] = new PlaneGeometry(1, 1);
     this.models['sign_videos'] = new PlaneGeometry(1, 1);
+    this.models['sign_billboards'] = new PlaneGeometry(1, 1);
+    for (const atlas of FILM_ATLASES) this.models[filmKey(atlas)] = new PlaneGeometry(1, 1);
 
     this.createMaterials();
   }
@@ -155,7 +159,7 @@ class AssetManager {
       // which read as a reflection. A depth
       // bias keeps every sign in front of its wall at any distance (the wall is
       // within the depth buffer's error far away, and the two flickered).
-      for (const key of ['ads_neon', 'ads_posters', 'ads_screens']) {
+      for (const key of ['ads_neon', 'ads_posters', 'ads_screens', 'ads_billboards']) {
         const material = (this.materials[key] = new MeshPhongMaterial({
           color: 0x000000,
           specular: 0x000000,
@@ -188,6 +192,25 @@ class AssetManager {
         fog: true,
       }));
       useInstanceArt(videos, this.time);
+    }
+
+    // films: light added over a tower's glass, which stays visible through them
+    for (const atlas of FILM_ATLASES) {
+      const texture = this.textures['ads_' + atlas];
+      if (!texture) continue;
+      const film = (this.materials[filmKey(atlas)] = new MeshPhongMaterial({
+        color: 0x000000,
+        specular: 0x000000,
+        emissive: 0xffffff,
+        emissiveMap: texture,
+        emissiveIntensity: this.signsEmissiveIntensity * FILM_LIGHT,
+        blending: NormalBlending,
+        premultipliedAlpha: true, // light added, over a wall dimmed by alpha
+        transparent: true,
+        depthWrite: false,
+        fog: true,
+      }));
+      useInstanceArt(film, this.time, true);
     }
   }
 

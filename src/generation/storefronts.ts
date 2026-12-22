@@ -52,7 +52,7 @@ function retailHeight(plan: BuildingPlan, r: FacadeRun) {
     if (r.kind !== 'lobby' || !awning) return 0;
   } else if (
     r.kind !== 'podium' ||
-    !['cluster', 'anchored', 'walkup', 'midrise', 'residential'].includes(plan.family)
+    !['cluster', 'anchored', 'walkup', 'midrise', 'residential', 'emporium'].includes(plan.family)
   )
     return 0;
   return Math.min(r.floorHeight - r.head, awning ? awning.y0 - 0.02 : Infinity) - PAVEMENT_HEIGHT;
