@@ -79,14 +79,14 @@ describe('generateTrafficCell', () => {
     expect(cells(9746)).not.toEqual(cells(6362));
   });
 
-  it('keeps the original car count distribution (0.89 per lane)', () => {
+  it('keeps traffic sparse: a vehicle in just under half the lanes', () => {
     let cars = 0;
     let lanes = 0;
     for (let i = 0; i < 2000; i++) {
       cars += generateTrafficCell({ seed: 1, x: i * CELL, z: 0 }).length;
       lanes += 3;
     }
-    expect(cars / lanes).toBeCloseTo(8 / 9, 1);
+    expect(cars / lanes).toBeCloseTo(0.45, 1);
   });
 });
 

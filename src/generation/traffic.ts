@@ -6,20 +6,18 @@ import type { Random, Seed } from '../hash.ts';
 import { ROAD_WIDTH } from './world.ts';
 
 const SPEED = 1.2;
+const LANE_CHANCE = 0.45; // of a vehicle in a cell's lane
 
-// The vehicles (built in src/classes/VehicleKit.ts): private and hired cars,
-// by their share of the traffic, and the service vehicles, which take the
-// place of a car.
+// The vehicles (built in src/classes/VehicleKit.ts): private craft, by their
+// share of the traffic, and the service vehicles, which take the place of one.
 const CARS = {
-  sedan: 0.22,
-  coupe: 0.2,
-  compact: 0.17,
-  van: 0.14,
-  taxi: 0.13,
-  pickup: 0.09,
-  limousine: 0.05,
+  spinner: 0.24,
+  wedge: 0.24,
+  glider: 0.18,
+  streamliner: 0.17,
+  catamaran: 0.17,
 };
-const SERVICE = { police: 0.05, hauler: 0.1, bus: 0.1 };
+const SERVICE = { police: 0.06, lifter: 0.05, shuttle: 0.07 };
 export type CarKind = keyof typeof CARS;
 export type ServiceKind = keyof typeof SERVICE;
 export interface Vehicle {
@@ -48,35 +46,32 @@ export interface CarSpawn {
 }
 
 export function generateTrafficCell({ seed, x, z }: { seed: Seed; x: number; z: number }): CarSpawn[] {
-  // one stream per cell: car counts per lane, then each car's parameters
+  // one stream per cell: whether each lane has a car, then its parameters
   const random = hashRandom(seed, x, z, 'traffic');
   const cars: CarSpawn[] = [];
   for (let dir = 0 as CarSpawn['dir']; dir < 3; dir++) {
-    // the count is re-rolled every iteration (0.89 cars on average)
-    for (let k = 0; k < Math.floor(random() * 3); k++) {
-      const c = car(dir, x - ROAD_WIDTH / 2, z - ROAD_WIDTH / 2, random);
-      const roll = hashFloat(seed, x, z, 'traffic-variant', dir, k);
-      c.vehicle.variant = Math.floor(roll * VEHICLE_VARIANTS);
-      const service = serviceKind(hashFloat(seed, x, z, 'traffic-special', dir, k), c.speedFactor > 1);
-      if (service) c.vehicle.kind = service;
-      cars.push(c);
-    }
+    if (random() > LANE_CHANCE) continue;
+    const c = car(dir, x - ROAD_WIDTH / 2, z - ROAD_WIDTH / 2, random);
+    c.vehicle.variant = Math.floor(hashFloat(seed, x, z, 'traffic-variant', dir) * VEHICLE_VARIANTS);
+    const service = serviceKind(hashFloat(seed, x, z, 'traffic-special', dir), c.speedFactor > 1);
+    if (service) c.vehicle.kind = service;
+    cars.push(c);
   }
   return cars;
 }
 
 function serviceKind(r: number, fast: boolean): ServiceKind | null {
-  const { police, hauler, bus } = SERVICE;
+  const { police, lifter, shuttle } = SERVICE;
   if (r < police) return 'police';
-  if (fast) return null; // haulers and buses keep out of the fast lanes
-  if (r < police + hauler) return 'hauler';
-  if (r < police + hauler + bus) return 'bus';
+  if (fast) return null; // lifters and shuttles keep out of the fast lanes
+  if (r < police + lifter) return 'lifter';
+  if (r < police + lifter + shuttle) return 'shuttle';
   return null;
 }
 
 function carKind(r: number): CarKind {
   for (const kind of CAR_KINDS) if ((r -= CARS[kind]) < 0) return kind;
-  return 'sedan';
+  return 'spinner';
 }
 
 function car(dir: CarSpawn['dir'], spawnX: number, spawnZ: number, random: Random): CarSpawn {

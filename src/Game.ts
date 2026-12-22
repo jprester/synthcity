@@ -442,7 +442,7 @@ export class Game {
               ),
             )
           : undefined,
-      vehicles: new VehicleKit(this.assets.time),
+      vehicles: new VehicleKit(this.assets.time, this.assets.getTexture('env_night')),
       signLights: (this.signLights = new SignLightMap()),
       lampLights: (this.lampLights = new SignLightMap(
         lampLightUniforms.uLampLight,

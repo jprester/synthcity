@@ -10,7 +10,7 @@ SynthCity 2.0 is the default city: planned buildings from the generated families
 
 - **Nothing of the original's assets is left** (2026-12-21). Gone with commit 07ab132 as the last that has them: the car and its cockpit, windscreen and crash, the radio, music and sound effects, the OBJ traffic, the skies, the day and Classic looks. In their place:
   - the cruise and manual flight (`src/generation/cruise.ts`, `src/classes/Flyer.ts`, `Controls.ts`);
-  - cars, taxis, vans, pickups and limousines built in `VehicleKit.ts`;
+  - flying craft built in `VehicleKit.ts` (since 2026-12-22 wedges, gliders, streamliners, catamarans, spinners, shuttles and cargo lifters; about half as many as before);
   - a reflection panorama rendered from the city itself (`scripts/assets/build_environment.mjs`; rerun it when the city's look changes a lot).
   - Still derived from the original's code: the streaming grid (`Generator.ts`), the collider, the district light pool and the noise. LICENSE keeps its notice.
   - Next: a soundtrack and ambience of our own, chosen with the owner.
@@ -23,7 +23,7 @@ SynthCity 2.0 is the default city: planned buildings from the generated families
 - **Checks:**
   - ESLint and Prettier. The one-time reformat commit is listed in `.git-blame-ignore-revs`; enable it locally with `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
   - Vitest: 33 test files and 182 tests (as of 2026-12-21), including planned-building plans, shop-sign slots, signs, streaming and golden layout snapshots.
-  - Deterministic visual regression: `npm run visual:compare`, currently 65 reference frames.
+  - Deterministic visual regression: `npm run visual:compare`, currently 68 reference frames.
 - **Docs:** `AGENTS.md` is the guide shared by all agents, and `CLAUDE.md` imports it.
 
 ### Local setup

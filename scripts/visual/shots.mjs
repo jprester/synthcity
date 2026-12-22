@@ -261,11 +261,14 @@ for (const family of ['drum', 'galleria']) {
   });
 }
 
-// The service vehicles of the flying traffic, close by where they spawn.
+// Vehicles of the flying traffic, close by where they spawn.
 for (const [kind, at, alt, yaw] of [
-  ['police', '-27.70,-16.88', '261.82', '53.1'],
-  ['hauler', '-154.25,-198.20', '243.64', '-36.9'],
-  ['bus', '149.75,-38.20', '243.64', '-36.9'],
+  ['police', '603,-79.2', '242.44', '-35'],
+  ['lifter', '102.2,-307', '224.57', '-113.2'],
+  ['shuttle', '282.2,-611', '224.57', '-113.2'],
+  ['glider', '-461,-99.2', '242.44', '-35'],
+  ['wedge', '403.2,755', '222.44', '-125'],
+  ['catamaran', '68.8,-171', '262.44', '55'],
 ]) {
   SHOTS.push({
     name: 'vehicle-' + kind,

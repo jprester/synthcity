@@ -100,7 +100,7 @@ src/classes/
   AssetManager.ts       loads the manifest, creates materials (in a fixed order: material ids affect render sorting)
   Generator.ts          streaming grid: spawns/removes items in a disc of cells around the camera
   GeneratorItem_CityBlock.ts   builds a block's meshes from generateCityBlock
-  VehicleKit.ts         the flying traffic's vehicles (cars, vans, taxis, police, haulers, buses); material in src/rendering/vehicles.ts
+  VehicleKit.ts / VehicleShape.ts   the flying traffic's craft (wedges, gliders, spinners, police, shuttles, cargo lifters) and the hull builder they use; material in src/rendering/vehicles.ts
   PlannedKit.ts / BuildingKit.ts   catalogue plans, their merged geometry and collision; the facade material (src/rendering/facade.ts: which rooms are lit, window shapes and wall material per building; lit windows show windows.webp at mid distance and a ray-traced room up close)
   StreetFurnitureKit.ts  street furniture meshes, and each block's instances and lights by camera distance
   ArchitectureLab.ts    the ?scene=architecture-lab test scene

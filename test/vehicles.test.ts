@@ -43,12 +43,12 @@ describe('vehicles', () => {
         const g = kit.geometry({ kind, variant });
         expect(kit.geometry({ kind, variant })).toBe(g); // built once
         const count = g.getAttribute('position').count;
-        for (const name of ['position', 'normal', 'paint', 'glow', 'blink']) {
+        for (const name of ['position', 'normal', 'paint', 'surface', 'glow', 'blink', 'panel', 'edge']) {
           expect(g.getAttribute(name).count).toBe(count);
           expect((g.getAttribute(name).array as Float32Array).every(Number.isFinite)).toBe(true);
         }
         const n = new Vector3();
-        for (let i = 0; i < count; i += 3)
+        for (let i = 0; i < count; i++)
           expect(n.fromBufferAttribute(g.getAttribute('normal'), i).length()).toBeCloseTo(1, 4);
         g.computeBoundingBox();
         const size = g.boundingBox!.getSize(new Vector3());
