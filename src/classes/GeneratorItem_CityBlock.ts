@@ -227,7 +227,9 @@ function signLight(o: SignObject, art: AdArt): number[] {
   const size = Math.max(o.width, o.height);
   const radius = Math.min(3 + 0.9 * size, 40);
   const out = o.mount == 'blade' ? 0 : radius * 0.35;
-  const k = SPILL * art.gain * Math.min(1, (o.width * o.height) / 12);
+  // a company's letters keep the roof and wall behind them dark enough to read
+  const dim = o.mount == 'logo' ? 0.1 : 1;
+  const k = SPILL * art.gain * dim * Math.min(1, (o.width * o.height) / 12);
   return [
     o.x + Math.sin(o.yaw) * out,
     o.z + Math.cos(o.yaw) * out,

@@ -28,7 +28,7 @@ class AssetManager {
   onLoad: () => void;
 
   textureAnisotropy = 8;
-  signsEmissiveIntensity = 0.3; // wall signs (dark-background art, emission only)
+  signsEmissiveIntensity = 0.34; // wall signs (dark-background art, emission only)
   time = { value: 0 }; // world time in seconds, the animated materials' clock (Game advances it)
   videos: HTMLVideoElement[] = []; // video textures; they play once the world starts (playVideos)
 

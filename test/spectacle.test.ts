@@ -28,7 +28,7 @@ const blocks = Array.from({ length: 196 }, (_, i) => {
 
 describe('holograms and searchlights', () => {
   it('finds every chosen piece, on a dark background', () => {
-    expect(HOLOGRAM_ART).toHaveLength(20);
+    expect(HOLOGRAM_ART).toHaveLength(18);
     for (const { atlas, art } of HOLOGRAM_ART) expect(AD_ATLASES[atlas].entries[art].edge).toBeLessThan(0.06);
   });
 

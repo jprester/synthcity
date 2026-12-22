@@ -10,7 +10,7 @@ import type { Perlin } from '../lib/perlin.js';
 import { FAMILY_NAMES, type FamilyName } from './buildingFamilies.ts';
 import { generateBuildingPlan, type BuildingPlan, type FacadeRun, type Wall } from './buildingPlan.ts';
 import { planPrototype, type LandmarkModel } from './families/prototypes.ts';
-import { FACES, faceAlong, faceFrame, faceNormal, type AdBay } from './planContext.ts';
+import { FACES, faceAlong, faceFrame, faceNormal, type AdBay, type Rect } from './planContext.ts';
 import { NEIGHBOURHOOD_SIZE, districtStyleAt, type DistrictKind, type DistrictStyle } from './districts.ts';
 import {
   dropOverlappingSigns,
@@ -412,14 +412,8 @@ export function signWalls(plan: BuildingPlan): SignWalls {
   // the screen round a tower's roof, between its light and its top rail
   const crowns: FacadeRect[] = [];
   const screen = plan.solids.filter((o) => o.tag === 'screen');
-  if (screen.length) {
-    const r = {
-      x0: Math.min(...screen.map((o) => o.x0)),
-      x1: Math.max(...screen.map((o) => o.x1)),
-      z0: Math.min(...screen.map((o) => o.z0)),
-      z1: Math.max(...screen.map((o) => o.z1)),
-    };
-    for (const face of FACES) {
+  const around = (r: Rect, y0: number, y1: number) =>
+    FACES.map((face) => {
       const { origin, length } = faceFrame(r, face);
       const side = {
         origin: [origin[0], 0, origin[1]] as [number, number, number],
@@ -427,8 +421,23 @@ export function signWalls(plan: BuildingPlan): SignWalls {
         normal: faceNormal(face),
         length,
       };
-      crowns.push(rectOf(side, screen[0].y0 + 1.2, screen[0].y1 - 1.2, 0));
-    }
+      return rectOf(side, y0, y1, 0);
+    });
+  if (screen.length) {
+    const r = {
+      x0: Math.min(...screen.map((o) => o.x0)),
+      x1: Math.max(...screen.map((o) => o.x1)),
+      z0: Math.min(...screen.map((o) => o.z0)),
+      z1: Math.max(...screen.map((o) => o.z1)),
+    };
+    crowns.push(...around(r, screen[0].y0 + 1.2, screen[0].y1 - 1.2));
+  }
+  // or the edge of a tower's plain roof, for letters standing on it: a slim
+  // rect a little over the roof, clear of the ribs that end in teeth there
+  const edges: FacadeRect[] = [];
+  if (!screen.length && (plan.family === 'spire' || plan.family === 'colossus')) {
+    const highest = plan.tiers.reduce((a, b) => (b.y1 > a.y1 ? b : a));
+    if (!highest.radius) edges.push(...around(highest.rect, highest.y1, highest.y1 + 1));
   }
   const volumes = plan.tiers.map((t) => ({ ...t.rect, y0: t.y0, y1: t.y1 }));
   // low buildings' roof edges, for a sign standing on the roof:
@@ -455,6 +464,7 @@ export function signWalls(plan: BuildingPlan): SignWalls {
     volumes,
     roofs,
     crowns,
+    edges,
     bays: plan.adBays,
     neonSlots: plan.adBays
       ? slots.filter((slot) => !plan.adBays!.some((bay) => crowds(bay, slot.rect)))

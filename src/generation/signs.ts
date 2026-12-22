@@ -101,6 +101,7 @@ export interface SignWalls {
   // a tower's crown: the faces of the screen round its roof, for a company's
   // name in lights
   crowns?: FacadeRect[];
+  edges?: FacadeRect[]; // without a crown: its roof's edges, for a standing logo
   bays?: readonly AdBay[]; // places built for ads
   // exactly where neon shop signs may go
   neonSlots: NeonSlot[];
@@ -149,8 +150,8 @@ export const SIGN_LAYOUT = {
   },
   film: {
     minBuilding: 100,
-    fill: [0.8, 0.96] as [number, number], // share of the face's width
-    height: [50, 135] as [number, number],
+    fill: [0.88, 0.98] as [number, number], // share of the face's width
+    height: [50, 150] as [number, number],
     minWidth: 17, // big, or not there at all
     start: [3, 22] as [number, number], // its bottom, over the street front below it
     high: 0.35, // share hung anywhere up the tower instead, for the traffic up there
@@ -159,19 +160,18 @@ export const SIGN_LAYOUT = {
   holo: {
     minBuilding: 90,
     gap: [6, 10] as [number, number], // of air between the wall and the picture
-    width: [23, 46] as [number, number],
-    height: [17, 72] as [number, number],
-    fill: 0.95, // at most this share of the face's width
-    overhang: 0.25, // share of its own width it may reach past the wall's corner
-    zone: [0.05, 0.75] as [number, number], // where its bottom may hang, up the face
+    minWidth: 20,
+    height: [24, 130] as [number, number],
+    fill: [0.86, 1] as [number, number], // share of the face's width
+    maxShare: 0.85, // of the face's height
     perBuilding: 1,
   },
   led: {
     minBuilding: 90,
     fill: 0.94, // share of the face's width
-    width: [18, 46] as [number, number],
-    height: [38, 135] as [number, number],
-    maxShare: 0.8, // of the face's height
+    width: [18, 80] as [number, number],
+    height: [38, 150] as [number, number],
+    maxShare: 0.85, // of the face's height
     // hung under the tower's top for the skyline, or low over the street
     top: { chance: 0.5, drop: [5, 16] as [number, number] },
     low: [4, 26] as [number, number],
@@ -194,6 +194,7 @@ export const SIGN_LAYOUT = {
     standing: [5, 11] as [number, number], // height of one on the rail
     minHeight: 3.5,
     minCrown: 11, // no sign on a face narrower than this
+    roofs: 0.5, // share of the towers without a crown that have one on their roof
     home: 0.8, // chance the company is one of the district's own trades
   },
   bayFit: 0.13, // an ad may be this far off its frame's shape
@@ -231,6 +232,14 @@ const FILM_CHOICE = new RegExp(
 const FILM_ART: Piece[] = (['billboards', 'posters', 'screens', 'videos'] as const).flatMap((atlas) =>
   ART[atlas].entries.flatMap(({ id, aspect }, art) => (FILM_CHOICE.test(id) ? [{ atlas, art, aspect }] : [])),
 );
+
+// One of the pieces that fill a face's width well.
+const WELL = 0.75; // share of the widest one's width; higher repeats a few pieces
+function widest(pieces: readonly Piece[], widthOf: (p: Piece) => number, pick: number): Piece {
+  const most = Math.max(...pieces.map(widthOf));
+  const best = pieces.filter((p) => widthOf(p) >= most * WELL);
+  return best[Math.floor(pick * best.length)];
+}
 
 // Art for a floating hologram: whole ads, but on a dark ground, which is what
 // lets the windows through. Our own, the videos, which move,
@@ -344,9 +353,11 @@ function placeCrown(
   walls: SignWalls,
   ads: readonly SignObject[], // already on the building
 ): void {
-  const crowns = walls.crowns ?? [];
-  if (!crowns.length) return;
   const L = SIGN_LAYOUT.logo;
+  let crowns = walls.crowns ?? [];
+  if (!crowns.length && hashFloat(seed, building.x, building.z, 'roof-logo') < L.roofs)
+    crowns = walls.edges ?? [];
+  if (!crowns.length) return;
   const random = hashRandom(seed, building.x, building.z, 'crown-logo');
   const own = TRADES[district.kind];
   const from = own.length && random() < L.home ? own : COMPANIES;
@@ -494,7 +505,9 @@ function placeOnWalls(
       const room = rect.s1 - rect.s0 - 2 * margin;
       const low = rect.y0 + F.start[0] + random() * (F.start[1] - F.start[0]);
       const maxH = Math.min(F.height[1], rect.y1 - margin - low);
-      const piece = choose(FILM_ART);
+      const widthOf = (p: Piece) => Math.min(room, maxH * p.aspect);
+      const most = Math.max(...FILM_ART.map(widthOf));
+      const piece = choose(FILM_ART.filter((p) => widthOf(p) >= most * WELL));
       if (!piece) break;
       const w = Math.min(room * (F.fill[0] + random() * (F.fill[1] - F.fill[0])), maxH * piece.aspect);
       const h = w / piece.aspect;
@@ -614,7 +627,7 @@ function placeMediaWall(
   for (const r of faces) {
     const fits = LED_ART.filter((p) => widthOn(r, p.aspect));
     if (!fits.length) continue;
-    const piece = fits[Math.floor(pick * fits.length)];
+    const piece = widest(fits, (p) => widthOn(r, p.aspect), pick);
     const first = screen(r, piece, widthOn(r, piece.aspect));
     if (!first) continue;
     if (corner)
@@ -647,14 +660,17 @@ function placeHolos(
   let count = 0;
   for (const rect of facades.screens) {
     if (count >= L.perBuilding || random() >= district.holo) continue;
-    const { atlas, art, aspect } = HOLO_ART[Math.floor(random() * HOLO_ART.length)];
-    const tall = rect.y1 - rect.y0;
-    const w = Math.min(between(L.width), (rect.s1 - rect.s0) * L.fill, L.height[1] * aspect);
+    const pick = random();
+    const wide = (rect.s1 - rect.s0) * between(L.fill);
+    const tall = rect.y1 - rect.y0 - 2 * SIGN_LAYOUT.margin;
+    const widthOf = ({ aspect }: Piece) => Math.min(wide, Math.min(L.height[1], tall * L.maxShare) * aspect);
+    const { atlas, art, aspect } = widest(HOLO_ART, widthOf, pick);
+    const w = widthOf({ atlas, art, aspect });
     const h = w / aspect;
-    const y0 = rect.y0 + tall * between(L.zone);
+    const y0 = rect.y0 + SIGN_LAYOUT.margin + (tall - h) * random();
     const gap = between(L.gap);
-    if (w < L.width[0] || h < L.height[0] || y0 + h > rect.y1 - SIGN_LAYOUT.margin) continue;
-    const s = (rect.s0 + rect.s1) / 2 + (random() - 0.5) * (rect.s1 - rect.s0 - w + 2 * L.overhang * w);
+    if (w < L.minWidth || h < L.height[0]) continue;
+    const s = (rect.s0 + rect.s1) / 2;
     if (hemmedIn(rect, [s - w / 2, s + w / 2, y0, y0 + h], VIEW_CLEAR.film)) continue;
     const at = { ...rect, d: rect.d + gap - SIGN_LAYOUT.offset };
     const sign = flat(building, at, 'holo', atlas, art, w, h, s, y0 + h / 2, random);

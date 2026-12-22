@@ -205,6 +205,7 @@ export function generateCityBlock(
         screens: above(walls.screens),
         volumes: walls.volumes,
         crowns: walls.crowns,
+        edges: walls.edges,
         neonSlots: [], // the street's signs are the low building's
       },
     );

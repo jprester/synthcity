@@ -237,7 +237,8 @@ if (show || vAnim.x > 5.5) {
   vec2 seam = min(mod(vFilm, panel), panel - mod(vFilm, panel));
   float joint = mix(.55, 1., smoothstep(.06, .06 + max(.08, px), min(seam.x, seam.y)));
   float roll = fract(vQuadUv.y + t * .05) - .5;
-  vec3 light = art * inside * rows * dots * joint * (1. + .25 * exp(-roll * roll * 60.)) * mix(2.3, 1.8, near);
+  vec3 light = art * inside * rows * dots * joint * (1. + .25 * exp(-roll * roll * 60.)) * mix(2.5, 2., near);
+  light /= 1. + .55 * dot(art, vec3(.2126, .7152, .0722)); // pale pictures would burn out
   // lamps every few metres, a few of them twinkling
   vec2 lamp = vec2(min(vFilm.x, size.x - vFilm.x) - RIM * .5, mod(vFilm.y, 4.) - 2.);
   float id = floor(vFilm.y / 4.) + (vQuadUv.x > .5 ? 57. : 0.);
@@ -291,7 +292,7 @@ if (show || vAnim.x > 5.5) {
   float px = fwidth(vFilm.y); // metres
   float rows = mix(.55, .5 + .5 * cos(vFilm.y * 6.2832 / .5), .75 * (1. - smoothstep(.08, .25, px)));
   // bright enough to stand out across the skyline, dark art lifted the most
-  totalEmissiveRadiance *= (.35 + .65 * rows) * 5.5 / (1. + 2. * lum);
+  totalEmissiveRadiance *= (.35 + .65 * rows) * 5.5 / (1. + 2. * lum + 14. * lum * lum);
   filmVeil = mix(.55, .9, smoothstep(.03, .4, lum)) * rim.x * rim.y;
 }
 `;

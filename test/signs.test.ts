@@ -113,7 +113,7 @@ describe('wall signs', () => {
       const signs: SignObject[] = [];
       placeSigns(signs, building, SEED, HOLO_STYLE, walls);
       const holos = signs.filter((s) => s.mount === 'holo');
-      const { gap, height, perBuilding, overhang } = SIGN_LAYOUT.holo;
+      const { gap, height, perBuilding, minWidth } = SIGN_LAYOUT.holo;
       expect(holos.length).toBeLessThanOrEqual(perBuilding);
       expect(new Set(holos.map((s) => s.yaw)).size).toBe(holos.length); // one per face
       for (const sign of holos) {
@@ -123,6 +123,7 @@ describe('wall signs', () => {
         const art = AD_ATLASES[sign.atlas].entries[sign.art];
         expect(sign.width / sign.height).toBeCloseTo(art.aspect, 6);
         expect(sign.height).toBeLessThanOrEqual(height[1] + EPS);
+        expect(sign.width).toBeGreaterThanOrEqual(minWidth);
         const { p, n } = inPlan(sign, building);
         const fits = walls.screens.some((r) => {
           const along = -r.n[1] * p[0] + r.n[0] * p[1];
@@ -131,8 +132,8 @@ describe('wall signs', () => {
             r.n[0] * n[0] + r.n[1] * n[1] > 1 - 1e-4 &&
             out >= gap[0] - EPS &&
             out <= gap[1] + EPS &&
-            along - sign.width / 2 >= r.s0 - overhang * sign.width - EPS &&
-            along + sign.width / 2 <= r.s1 + overhang * sign.width + EPS &&
+            along - sign.width / 2 >= r.s0 - EPS &&
+            along + sign.width / 2 <= r.s1 + EPS &&
             sign.y - sign.height / 2 >= r.y0 - EPS &&
             sign.y + sign.height / 2 <= r.y1 + EPS
           );
@@ -187,7 +188,8 @@ describe('wall signs', () => {
     const seen = new Set<string>();
     let onRail = 0;
     for (const { plan, building } of all) {
-      const crowns = cachedSignWalls(plan).crowns ?? [];
+      const walls = cachedSignWalls(plan);
+      const crowns = walls.crowns?.length ? walls.crowns : (walls.edges ?? []);
       for (const kind of ['downtown', 'neon', 'industrial', 'residential', 'mixed'] as const) {
         const signs: SignObject[] = [];
         placeSigns(signs, building, SEED, DISTRICT_STYLES[kind], cachedSignWalls(plan));

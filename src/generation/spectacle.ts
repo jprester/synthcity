@@ -67,9 +67,7 @@ const CHOSEN = [
   'film-lotus',
   'film-tiger',
   'thenightocean_beautiful_cyberpun~-a1dbe6b26c20', // katana
-  'thenightocean_cyberpunk_japanese~-6e5cb92cb9e4', // neon lettering
   'thenightocean_cyberpunk_poster_J~-b8a22122baf8_1', // face
-  'legacy-pixel-koi',
   'kuro-arcade',
   'kitsune',
   'orbit-ramen',

@@ -27,7 +27,7 @@ import type { SignAtlas } from '../generation/signs.ts';
 import type { SpectacleObject } from '../generation/spectacle.ts';
 import { AD_ATLASES } from './adArt.ts';
 
-const FIGURE_INTENSITY = 0.62; // the signs' is 0.3, without the shoulder below
+const FIGURE_INTENSITY = 0.72; // the signs' is 0.34, without the shoulder below
 const PROJECTOR_INTENSITY = 0.05;
 const SEARCHLIGHT_INTENSITY = 0.0182;
 const CAPACITY = 1024; // per batch; about 1250 blocks are loaded at a time
@@ -72,7 +72,8 @@ const FIGURE_VERTEX = /* glsl */ `
     vTint = tint;
     vHeight = place.w;
     float distance = length(cameraPosition - p);
-    vFade = smoothstep(8., 45., distance) * exp(-distance / 1500.);
+    // dimmer close by, where it fills the view and the bloom would burn it out
+    vFade = smoothstep(8., 45., distance) * mix(.65, 1., smoothstep(40., 130., distance)) * exp(-distance / 1500.);
     vec4 view = viewMatrix * vec4(p, 1.);
     vViewZ = view.z;
     gl_Position = projectionMatrix * view;
@@ -106,7 +107,17 @@ const FIGURE_FRAGMENT = /* glsl */ `
     c = mix(c, vTint * lum * 2., .22) * vLook.z;
     // even out dim and bright art: lift the shadows, hold back the highlights
     float l = dot(c, vec3(.2126, .7152, .0722)) + 1e-4;
-    c *= pow(l, -.25) / (1. + 2.8 * l);
+    c = max(mix(vec3(l), c, 1.35), 0.) * pow(l, -.2) / (1. + 2.6 * l);
+    // the air round it glows: the art again, blurred by its smaller mips
+    vec2 span = vRect.zw - vRect.xy;
+    vec2 wide = vec2(.07 * vHeight / vLook.x, .07);
+    vec3 air = vec3(0.);
+    for (int i = 0; i < 8; i++) {
+      float a = float(i) * .7854;
+      vec2 p = clamp(q + vec2(cos(a), sin(a)) * wide * (mod(float(i), 2.) < .5 ? .5 : 1.), .004, .996);
+      air += textureGrad(map, vRect.xy + p * span, vec2(wide.x * span.x, 0.), vec2(0., wide.y * span.y)).rgb;
+    }
+    c += max(air / 8. - vLook.w * 1.2, 0.) * vLook.z * .16;
     // scanlines, one every 1.6 world units, running upwards
     float lines = vUv.y * vHeight / 1.6;
     float scan = .82 + .18 * sin((lines - t * .6) * 6.2832);
@@ -116,7 +127,7 @@ const FIGURE_FRAGMENT = /* glsl */ `
     float glow = 1. + .3 * exp(-band * band * 160.);
     // flicker, with the odd dropout
     float flicker = .95 + .05 * holoHash(floor(t * 18.));
-    flicker *= 1. - .4 * step(.985, holoHash(floor(t * 4.) + 7.));
+    flicker *= 1. - .25 * step(.985, holoHash(floor(t * 4.) + 7.));
     // no hard edges: fades in from the beam, out at the top and the sides
     float fade = smoothstep(0., .14, vUv.y) * smoothstep(1., .93, vUv.y)
       * smoothstep(0., .1, vUv.x) * smoothstep(1., .9, vUv.x);
