@@ -7,6 +7,7 @@
 
 import { hashFloat, type Seed } from '../hash.ts';
 import type { Perlin } from '../lib/perlin.js';
+import type { ShownAd } from './adVariety.ts';
 import { FAMILY_NAMES, type FamilyName } from './buildingFamilies.ts';
 import { generateBuildingPlan, type BuildingPlan, type FacadeRun, type Wall } from './buildingPlan.ts';
 import { planPrototype, type LandmarkModel } from './families/prototypes.ts';
@@ -274,6 +275,7 @@ export function generatePlannedBlock(
   z: number,
   plans: (e: CatalogueEntry) => BuildingPlan,
   found = plannedBuildingAt(seed, noise, x, z), // cityBlock.ts chooses its own
+  shown: readonly ShownAd[] = [], // ads on the blocks around it
 ): PlannedBlockObject[] {
   const objects: PlannedBlockObject[] = [];
   const { building, district } = found;
@@ -304,7 +306,7 @@ export function generatePlannedBlock(
         roofBoards: district.roofBoards * 2,
       }
     : { ...district, mediaWall };
-  if (!quiet) placeSigns(signs, host, seed, style, cachedSignWalls(plan));
+  if (!quiet) placeSigns(signs, host, seed, style, cachedSignWalls(plan), shown);
   objects.push(...dropOverlappingSigns(signs));
   objects.push({
     kind: 'ground',

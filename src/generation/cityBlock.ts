@@ -21,6 +21,7 @@ import {
   type PlannedBuildingObject,
   mayHaveMediaWall,
 } from './cityPlan.ts';
+import { adsOf, type ShownAd } from './adVariety.ts';
 import type { DistrictKind } from './districts.ts';
 import { TOWER_REACH } from './families/tower.ts';
 import {
@@ -157,6 +158,41 @@ export const insideTower = (towers: readonly TowerObject[], x: number, z: number
     return Math.abs(x - t.x) < reach && Math.abs(z - t.z) < reach;
   });
 
+// So that neighbours don't show the same ads, blocks choose theirs in four
+// rounds, by the parity of their cell: no two of a round touch. A block looks
+// at what its neighbours of earlier rounds have up, which leads back a few
+// blocks at most and comes out the same in whatever order the city is built.
+const round = (i: number, j: number) => (i & 1) + 2 * (j & 1);
+const BLOCKS_KEPT = 4000; // about three times what is loaded
+const adsUp = new WeakMap<Perlin, Map<string, ShownAd[]>>(); // by world, then block
+
+function adsAround(
+  seed: Seed,
+  noise: Perlin,
+  x: number,
+  z: number,
+  plans: (e: CatalogueEntry) => BuildingPlan,
+): ShownAd[] {
+  const own = round(Math.round(x / CELL_SIZE), Math.round(z / CELL_SIZE));
+  let known = adsUp.get(noise);
+  if (!known) adsUp.set(noise, (known = new Map()));
+  const out: ShownAd[] = [];
+  for (let di = -1; di <= 1; di++)
+    for (let dj = -1; dj <= 1; dj++) {
+      const [nx, nz] = [x + di * CELL_SIZE, z + dj * CELL_SIZE];
+      if (round(Math.round(nx / CELL_SIZE), Math.round(nz / CELL_SIZE)) >= own) continue;
+      const key = `${seed},${nx},${nz}`;
+      let ads = known.get(key);
+      if (!ads) {
+        ads = adsOf(generateCityBlock(seed, noise, nx, nz, plans));
+        if (known.size >= BLOCKS_KEPT) known.delete(known.keys().next().value!); // the oldest
+        known.set(key, ads);
+      }
+      out.push(...ads);
+    }
+  return out;
+}
+
 // The block at corner (x, z): the planned block's objects, and the towers with
 // their signs.
 export function generateCityBlock(
@@ -168,9 +204,13 @@ export function generateCityBlock(
 ): CityBlockObject[] {
   const towers = towersAt(seed, noise, x, z);
   const found = cityBuildingAt(seed, noise, x, z, towers);
-  const objects: CityBlockObject[] = generatePlannedBlock(seed, noise, x, z, plans, found);
+  const around = adsAround(seed, noise, x, z, plans);
+  const objects: CityBlockObject[] = generatePlannedBlock(seed, noise, x, z, plans, found, around);
   const { building, district } = found;
-  const spectacle = spectacleAt(seed, x, z, district.kind, building, towers, plans);
+  const spectacle = spectacleAt(seed, x, z, district.kind, building, towers, plans, [
+    ...around,
+    ...adsOf(objects),
+  ]);
   if (!towers.length) return [...objects, ...spectacle];
 
   // signs of the low building that the towers swallow
@@ -208,6 +248,7 @@ export function generateCityBlock(
         edges: walls.edges,
         neonSlots: [], // the street's signs are the low building's
       },
+      [...around, ...adsOf([...kept, ...signs, ...spectacle])],
     );
     // placeSigns checks the host's own volumes. Only other towers can
     // obstruct its screens here, including when a screen is off-centre.
@@ -295,6 +336,7 @@ function spectacleAt(
   building: PlannedBuildingObject,
   towers: readonly TowerObject[],
   plans: (e: CatalogueEntry) => BuildingPlan,
+  shown: readonly ShownAd[],
 ): SpectacleObject[] {
   const out: SpectacleObject[] = [];
   if (LANDMARKS.has(building.family)) return out;
@@ -309,13 +351,13 @@ function spectacleAt(
       const p = worldPoint(building, (rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2);
       // it turns to the viewer, so it needs its width on every side
       const room = CITY_BLOCK_SIZE / 2 - Math.max(Math.abs(p.x - building.x), Math.abs(p.z - building.z));
-      hologram = hologramAt(seed, p.x, tier.y1, p.z, 2 * room - 8);
+      hologram = hologramAt(seed, p.x, tier.y1, p.z, 2 * room - 8, shown);
     } else if (towers[0].family === 'spire') {
       const free = [0, 1, 2, 3]
         .map((i) => ({ x: building.x + (i % 2 ? SLOT : -SLOT), z: building.z + (i < 2 ? -SLOT : SLOT) }))
         .filter((p) => !insideTower(towers, p.x, p.z));
       const p = free[Math.floor(h('place') * free.length)];
-      if (p) hologram = hologramAt(seed, p.x, roofAt(low, building, p.x, p.z), p.z, 2 * SLOT);
+      if (p) hologram = hologramAt(seed, p.x, roofAt(low, building, p.x, p.z), p.z, 2 * SLOT, shown);
     }
     if (hologram) out.push(hologram);
   }

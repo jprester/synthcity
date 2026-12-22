@@ -20,6 +20,7 @@
 
 import { hashFloat, hashRandom } from '../hash.ts';
 import type { Random, Seed } from '../hash.ts';
+import { AdChooser, adId, type ShownAd } from './adVariety.ts';
 import type { DistrictKind, DistrictStyle } from './districts.ts';
 import type { AdBay } from './planContext.ts';
 import { CELL_SIZE, CITY_BLOCK_SIZE } from './world.ts';
@@ -198,6 +199,7 @@ export const SIGN_LAYOUT = {
     home: 0.8, // chance the company is one of the district's own trades
   },
   bayFit: 0.13, // an ad may be this far off its frame's shape
+  boardReach: 200, // a board may repeat one at least this far away
   ownArt: 0.6, // chance an ad comes from the billboards atlas, where one fits
   // chance of each effect, by kind of sign
   effects: { posterVideo: 0.3, neonFlicker: 0.07 },
@@ -235,9 +237,17 @@ const FILM_ART: Piece[] = (['billboards', 'posters', 'screens', 'videos'] as con
 
 // One of the pieces that fill a face's width well.
 const WELL = 0.75; // share of the widest one's width; higher repeats a few pieces
-function widest(pieces: readonly Piece[], widthOf: (p: Piece) => number, pick: number): Piece {
+function widest(
+  pieces: readonly Piece[],
+  widthOf: (p: Piece) => number,
+  pick: number,
+  ads: AdChooser,
+): Piece {
   const most = Math.max(...pieces.map(widthOf));
-  const best = pieces.filter((p) => widthOf(p) >= most * WELL);
+  const best = ads.fresh(
+    pieces.filter((p) => widthOf(p) >= most * WELL),
+    adId,
+  );
   return best[Math.floor(pick * best.length)];
 }
 
@@ -306,17 +316,20 @@ function worldDir(b: Building, [x, z]: [number, number]): [number, number] {
   return [c * x + sn * z, -sn * x + c * z];
 }
 
-// Signs for one building with ads, appended to out.
+// Signs for one building with ads, appended to out. shown: the ads already up
+// on its block and the ones around it, which it avoids repeating.
 export function placeSigns(
   out: SignObject[],
   building: Building,
   seed: Seed,
   district: DistrictStyle,
   walls: SignWalls,
+  shown: readonly ShownAd[] = [],
 ): void {
   const start = out.length;
-  placeOnWalls(out, building, seed, district, walls);
-  placeCrown(out, building, seed, district, walls, out.slice(start));
+  const ads = new AdChooser(shown, building.x, building.z);
+  placeOnWalls(out, building, seed, district, walls, ads);
+  placeCrown(out, building, seed, district, walls, out.slice(start), ads);
   // effects: hashes of each sign's own position, apart from the placement stream
   for (let i = start; i < out.length; i++) out[i].effect = signEffect(seed, out[i]);
 }
@@ -351,7 +364,8 @@ function placeCrown(
   seed: Seed,
   district: DistrictStyle,
   walls: SignWalls,
-  ads: readonly SignObject[], // already on the building
+  own: readonly SignObject[], // its ads
+  ads: AdChooser,
 ): void {
   const L = SIGN_LAYOUT.logo;
   let crowns = walls.crowns ?? [];
@@ -359,11 +373,12 @@ function placeCrown(
     crowns = walls.edges ?? [];
   if (!crowns.length) return;
   const random = hashRandom(seed, building.x, building.z, 'crown-logo');
-  const own = TRADES[district.kind];
-  const from = own.length && random() < L.home ? own : COMPANIES;
+  const trades = TRADES[district.kind];
+  const idOf = (company: string) => 'logo:' + company;
+  const from = ads.fresh(trades.length && random() < L.home ? trades : COMPANIES, idOf);
   const picked = from[Math.floor(random() * from.length)];
   // a tower with a company's own ad on it is that company's
-  const layouts = LOGOS.get(ads.map(advertiser).find((c) => c) ?? picked)!;
+  const layouts = LOGOS.get(own.map(advertiser).find((c) => c) ?? picked)!;
   const every = random() < 0.6 ? 1 : 2;
   for (let i = 0; i < crowns.length; i += every) {
     const r = crowns[i];
@@ -430,6 +445,7 @@ function placeOnWalls(
   seed: Seed,
   district: DistrictStyle,
   facades: SignWalls,
+  ads: AdChooser, // told of each ad it puts up
 ): void {
   const start = out.length;
   const L = SIGN_LAYOUT;
@@ -455,16 +471,14 @@ function placeOnWalls(
     });
   };
   // each picture once on a building, while there are others that would do
-  const used = new Set<Piece>();
-  const choose = (pool: Piece[]): Piece | null => {
-    const fresh = pool.filter((p) => !used.has(p));
-    let from = fresh.length ? fresh : pool;
+  const choose = (pool: Piece[], reach?: number): Piece | null => {
+    let from = ads.fresh(pool, adId, reach);
     if (!from.length) return null;
     // our own ads are the best of them
     const own = from.filter((p) => p.atlas === 'billboards');
     if (own.length && random() < SIGN_LAYOUT.ownArt) from = own;
     const piece = from[Math.floor(random() * from.length)];
-    used.add(piece);
+    ads.add(adId(piece));
     return piece;
   };
 
@@ -484,7 +498,10 @@ function placeOnWalls(
     }
     const width = rect.s1 - rect.s0;
     const shape = width / height;
-    const piece = choose(BOARD_ART.filter((a) => Math.abs(Math.log(a.aspect / shape)) < L.bayFit));
+    const piece = choose(
+      BOARD_ART.filter((a) => Math.abs(Math.log(a.aspect / shape)) < L.bayFit),
+      L.boardReach,
+    );
     if (!piece) continue;
     const rim = kind === 'frame' ? 0.12 : 0; // the frame shows round the ad
     const h = Math.min(height - 2 * rim, (width - 2 * rim) / piece.aspect);
@@ -496,7 +513,7 @@ function placeOnWalls(
   }
 
   // a light show, or a film of light over a tower's floors
-  const show = placeShow(out, building, facades, district, random, hemmedIn);
+  const show = placeShow(out, building, facades, district, random, ads, hemmedIn);
   const F = L.film;
   let films = 0;
   if (!show && facades.height >= F.minBuilding)
@@ -521,12 +538,12 @@ function placeOnWalls(
       out.push({ ...sign, switches: false });
       films++;
     }
-  const screens = placeMediaWall(building, seed, facades, district, hemmedIn);
+  const screens = placeMediaWall(building, seed, facades, district, ads, hemmedIn);
   if (screens.length) {
     // the building's one statement: no other light on its faces
     const others = out.splice(start).filter((s) => s.mount !== 'film');
     out.push(...others, ...screens);
-  } else placeHolos(out, building, seed, facades, district, hemmedIn);
+  } else placeHolos(out, building, seed, facades, district, ads, hemmedIn);
 
   // posters on blank walls, near the street
   const p = L.poster;
@@ -539,7 +556,10 @@ function placeOnWalls(
       if (random() >= district.posterChance) continue;
       const tallest = Math.min(p.height[0] + random() * (p.height[1] - p.height[0]), y1 - y0 - 2 * margin);
       if (tallest < p.minHeight) continue;
-      const piece = choose(BOARD_ART.filter((a) => (width - 2 * margin) / a.aspect >= p.minHeight));
+      const piece = choose(
+        BOARD_ART.filter((a) => (width - 2 * margin) / a.aspect >= p.minHeight),
+        L.boardReach,
+      );
       if (!piece) continue;
       const h = Math.min(tallest, (width - 2 * margin) / piece.aspect);
       const w = h * piece.aspect;
@@ -564,7 +584,7 @@ function placeOnWalls(
     if (!isBoard && roll >= district.roofBoards + district.neonSigns * R.neon.chance) continue;
     if (rect.y0 < R.heights[0] || rect.y0 > R.heights[1]) continue;
     const kind = isBoard ? R.board : R.neon;
-    const piece = isBoard ? choose(boards) : null;
+    const piece = isBoard ? choose(boards, L.boardReach) : null;
     const atlas = piece?.atlas ?? 'neon';
     const art = piece?.art ?? wide[Math.floor(random() * wide.length)];
     const { aspect } = ART[atlas].entries[art];
@@ -598,6 +618,7 @@ function placeMediaWall(
   seed: Seed,
   facades: SignWalls,
   district: DistrictStyle,
+  ads: AdChooser,
   hemmedIn: (rect: FacadeRect, box: Box, reach: number) => boolean,
 ): SignObject[] {
   const L = SIGN_LAYOUT.led;
@@ -627,7 +648,7 @@ function placeMediaWall(
   for (const r of faces) {
     const fits = LED_ART.filter((p) => widthOn(r, p.aspect));
     if (!fits.length) continue;
-    const piece = widest(fits, (p) => widthOn(r, p.aspect), pick);
+    const piece = widest(fits, (p) => widthOn(r, p.aspect), pick, ads);
     const first = screen(r, piece, widthOn(r, piece.aspect));
     if (!first) continue;
     if (corner)
@@ -650,6 +671,7 @@ function placeHolos(
   seed: Seed,
   facades: SignWalls,
   district: DistrictStyle,
+  ads: AdChooser,
   hemmedIn: (rect: FacadeRect, box: Box, reach: number) => boolean,
 ): void {
   const L = SIGN_LAYOUT.holo;
@@ -664,7 +686,7 @@ function placeHolos(
     const wide = (rect.s1 - rect.s0) * between(L.fill);
     const tall = rect.y1 - rect.y0 - 2 * SIGN_LAYOUT.margin;
     const widthOf = ({ aspect }: Piece) => Math.min(wide, Math.min(L.height[1], tall * L.maxShare) * aspect);
-    const { atlas, art, aspect } = widest(HOLO_ART, widthOf, pick);
+    const { atlas, art, aspect } = widest(HOLO_ART, widthOf, pick, ads);
     const w = widthOf({ atlas, art, aspect });
     const h = w / aspect;
     const y0 = rect.y0 + SIGN_LAYOUT.margin + (tall - h) * random();
@@ -690,6 +712,7 @@ function placeShow(
   facades: SignWalls,
   district: DistrictStyle,
   random: Random,
+  ads: AdChooser,
   hemmedIn: (rect: FacadeRect, box: Box, reach: number) => boolean,
 ): boolean {
   const L = SIGN_LAYOUT.show;
@@ -725,7 +748,10 @@ function placeShow(
     if (!first) {
       const words = SHOW_ART.map((w) => fit(r, w)).filter((w) => w.fits);
       if (!words.length) continue;
-      const tall = words.filter((w) => w.cover >= L.cover);
+      const tall = ads.fresh(
+        words.filter((w) => w.cover >= L.cover),
+        ({ art }) => adId({ atlas: 'lightshow', art }),
+      );
       const word = tall.length
         ? tall[Math.floor(pick * tall.length)]
         : words.reduce((a, b) => (b.width * b.height > a.width * a.height ? b : a));

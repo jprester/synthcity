@@ -5,6 +5,7 @@
 
 import { hashFloat, hashRandom, type Seed } from '../hash.ts';
 import atlasData from '../assets/adAtlases.json';
+import { AdChooser, adId, type ShownAd } from './adVariety.ts';
 import type { DistrictKind } from './districts.ts';
 import type { SignAtlas } from './signs.ts';
 
@@ -98,6 +99,7 @@ export function hologramAt(
   roof: number,
   z: number,
   maxWidth: number,
+  shown: readonly ShownAd[] = [], // around it
 ): HologramObject | null {
   const random = hashRandom(seed, x, z, 'hologram-look');
   const L = HOLOGRAM_LAYOUT;
@@ -106,7 +108,8 @@ export function hologramAt(
     (a) => a.height >= L.minHeight,
   );
   if (!fits.length) return null;
-  const { atlas, art, aspect, height } = fits[Math.floor(random() * fits.length)];
+  const fresh = new AdChooser(shown, x, z).fresh(fits, adId);
+  const { atlas, art, aspect, height } = fresh[Math.floor(random() * fresh.length)];
   return {
     kind: 'hologram',
     atlas,
