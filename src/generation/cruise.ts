@@ -6,15 +6,18 @@
 // may climb or sink to another height.
 
 import { hashFloat, type Seed } from '../hash.ts';
+import { isOpenStreet } from './skyways.ts';
 import { CELL_SIZE, ROAD_WIDTH } from './world.ts';
 
 const RADIUS = 26; // of a corner; the largest that keeps clear of the blocks
 const ARC = (Math.PI / 2) * RADIUS;
 const MARGIN = 60; // level flight before and after a corner
 // The two storeys it cruises in lie between the lanes of the flying traffic
-// (traffic.ts), which keep to the middle of the street: 20-60, 220-260, 420-460.
-export const LOW = [80, 180] as const;
-export const HIGH = [290, 395] as const;
+// (traffic.ts), which keep to the middle of the street: 20-60, 220-260, 420-460,
+// and between the bridges over it (skyways.ts). It changes between them only
+// over streets without bridges.
+export const LOW = [96, 146] as const;
+export const HIGH = [300, 385] as const;
 // Climbing through the lanes in between, it moves aside by this much.
 const ASIDE = 7;
 
@@ -80,13 +83,16 @@ export class CruiseRoute {
     const n = this.count++;
     const h = (purpose: string) => hashFloat(this.seed, n, 'cruise:' + purpose);
     const last = this.legs[this.legs.length - 1];
-    const storey = h('storey') < 0.6 ? LOW : HIGH;
+    const line = Math.round(((dir % 2 ? z : x) + ROAD_WIDTH / 2) / CELL_SIZE);
+    const open = isOpenStreet(this.seed, dir % 2 ? 'x' : 'z', line);
+    const storey = (open ? h('storey') < 0.55 : y0 < 235) ? LOW : HIGH;
+    const changes = (storey === LOW) !== y0 < 235; // a long climb takes a longer leg
     this.legs.push({
       start: last ? last.start + last.length + ARC : 0,
       x,
       z,
       dir,
-      length: (4 + Math.floor(h('blocks') * 6)) * CELL_SIZE - 2 * RADIUS,
+      length: Math.max(changes ? 6 : 4, 4 + Math.floor(h('blocks') * 6)) * CELL_SIZE - 2 * RADIUS,
       y0,
       y1: storey[0] + h('height') * (storey[1] - storey[0]),
       turn: h('turn') < 0.5 ? 1 : -1,

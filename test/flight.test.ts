@@ -7,6 +7,7 @@ import { Collider } from '../src/classes/Collider.ts';
 import { Controls } from '../src/classes/Controls.ts';
 import { Flyer } from '../src/classes/Flyer.ts';
 import { GeneratorItem_CityBlock } from '../src/classes/GeneratorItem_CityBlock.ts';
+import { SkywayKit } from '../src/classes/SkywayKit.ts';
 import { CruiseRoute } from '../src/generation/cruise.ts';
 import { CELL_SIZE } from '../src/generation/world.ts';
 import { makeWorld } from './helpers.ts';
@@ -53,6 +54,7 @@ describe('the cruise route', () => {
     collider.enabled = true;
     const world = makeWorld({ worldSeed: seed });
     world.collider = collider;
+    world.skyways = new SkywayKit(world.instances, world.time);
     const built = new Set<string>();
     const route = new CruiseRoute(seed, 0, 140, 0);
     const p = new Vector3();

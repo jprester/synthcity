@@ -32,6 +32,7 @@ import {
   type SpectacleObject,
 } from './spectacle.ts';
 import { dropOverlappingSigns, placeSigns, type FacadeRect, type SignObject } from './signs.ts';
+import { skywayBoxesAround, type Box } from './skyways.ts';
 import { CELL_SIZE, CITY_BLOCK_SIZE, districtAt, pick } from './world.ts';
 
 // Films and floating ads on a tower, however many wall segments its shape has: most have none.
@@ -205,12 +206,15 @@ export function generateCityBlock(
   const towers = towersAt(seed, noise, x, z);
   const found = cityBuildingAt(seed, noise, x, z, towers);
   const around = adsAround(seed, noise, x, z, plans);
-  const objects: CityBlockObject[] = generatePlannedBlock(seed, noise, x, z, plans, found, around);
+  const skyways = skywayBoxesAround(seed, noise, x, z, plans);
+  const objects: CityBlockObject[] = generatePlannedBlock(seed, noise, x, z, plans, found, around).filter(
+    (o) => o.kind !== 'sign' || !crossed(o, skyways),
+  );
   const { building, district } = found;
   const spectacle = spectacleAt(seed, x, z, district.kind, building, towers, plans, [
     ...around,
     ...adsOf(objects),
-  ]);
+  ]).filter((o) => o.kind !== 'hologram' || !holoCrossed(o, skyways));
   if (!towers.length) return [...objects, ...spectacle];
 
   // signs of the low building that the towers swallow
@@ -261,7 +265,7 @@ export function generateCityBlock(
       const logo = s.mount === 'logo';
       if (logo ? logos >= 4 : campaigns >= TOWER_AD_LIMIT || facing.has(s.yaw)) continue;
       if (towers.some((other) => other !== t && blockedByTower(s, other, plans(other).height))) continue;
-      if (blockedByStreet(s, building)) continue;
+      if (blockedByStreet(s, building) || crossed(s, skyways)) continue;
       if (spectacle.some((o) => o.kind === 'hologram' && behindHologram(s, o))) continue;
       if (
         !logo &&
@@ -288,6 +292,29 @@ function blockedByStreet(s: SignObject, b: PlannedBuildingObject) {
   const e = signExtent(s);
   return Math.max(Math.abs(s.x - b.x) + e.x, Math.abs(s.z - b.z) + e.z) >= CITY_BLOCK_SIZE / 2;
 }
+// is a road in a sign's place, or right in front of it?
+function crossed(s: SignObject, roads: readonly Box[]) {
+  const e = signExtent(s);
+  return roads.some(
+    (r) =>
+      s.x + e.x + 1.5 > r.x0 &&
+      s.x - e.x - 1.5 < r.x1 &&
+      s.z + e.z + 1.5 > r.z0 &&
+      s.z - e.z - 1.5 < r.z1 &&
+      s.y + s.height / 2 > r.y0 &&
+      s.y - s.height / 2 < r.y1,
+  );
+}
+const holoCrossed = (o: HologramObject, roads: readonly Box[]) =>
+  roads.some(
+    (r) =>
+      o.x + o.width / 2 > r.x0 &&
+      o.x - o.width / 2 < r.x1 &&
+      o.z + o.width / 2 > r.z0 &&
+      o.z - o.width / 2 < r.z1 &&
+      o.y + o.lift + o.height > r.y0 &&
+      o.y < r.y1,
+  );
 function blockedByTower(s: SignObject, t: TowerObject, height: number) {
   if (s.y - s.height / 2 >= height) return false;
   const e = signExtent(s),

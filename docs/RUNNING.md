@@ -68,6 +68,7 @@ After streaming, at most two idle meshes are released per frame. The cache favor
 
 ### Freeroam viewpoints (rain)
 
+- Skyways: [bridges over a street](http://localhost:5173/?seed=9746&mode=freeroam&fov=58&at=292,-70&alt=125&yaw=0&pitch=-3) · [walks and monorail beams](http://localhost:5173/?seed=9746&mode=freeroam&fov=58&at=147,640&alt=66&yaw=-14&pitch=-28) · [stacked garden bridges](http://localhost:5173/?seed=9746&mode=freeroam&fov=58&at=-12,494&alt=160.5&yaw=50&pitch=-3) · [glazed walkway](http://localhost:5173/?seed=9746&mode=freeroam&fov=58&at=-316,480&alt=81&yaw=15&pitch=-6) · [bend into a tower](http://localhost:5173/?seed=9746&mode=freeroam&fov=58&at=-300,452&alt=100&yaw=90&pitch=-15)
 - [Rainy street](http://localhost:5173/?rain=1&mode=freeroam&seed=4217&at=-12,-62&alt=16&yaw=0&pitch=-14&fov=62)
 - [Underpass: wet reflections](http://localhost:5173/?rain=1&mode=freeroam&seed=9746&at=-12,-420&alt=5&yaw=180&pitch=3&fov=70)
 - [Steam vent](http://localhost:5173/?rain=1&mode=freeroam&seed=4217&at=-12,-176&alt=15&yaw=180&pitch=-4&fov=62)

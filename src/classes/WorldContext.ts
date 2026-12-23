@@ -3,6 +3,7 @@ import type { PlumePass } from '../rendering/plumes.ts';
 import type { SpectaclePass } from '../rendering/spectacle.ts';
 import type { StreetFurnitureKit } from './StreetFurnitureKit.ts';
 import type { RoadKit } from './RoadKit.ts';
+import type { SkywayKit } from './SkywayKit.ts';
 import type { PlannedKit } from './PlannedKit.ts';
 import type { VehicleKit } from './VehicleKit.ts';
 // What generator items (city blocks, lights, traffic) get from the game.
@@ -44,6 +45,7 @@ export interface InstancesLike {
   setData(handle: InstanceHandle, data: ArrayLike<number>, offset?: number): void;
   setBrightness(handle: InstanceHandle, brightness: number): void;
   remove(handle: InstanceHandle): void;
+  releaseUnused?(geometry: BufferGeometry): boolean;
 }
 
 // the player as seen by the world: decorations face the camera, traffic turns
@@ -69,6 +71,7 @@ export interface WorldContext {
   cityLights: CityLight[];
   instances: InstancesLike;
   roads?: RoadKit;
+  skyways?: SkywayKit; // bridges and viaducts between the towers
   vehicles: VehicleKit; // the flying traffic's
   signLights?: SignLightMap; // the light signs spill onto walls and streets
   lampLights?: SignLightMap; // the light rooftop lamps spill

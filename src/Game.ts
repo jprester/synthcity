@@ -7,6 +7,7 @@ import {
   type Quality,
 } from './graphics.ts';
 import { RoadKit } from './classes/RoadKit.ts';
+import { SkywayKit } from './classes/SkywayKit.ts';
 import {
   Scene,
   Color,
@@ -429,6 +430,7 @@ export class Game {
               this.assets.time,
             )
           : undefined,
+      skyways: new SkywayKit(this.instances, this.assets.time),
       roads: new RoadKit(this.settings.worldSeed, this.instances, this.assets.time, this.assets.streetSeed),
       furniture:
         this.labTextures && !this.settings.lab

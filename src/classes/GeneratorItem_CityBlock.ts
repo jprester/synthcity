@@ -10,6 +10,8 @@ import {
   Vector3,
 } from 'three';
 
+import { skywaysAt } from '../generation/skyways.ts';
+import type { BlockSkyways } from './SkywayKit.ts';
 import { hashFloat, hashRandom } from '../hash.ts';
 import type { Random } from '../hash.ts';
 import { AD_ATLASES, AD_MATERIALS, SIGN_MODELS, filmKey, signData } from '../rendering/adArt.ts';
@@ -53,6 +55,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
   plumeHandles: number[] = [];
   spectacleHandle = 0;
 
+  skyways: BlockSkyways | null = null;
   constructor(x: number, z: number, context: WorldContext) {
     this.x = x;
     this.z = z;
@@ -111,6 +114,12 @@ class GeneratorItem_CityBlock implements GeneratorItem {
     if (context.signLights) this.lightHandle = context.signLights.add(new Float32Array(this.lights));
     // the roads draw themselves; their solid parts collide
     context.roads?.add(x, z, this.instances, this.detailMeshes);
+    if (context.skyways) {
+      const pieces = skywaysAt(context.seed, context.noise, x, z, (e) => kit.plan(e));
+      this.skyways = context.skyways.add(pieces, x, z);
+      this.instances.push(...this.skyways.handles);
+      if (this.skyways.proxy) this.detailMeshes.push(this.skyways.proxy);
+    }
     for (const mesh of this.detailMeshes) context.collider.add(mesh);
   }
 
@@ -204,6 +213,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
     for (const mesh of this.detailMeshes) {
       collider.remove(mesh.uuid);
     }
+    if (this.skyways) this.context.skyways!.release(this.skyways);
     this.planned?.remove();
     for (const t of this.towers) t.remove();
     this.furniture?.remove();

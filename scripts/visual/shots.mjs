@@ -370,3 +370,27 @@ for (const [name, at, yaw, alt] of [
     frames: [1],
   });
 }
+// Bridges between towers, a viaduct with a ramp off it, and a garden bridge.
+SHOTS.push(
+  {
+    name: 'skyways-canyon',
+    mode: 'freeroam',
+    seed: 9746,
+    view: { at: '292,-70', alt: '125', yaw: '0', pitch: '-3', fov: '58' },
+    frames: [1],
+  },
+  {
+    name: 'skyways-viaduct',
+    mode: 'freeroam',
+    seed: 9746,
+    view: { at: '147,640', alt: '66', yaw: '-14', pitch: '-28', fov: '58' },
+    frames: [1],
+  },
+  {
+    name: 'skyways-garden',
+    mode: 'freeroam',
+    seed: 9746,
+    view: { at: '-12,494', alt: '160.5', yaw: '50', pitch: '-3', fov: '58' },
+    frames: [1],
+  },
+);
