@@ -430,20 +430,28 @@ const surfaces = /* glsl */ `
     // fade toward the back so the box never reads as a flat card
     col *= .55 + .45 * exp(-z * .12);
 
-    // two furniture layers, back to front
+    // Two furniture layers, back to front. Unrolled by three.js on purpose: a
+    // loop left in this shader, even one that never runs, doubles the cost of
+    // every facade pixel on Metal (ANGLE adds a volatile write to each loop).
     float glow;
-    for (int i = 1; i >= 0; i--) {
-      float zf = (kind == 1 ? 3.5 : 1.2) + float(i) * (kind == 1 ? 4. : 2.3) + .4 * hash3(vec3(floorId, s.id, 40. + float(i)));
-      if (zf >= z) continue;
-      vec2 fp = g + d.xy * (zf / -d.z);
-      float fx = fp.x + bay * pitch;
-      float cover = furniture(vec2(fx, fp.y), hash3(vec3(floorId, s.id, float(i))) * 37., pix * (1. + zf * .2), kind, glow);
-      vec3 shade = s.lit > .5 ? L * vec3(.035, .034, .036) * (1. + .6 * fp.y) : dark * .4;
-      col = mix(col, shade, cover);
-      // screens: on in lit rooms, rarely in dark ones
-      float on = s.lit > .5 ? 1. : step(.93, hash3(vec3(floorId, s.id, 43. + float(i))));
-      col += glow * on * vec3(.16, .3, .55) * (s.lit > .5 ? .7 : .45);
+    #pragma unroll_loop_start
+    for ( int i = 0; i < 2; i ++ ) {
+      {
+        float layer = 1. - float(UNROLLED_LOOP_INDEX);
+        float zf = (kind == 1 ? 3.5 : 1.2) + layer * (kind == 1 ? 4. : 2.3) + .4 * hash3(vec3(floorId, s.id, 40. + layer));
+        if (zf < z) {
+          vec2 fp = g + d.xy * (zf / -d.z);
+          float fx = fp.x + bay * pitch;
+          float cover = furniture(vec2(fx, fp.y), hash3(vec3(floorId, s.id, layer)) * 37., pix * (1. + zf * .2), kind, glow);
+          vec3 shade = s.lit > .5 ? L * vec3(.035, .034, .036) * (1. + .6 * fp.y) : dark * .4;
+          col = mix(col, shade, cover);
+          // screens: on in lit rooms, rarely in dark ones
+          float on = s.lit > .5 ? 1. : step(.93, hash3(vec3(floorId, s.id, 43. + layer)));
+          col += glow * on * vec3(.16, .3, .55) * (s.lit > .5 ? .7 : .45);
+        }
+      }
     }
+    #pragma unroll_loop_end
     roomCover = 1.;
     return col;
   }
@@ -1204,6 +1212,6 @@ export function createFacadeMaterial(textures: FacadeTextures, time: { value: nu
         'if (uDebug > .5) outgoingLight = uDebug > 2.5 && uDebug < 3.5 ? debugColor(surf) : debugColor(surf) * .09;\n#include <opaque_fragment>',
       );
   };
-  material.customProgramCacheKey = () => 'facade-v13';
+  material.customProgramCacheKey = () => 'facade-v14';
   return material;
 }

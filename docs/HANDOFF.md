@@ -126,6 +126,7 @@ Suggested order. Each task lists what "done" looks like and the traps I know abo
 ### 4. Performance
 
 - **Measure first — done.** `?stats=1` shows an overlay (`src/ui/stats.ts`), and `npm run perf` flies drive mode in Chromium on the real GPU and prints it every second.
+  - Current (2026-12-23, Apple M5 on battery, High at 2400×1350 uncapped, seed 9746): cruise about 85 fps, the ad crossing 83, cruise in rain 79. Before the facade shader's one loop was unrolled: 42, 45 and 40. At the crossing the facades take about 8 of 10 ms; of those the ten district point lights about 1.5 ms and the near window detail about 1 ms. Unrolling the loops of the haze, sign and hologram shaders gained nothing.
   - Baseline (2026-09-30, Apple M5, 1920×1080, seed 9746): 175–220 fps, about 2,000 draw calls (all passes), about 1.05 M triangles and about 8,600 scene objects.
   - CPU: update about 0.3 ms, render about 5.3 ms. The frame is CPU-bound in three.js traversal and draw submission, which is what instancing cuts.
   - The worst frame per half second stayed under 9 ms, so row construction isn't a visible hitch on this machine.

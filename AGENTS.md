@@ -127,6 +127,7 @@ Generation and rendering are separate. New world content goes into `src/generati
 
 - Per-frame motion takes `k` (frame time in 60 Hz frames, `src/classes/frameRate.ts`): scale increments by `k`, use `decay(f, k)` for damping and `ease(a, k)` for easing. Never assume 60 Hz.
 - TypeScript (strict) and three.js; no framework. Vite runs `.ts` directly; `tsc` only type-checks. Import local modules with their `.ts` extension. Type data contracts explicitly (e.g. `BlockObject`, `WorldContext`) rather than reaching for `any`. Match the surrounding code; Prettier handles formatting.
+- No plain loops in the facade shader (`src/rendering/facade.ts`): on Metal one loop, even in a branch that never runs, doubled the cost of every facade pixel. Use three.js's `#pragma unroll_loop_start` form; `test/facadeShader.test.ts` checks it.
 - three.js is pinned at 0.186.1 (with `@types/three` 0.186.0). The bloom and FXAA passes are vendored from r159 in `src/lib/three-r159/` to keep the tuned look; don't swap them for the current addons as a side effect. Upgrades are separate, visually verified tasks.
 - Keep commits focused: one concern per commit, with the verification you ran mentioned in the message.
 - Put large binary assets in `public/assets/` only when they are actually referenced.
@@ -137,7 +138,7 @@ Detailed task notes, open decisions and known traps: [docs/HANDOFF.md](docs/HAND
 
 Roughly in priority order:
 
-1. **Performance.** Buildings, ground and wall signs are instanced (`InstancePool`). At 1080p the frame is GPU-bound on bloom and fill rate; measure with `npm run perf`.
+1. **Performance.** Buildings, ground and wall signs are instanced (`InstancePool`). The frame is GPU-bound, mostly on shading the facades (`facade.ts`); measure with `npm run perf`.
 2. **Smaller fixes.**
    - FXAA runs before bloom (moving it is a look decision).
 3. **Building textures.** More window images for apartments; sources in `assets-src/`.
