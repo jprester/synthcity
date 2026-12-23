@@ -12,8 +12,8 @@ import { generateCityBlock } from '../src/generation/cityBlock.ts';
 import { HIGH, LOW } from '../src/generation/cruise.ts';
 import { districtKindAt } from '../src/generation/districts.ts';
 import {
-  DEPTH,
   HEADROOM,
+  depthOf,
   boxOf,
   isOpenStreet,
   pointOn,
@@ -21,6 +21,7 @@ import {
   type SkywayPiece,
 } from '../src/generation/skyways.ts';
 import { CELL_SIZE, ROAD_WIDTH, createDistrictNoise } from '../src/generation/world.ts';
+import { MONORAIL } from '../src/rendering/monorail.ts';
 import { makeWorld } from './helpers.ts';
 
 const SEEDS = [9746, 4217, 6362];
@@ -75,8 +76,15 @@ describe('skyways', () => {
   it('keep out of the way of the flying traffic and the cruise', () => {
     for (const { seed, pieces } of cities)
       for (const p of pieces) {
-        const [low, high] = [p.y - DEPTH, p.y + HEADROOM - 1];
+        const [low, high] = [p.y - depthOf(p.style), p.y + HEADROOM - 1];
         for (const [a, b] of [LOW, HIGH]) expect(high < a - 4 || low > b + 4).toBe(true);
+        if (p.style === 'viaduct' && !p.curve && !p.portals.length) {
+          // over the cars along its street, under those of the crossing ones
+          const alongX = Math.abs(Math.sin(p.heading)) > 0.5;
+          const along = alongX ? 60 : 40;
+          expect(low).toBeGreaterThan(along + 3);
+          if (!alongX) expect(p.y + 4).toBeLessThan(60 - 2);
+        }
         if (!isBridge(p)) continue;
         // it crosses the street that runs the other way
         const overZ = Math.abs(Math.sin(p.heading)) > 0.5;
@@ -108,6 +116,22 @@ describe('skyways', () => {
         }
       }
     }
+  });
+
+  it('the trains come from one piece of their line onto the next', () => {
+    for (const { pieces } of cities)
+      for (const p of pieces.filter((q) => q.style === 'viaduct')) {
+        // longer than a piece: there is one train a track on it
+        expect(p.length + 2 * MONORAIL.car).toBeLessThan(MONORAIL.headway);
+        const end = pointOn(p, p.length);
+        for (const q of pieces) {
+          if (q === p || q.style !== 'viaduct' || q.y !== p.y) continue;
+          if (Math.hypot(q.x - end.x, q.z - end.z) > 0.01) continue;
+          expect(q.s).toBeCloseTo(p.s + p.length, 6);
+          expect(q.tint).toBe(p.tint);
+          expect(Math.cos(q.heading - end.heading)).toBeCloseTo(1, 6);
+        }
+      }
   });
 
   it('no ad or hologram has a road through it', () => {

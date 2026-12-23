@@ -370,7 +370,7 @@ for (const [name, at, yaw, alt] of [
     frames: [1],
   });
 }
-// Bridges between towers, a viaduct with a ramp off it, and a garden bridge.
+// Bridges between towers, a viaduct with a ramp off it, a garden bridge and the monorail.
 SHOTS.push(
   {
     name: 'skyways-canyon',
@@ -392,5 +392,12 @@ SHOTS.push(
     seed: 9746,
     view: { at: '-12,494', alt: '160.5', yaw: '50', pitch: '-3', fov: '58' },
     frames: [1],
+  },
+  {
+    name: 'skyways-monorail',
+    mode: 'freeroam',
+    seed: 9746,
+    view: { at: '131,550', alt: '46', yaw: '20', pitch: '1', fov: '58' },
+    frames: [1, 60],
   },
 );

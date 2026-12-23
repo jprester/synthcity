@@ -430,7 +430,7 @@ export class Game {
               this.assets.time,
             )
           : undefined,
-      skyways: new SkywayKit(this.instances, this.assets.time),
+      skyways: new SkywayKit(this.instances, this.assets.time, this.assets.getTexture('env_night')),
       roads: new RoadKit(this.settings.worldSeed, this.instances, this.assets.time, this.assets.streetSeed),
       furniture:
         this.labTextures && !this.settings.lab

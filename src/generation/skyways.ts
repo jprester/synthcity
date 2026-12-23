@@ -1,7 +1,7 @@
 // The city's upper levels, for people on foot: bridges across the streets
 // between tall buildings, and viaducts that run along a street high over it,
 // turn off into a tower at either end and send walks into others on the way.
-// A viaduct also carries two guide beams for a monorail to come. Pure data: a skyway is made
+// Under a viaduct hangs a monorail (src/classes/SkywayKit.ts). Pure data: a skyway is made
 // of pieces, each straight or a part of a circle (src/classes/SkywayKit.ts
 // builds them).
 //
@@ -57,7 +57,11 @@ export const HALF: Record<SkywayStyle, number> = { viaduct: 7, ramp: 2.6, deck: 
 export const DEPTH = 2.6; // of the structure below the road
 export const HEADROOM = 6.5; // of its lamps and portals above it
 const INSIDE = 7; // how deep a building must at least be behind the wall
-const VIADUCT_HEIGHT = { z: 50, x: 72 }; // by the axis it runs along
+export const HANG = 5; // of the monorail under a viaduct's structure
+export const depthOf = (style: SkywayStyle) => DEPTH + (style === 'viaduct' ? HANG : 0);
+// By the axis it runs along: its trains pass over the flying traffic below, and
+// that of the crossing streets passes over its lamps.
+const VIADUCT_HEIGHT = { z: 52.5, x: 73 };
 const BEND = 19; // radius of a viaduct's turn into a tower
 const RAMP_BEND = 18;
 
@@ -160,19 +164,27 @@ function volumesAt(seed: Seed, noise: Perlin, i: number, j: number, plans: Plans
 // The wall a road at height y meets, coming from the street at place c along
 // it, half wide: its distance across, or null where there is none to land on.
 // dir: which way across it looks (+1 to higher coordinates).
-function wallAt(volumes: readonly Volume[], axis: Axis, dir: 1 | -1, y: number, c: number, half: number) {
+function wallAt(
+  volumes: readonly Volume[],
+  axis: Axis,
+  dir: 1 | -1,
+  y: number,
+  c: number,
+  half: number,
+  depth = DEPTH,
+) {
   const [a0, a1, b0, b1] =
     axis === 'z' ? (['x0', 'x1', 'z0', 'z1'] as const) : (['z0', 'z1', 'x0', 'x1'] as const);
   let nearest: Volume | null = null;
   const front = (v: Volume) => (dir > 0 ? v[a0] : -v[a1]);
   for (const v of volumes) {
-    if (v.y1 < y - DEPTH - 1 || v.y0 > y + HEADROOM + 1) continue;
+    if (v.y1 < y - depth - 1 || v.y0 > y + HEADROOM + 1) continue;
     if (v[b1] < c - half - 1.5 || v[b0] > c + half + 1.5) continue;
     if (!nearest || front(v) < front(nearest)) nearest = v;
   }
   if (!nearest || !nearest.host) return null;
   const v = nearest;
-  if (v.y0 > y - DEPTH - 1 || v.y1 < y + HEADROOM + 1) return null;
+  if (v.y0 > y - depth - 1 || v.y1 < y + HEADROOM + 1) return null;
   if (v[b0] + v.radius > c - half - 1.5 || v[b1] - v.radius < c + half + 1.5) return null;
   if (v[a1] - v[a0] < INSIDE + 3) return null; // it would come out at the back
   return dir > 0 ? v[a0] : v[a1];
@@ -315,7 +327,7 @@ function isFree(pieces: readonly SkywayPiece[], volumes: readonly Volume[]): boo
             at.x < v.x1 + 1 &&
             at.z > v.z0 - 1 &&
             at.z < v.z1 + 1 &&
-            v.y1 > p.y - DEPTH - 1 &&
+            v.y1 > p.y - depthOf(p.style) - 1 &&
             v.y0 < p.y + HEADROOM
           )
             return false;
@@ -364,7 +376,7 @@ function viaductAlong(seed: Seed, noise: Perlin, axis: Axis, line: number, part:
       for (let n = 0; n < 12; n++) {
         const side = h('side', block, n) < 0.5 ? 1 : -1;
         const c = block * CELL_SIZE + 24 + 80 * h('exit', block, n);
-        const wall = wallAt(volumes(block, side), axis, side, y, c, HALF[style]);
+        const wall = wallAt(volumes(block, side), axis, side, y, c, HALF[style], depthOf(style));
         if (wall !== null && Math.abs(wall - street) > reach + 3) out.push({ side, c, wall });
       }
       return out;
@@ -529,7 +541,7 @@ export function boxOf(p: SkywayPiece): Box {
   return {
     x0: Math.min(...xs),
     x1: Math.max(...xs),
-    y0: p.y - DEPTH - 1,
+    y0: p.y - depthOf(p.style) - 1,
     y1: p.y + HEADROOM + 1,
     z0: Math.min(...zs),
     z1: Math.max(...zs),

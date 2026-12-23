@@ -281,10 +281,11 @@ Ads are signs placed on buildings' real walls, sized by their art. They are no l
 `src/generation/skyways.ts` plans them, `src/classes/SkywayKit.ts` builds them.
 
 - A bridge crosses a street where a flat wall faces it on both sides at its height; most stand downtown and in the neon districts. They are for walking. Kinds: a wide deck with trees and benches (sometimes two stacked), a roofed truss, a glazed walkway.
-- A viaduct runs along a street for up to nine blocks at 50 (along z) or 72 (along x), turns into a tower at each end, and has ramps (walks) into others. Streets with a low expressway get none.
+- A viaduct runs along a street for up to nine blocks at 52.5 (along z) or 73 (along x), turns into a tower at each end, and has ramps (walks) into others. Streets with a low expressway get none.
 - **Heights are shared.** `LEVELS`, the traffic's lanes and the cruise's `LOW` and `HIGH` must stay apart; change them together. The cruise changes storey only over open streets, which have no bridges.
 - Ads and holograms give way to roads (`crossed` in cityBlock.ts): about one in eight of the big tower ads went.
-- **Monorail to come.** A viaduct has two guide beams 1.75 either side of its middle (`TRACK` in SkywayKit.ts), top at 1.15 over the walk. The bed leaves 3.5 to either side, and the mouths in the towers are 6 high. `SkywayPiece.s` runs on along the whole viaduct, bends included, so a train can be placed by distance with `pointOn`. The bends' radius is 19, so cars must be short. The towers at the ends could be the stations.
+- **Suspended monorail.** Under each viaduct hang two beams with trains of four short cars, one track each way (`src/rendering/monorail.ts`). Where a train is follows from the world clock and `SkywayPiece.s`, which runs on along the whole viaduct, so the blocks that draw a line need not know of each other. Trains keep one speed and run from tower to tower without a stop; stations on the way would need a stop in that formula. The cars are smooth shells (`trainGeometry` in `SkywayKit.ts`); windows, doors and the glass canopy are drawn on them in the shader, which casts the view ray into the car for its seats, poles and ceiling lights. The cars are empty on purpose: the owner found drawn passengers crude.
+- The trains hang 7.6 below the walk (`depthOf`), over the flying traffic along the street: a viaduct's height leaves only a metre or two either way.
 - Nobody walks on them yet.
 
 ## Procedural feature ideas (after 1–5)

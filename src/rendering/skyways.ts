@@ -59,7 +59,6 @@ const SHADE = /* glsl */ `
     float ax = abs(aside);
     float aa = clamp(fwidth(aside) * .6, .008, .5), as_ = clamp(fwidth(s) * .6, .008, 1.);
     float pool = lampPool(aside, half_, phase, 0.);
-    bool bed = half_ > 6. && ax < 3.5;
     vec2 slab = vec2(floor(aside / 1.2), floor(s / 1.8 + .5 * mod(floor(aside / 1.2), 2.)));
     float near = 1. - smoothstep(.1, .6, max(aa, as_));
     float seam = max(skyLine(fract(aside / 1.2) * 1.2 - .6 - .58, .02, aa),
@@ -68,20 +67,18 @@ const SHADE = /* glsl */ `
     vec3 albedo = vec3(.085, .086, .09) * tone * (1. - .55 * seam);
     float border = half_ - .75;
     albedo *= 1. - .5 * step(border, ax);
-    if (bed) albedo = vec3(.018, .02, .023) * (.6 + .7 * skyNoise(vec2(aside * 3., s * 2.)));
     paint = albedo * (vec3(.05, .085, .11) + ${LAMP} * .85 * pool);
     // rain-wet: the lamps and the signs glint on it
     paint += ${LAMP} * .02 * pool * smoothstep(.5, .95, skyNoise(vec2(aside * 1.3, s * .4)));
-    paint += signLight(vSkyWorld, vec3(0., 1., 0.), 0.) * (bed ? .05 : .14);
-    if (!bed) paint += strip * .34 * skyLine(ax - border, .035, aa) * step(.12, abs(fract(s / 3.6) - .5));
+    paint += signLight(vSkyWorld, vec3(0., 1., 0.), 0.) * .14;
+    paint += strip * .34 * skyLine(ax - border, .035, aa) * step(.12, abs(fract(s / 3.6) - .5));
   } else if (part < 1.5 || (part > 6.5 && part < 7.5) || part > 10.5) {
     bool steel = part > 6.5 && part < 7.5;
     bool track = part > 10.5;
     float grime = .6 + .55 * skyNoise(vec2(s * .5, h * 1.6 + aside)) - .25 * skyNoise(vec2(s * 3.1, h * .3 + aside * .4));
     float joint = steel ? 0. : skyLine(mod(s, 6.) - 3., .05, clamp(fwidth(s) * .6, .02, 1.2));
     vec3 albedo = (steel ? vec3(.035, .042, .05) : vec3(.085, .087, .09)) * grime * (1. - .6 * joint);
-    // a guide beam's running face is worn bright
-    if (track && n.y > .5) albedo = vec3(.16, .165, .17) * grime;
+    if (track) albedo *= .8;
     // the city's glow from below, and a little sky
     vec3 light = mix(vec3(.07, .11, .135), vec3(.13, .125, .13), .5 - .5 * n.y);
     // the lamps, on what faces the walk
@@ -115,7 +112,7 @@ const SHADE = /* glsl */ `
     vec3 lateral = normalize(cross(vec3(0., 1., 0.), n));
     vec3 ray = vec3(dot(look_, lateral), look_.y, max(-dot(look_, n), .02));
     vec3 from = vec3((phase < .5 ? 1. : -1.) * aside, h, 0.);
-    vec3 size = vec3(half_ + .15, half_ > 6. ? 6. : 4.5, half_ > 6. ? 26. : 14.);
+    vec3 size = vec3(half_ + .15, 4.9, half_ > 6. ? 26. : 14.);
     vec3 to = vec3((sign(ray.x) * size.x - from.x) / (abs(ray.x) < 1e-3 ? 1e-3 * sign(ray.x + 1e-6) : ray.x),
                    ((ray.y > 0. ? size.y : 0.) - from.y) / (abs(ray.y) < 1e-3 ? 1e-3 * sign(ray.y + 1e-6) : ray.y),
                    size.z / ray.z);
@@ -168,7 +165,7 @@ export function skywayMaterial(time: { readonly value: number }): MeshBasicMater
         `#include <begin_vertex>
         vPlace = place;
         vLook = look;
-        vSkyNormal = normal;
+        vSkyNormal = mat3(instanceMatrix) * normal;
         vSkyWorld = (modelMatrix * instanceMatrix * vec4(position, 1.)).xyz;`,
       );
     shader.fragmentShader =

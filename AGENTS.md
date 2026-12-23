@@ -79,7 +79,7 @@ src/generation/         pure world generation: plain data from (seed, position),
   adVariety.ts          keeps the same ad from turning up twice close together: a block looks at what its neighbours show (`adsAround` in cityBlock.ts, in four rounds, so the build order doesn't matter)
   spectacle.ts          holograms and searchlights over the tall city's roofs: chances per district, the art that works as a hologram
   traffic.ts            generateTrafficCell: starting state of the vehicles in a cell
-  skyways.ts            the upper levels, for people on foot: bridges between towers on both sides of a street, viaducts along streets that turn into a tower at each end (walks beside two guide beams for a future monorail), and the ramps off them; it lists the heights it shares with the traffic and the cruise (which changes storey only over `isOpenStreet` streets, those without bridges)
+  skyways.ts            the upper levels, for people on foot: bridges between towers on both sides of a street, viaducts along streets that turn into a tower at each end (a garden walk on top, a suspended monorail below), and the ramps off them; it lists the heights it shares with the traffic and the cruise (which changes storey only over `isOpenStreet` streets, those without bridges)
   cruise.ts             the cruise's endless seeded route along the streets, between the traffic's storeys
   cityLight.ts          cityLightHue: district edge lights
   streetFurniture.ts    stops, vending machines, cabinets, benches, posts per pavement side (bands and frame documented there)
@@ -106,7 +106,7 @@ src/classes/
   GeneratorItem_CityBlock.ts   builds a block's meshes from generateCityBlock
   VehicleKit.ts / VehicleShape.ts   the flying traffic's craft (wedges, gliders, spinners, police, shuttles, cargo lifters) and the hull builder they use; material in src/rendering/vehicles.ts
   PlannedKit.ts / BuildingKit.ts   catalogue plans, their merged geometry and collision; the facade material (src/rendering/facade.ts: which rooms are lit, window shapes and wall material per building; lit windows show windows.webp at mid distance and a ray-traced room up close)
-  SkywayKit.ts          one mesh per block of its bridges and viaducts, with their trees and lamps (also what the flight collides with); shading, lamplight and tunnel mouths in src/rendering/skyways.ts
+  SkywayKit.ts          one mesh per block of its bridges and viaducts, with their lamps, a simpler one to collide with, and shared plants; shading, lamplight and tunnel mouths in src/rendering/skyways.ts; the trains' movement and look in src/rendering/monorail.ts
   StreetFurnitureKit.ts  street furniture meshes, and each block's instances and lights by camera distance
   ArchitectureLab.ts    the ?scene=architecture-lab test scene
   GeneratorItem_CityLight.ts   assigns pooled PointLights to district edges
