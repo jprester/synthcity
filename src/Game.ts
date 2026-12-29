@@ -63,6 +63,7 @@ import { RainPass } from './rendering/rain.ts';
 import { WetPass } from './rendering/wet.ts';
 import { ease, frameScale, paceFrame } from './classes/frameRate.ts';
 
+import { skywaysAt } from './generation/skyways.ts';
 import { CITY_BLOCK_SIZE, ROAD_WIDTH, CELL_SIZE, createDistrictNoise } from './generation/world.ts';
 import { districtKindAt } from './generation/districts.ts';
 import type { Perlin } from './lib/perlin.js';
@@ -340,6 +341,7 @@ export class Game {
       this.composer.addPass(this.rain);
     }
     this.heightFog = new HeightFogPass(camera, worldSeed, this.districtNoise, this.rain, time);
+    this.heightFog.divisor = this.adaptive.active === 'performance' ? 3 : 2;
     this.composer.addPass(this.heightFog);
     const { glow, composite } = this.heightFog;
     const depth = () => composite.uniforms.tDepth.value;
@@ -456,6 +458,9 @@ export class Game {
     };
 
     this.planned = world.planned;
+    const plans = world.planned;
+    if (this.rain && plans)
+      this.rain.piecesAt = (x, z) => skywaysAt(world.seed, world.noise, x, z, (e) => plans.plan(e));
     this.furniture = world.furniture;
     this.furniture?.prepare();
     this.updateDetail();
@@ -765,6 +770,7 @@ export class Game {
   private applyProfile() {
     const profile = profiles[this.adaptive.active];
     this.updateDetail();
+    this.heightFog.divisor = this.adaptive.active === 'performance' ? 3 : 2;
     this.maxFps = userSettings.maxFps ?? profile.fps;
     this.setMaxPixelRatio(userSettings.maxPixelRatio ?? profile.dpr);
     this.showGraphics();

@@ -2,6 +2,7 @@
 // material of the built vehicles (src/classes/VehicleKit.ts), whose colours
 // and lights come from vertex attributes.
 
+import { SIGN_LIGHT_GLSL, signLightUniforms } from './signLight.ts';
 import { MeshStandardMaterial } from 'three';
 import type { Texture, WebGLProgramParametersWithUniforms } from 'three';
 
@@ -37,6 +38,7 @@ export function vehicleMaterial(
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = time;
     fadeTraffic(shader);
+    Object.assign(shader.uniforms, signLightUniforms);
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -74,6 +76,7 @@ export function vehicleMaterial(
       .replace(
         '#include <common>',
         `#include <common>
+        ${SIGN_LIGHT_GLSL}
         varying vec3 vPaint, vGlow;
         varying vec2 vSurface;
         varying vec4 vPanel, vEdge;
@@ -125,10 +128,11 @@ export function vehicleMaterial(
         '#include <emissivemap_fragment>',
         `// the night sky's fill, stronger from above: the district lights are
         // far apart, and a vehicle between them would be a black cut-out
+        totalEmissiveRadiance += paintColor * signLight(vCarWorld, vec3(0.), 0.) * 1.6;
         totalEmissiveRadiance += vGlow * (1. - seam) +
           paintColor * mix(vec3(.02, .032, .042), vec3(.06, .09, .11), vUp * vUp);`,
       );
   };
-  material.customProgramCacheKey = () => 'vehicles-3';
+  material.customProgramCacheKey = () => 'vehicles-4';
   return material;
 }

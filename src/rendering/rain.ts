@@ -1,6 +1,9 @@
 import { SIGN_LIGHT_GLSL, signLightUniforms } from './signLight.ts';
 import {
   AdditiveBlending,
+  DataTexture,
+  FloatType,
+  RedFormat,
   DoubleSide,
   Float32BufferAttribute,
   HalfFloatType,
@@ -28,13 +31,13 @@ import {
   type Shelter,
 } from '../generation/weather.ts';
 import type { DistrictKind } from '../generation/districts.ts';
+import { COVER_SIZE, SHELTER_STEP, skyCover, type SkywaysAt } from '../generation/skyCover.ts';
 import { SteamPlumes } from './steam.ts';
 
 export const MAX_SHELTERS = 8;
 // how strongly drops catch the signs' light (signLight.ts)
 const SIGN_GAIN = 6;
 
-const SHELTER_STEP = 38; // recompute shelters when the camera crosses this grid
 const SHELTER_RADIUS = RAIN_LAYERS[RAIN_LAYERS.length - 1].box / 2 + 10;
 
 const quadVertex = `varying vec2 vUv;
@@ -65,6 +68,8 @@ const rainVertex = `
   uniform vec3 cameraPos, cameraVelocity;
   uniform float worldTime, box, minDistance, nearClip, fallSpeed, exposure, maxLength, pixelAngle, dropWidth, intensity;
   uniform vec2 wind;
+  uniform sampler2D tCover;
+  uniform vec2 coverOrigin;
   uniform vec4 shelterRect[${MAX_SHELTERS}];
   uniform float shelterTop[${MAX_SHELTERS}];
   varying vec2 vCorner;
@@ -86,6 +91,7 @@ const rainVertex = `
       vec4 r = shelterRect[i];
       if (p.y < shelterTop[i] && abs(p.x - r.x) < r.z && abs(p.z - r.y) < r.w) fade = 0.;
     }
+    if (p.y < texture2D(tCover, (p.xz - coverOrigin) / ${COVER_SIZE}.).r) fade = 0.;
     vCorner = corner;
     vAlpha = 0.;
     if (fade * intensity <= 0.) {
@@ -163,6 +169,10 @@ export class RainPass extends Pass {
   readonly lightB = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
   readonly blur: ShaderMaterial;
   readonly quad: FullScreenQuad;
+  piecesAt?: SkywaysAt;
+  readonly heights = new Float32Array(COVER_SIZE * COVER_SIZE);
+  readonly cover = new DataTexture(this.heights, COVER_SIZE, COVER_SIZE, RedFormat, FloatType);
+  readonly coverOrigin = new Vector2();
   readonly shelterRect = Array.from({ length: MAX_SHELTERS }, () => new Vector4());
   readonly shelterTop = new Array<number>(MAX_SHELTERS).fill(-1e6);
   readonly resolution = new Vector2(1, 1);
@@ -212,6 +222,8 @@ export class RainPass extends Pass {
           pixelAngle: { value: 0.001 },
           dropWidth: { value: 0.024 },
           intensity: { value: amount },
+          tCover: { value: this.cover },
+          coverOrigin: { value: this.coverOrigin },
           shelterRect: { value: this.shelterRect },
           shelterTop: { value: this.shelterTop },
           tLight: { value: this.lightB.texture },
@@ -265,6 +277,9 @@ export class RainPass extends Pass {
     if (x === this.shelterX && z === this.shelterZ) return;
     this.shelterX = x;
     this.shelterZ = z;
+    this.coverOrigin.set(x * SHELTER_STEP - COVER_SIZE / 2, z * SHELTER_STEP - COVER_SIZE / 2);
+    if (this.piecesAt) skyCover(this.heights, this.coverOrigin.x, this.coverOrigin.y, this.piecesAt);
+    this.cover.needsUpdate = true;
     const shelters: Shelter[] = sheltersNear(this.seed, p.x, p.z, SHELTER_RADIUS);
     shelters.sort(
       (a, b) =>
@@ -318,6 +333,7 @@ export class RainPass extends Pass {
   override dispose(): void {
     for (const mesh of this.scene.children as Mesh[]) mesh.geometry.dispose();
     for (const m of this.materials) m.dispose();
+    this.cover.dispose();
     this.steam?.dispose();
     this.blur.dispose();
     this.quad.dispose();

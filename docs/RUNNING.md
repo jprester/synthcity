@@ -69,6 +69,7 @@ After streaming, at most two idle meshes are released per frame. The cache favor
 ### Freeroam viewpoints (rain)
 
 - Skyways: [bridges over a street](http://localhost:5173/?seed=9746&mode=freeroam&fov=58&at=292,-70&alt=125&yaw=0&pitch=-3) · [garden walk over the monorail](http://localhost:5173/?seed=9746&mode=freeroam&fov=58&at=147,640&alt=66&yaw=-14&pitch=-28) · [stacked garden bridges](http://localhost:5173/?seed=9746&mode=freeroam&fov=58&at=-12,494&alt=160.5&yaw=50&pitch=-3) · [glazed walkway](http://localhost:5173/?seed=9746&mode=freeroam&fov=58&at=-316,480&alt=81&yaw=15&pitch=-6) · [under the monorail](http://localhost:5173/?seed=9746&mode=freeroam&fov=58&at=131,530&alt=45&yaw=12&pitch=1) · [bend into a tower](http://localhost:5173/?seed=9746&mode=freeroam&fov=58&at=-300,452&alt=100&yaw=90&pitch=-15)
+- [Rain under the monorail](http://localhost:5173/?seed=9746&mode=freeroam&at=140,550&alt=45&yaw=0&pitch=4&fov=66&rain=1) — fly sideways to see the rain return at the edge of the deck.
 - [Rainy street](http://localhost:5173/?rain=1&mode=freeroam&seed=4217&at=-12,-62&alt=16&yaw=0&pitch=-14&fov=62)
 - [Underpass: wet reflections](http://localhost:5173/?rain=1&mode=freeroam&seed=9746&at=-12,-420&alt=5&yaw=180&pitch=3&fov=70)
 - [Steam vent](http://localhost:5173/?rain=1&mode=freeroam&seed=4217&at=-12,-176&alt=15&yaw=180&pitch=-4&fov=62)
@@ -125,7 +126,7 @@ To find a spot of your own, turn on `stats=1`, fly there, and copy the position 
 ## Tweak panel tips
 
 - **Weather** folder: rain amount, the live local rain front, wet surfaces and reflections on/off (useful for before/after).
-- **Sky and fog → ground mist**.
+- Under **Sky and fog**, **fog banks** adjusts drifting layers between towers. **Sign scatter** controls how much nearby ads light up the air. Both work in dry weather too. **Ground mist** appears when launched with rain enabled.
 - Set **time scale** to 0 to freeze the world (rain, steam, traffic lights) and inspect a detail.
 - **Launch** relaunches with another seed, mode, look or rain amount.
 - Panel changes are temporary except for quality and dynamic resolution. **copy values** puts them on the clipboard.

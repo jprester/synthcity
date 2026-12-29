@@ -73,7 +73,7 @@ export const lampLightUniforms = {
 export const SIGN_LIGHT_GLSL = /* glsl */ `
   uniform sampler2D uSignLight;
   uniform vec4 uSignLightRect;
-  vec3 mapLight(sampler2D map, vec4 rect, vec3 p, vec3 n, float reach) {
+  vec3 mapLight(sampler2D map, vec4 rect, vec3 p, vec3 n, float reach, float heightScale) {
     vec2 uv = (p.xz + n.xz * reach - rect.xy) * rect.zw;
     vec4 L = texture2D(map, uv);
     float w = dot(L.rgb, vec3(.2126, .7152, .0722));
@@ -85,12 +85,12 @@ export const SIGN_LIGHT_GLSL = /* glsl */ `
     }
     float height = L.a / max(w, 1e-5);
     // full strength within a couple of metres of the lights' height, then fading
-    float fall = exp(-max(abs(p.y - height) - 2., 0.) / 5.);
+    float fall = exp(-max(abs(p.y - height) - 2., 0.) / heightScale);
     vec2 edge = min(uv, 1. - uv);
     return L.rgb * fall * facing * smoothstep(0., .08, min(edge.x, edge.y));
   }
   vec3 signLight(vec3 p, vec3 n, float reach) {
-    return mapLight(uSignLight, uSignLightRect, p, n, reach);
+    return mapLight(uSignLight, uSignLightRect, p, n, reach, 5.);
   }
 `;
 
@@ -99,7 +99,7 @@ export const LAMP_LIGHT_GLSL = /* glsl */ `
   uniform sampler2D uLampLight;
   uniform vec4 uLampLightRect;
   vec3 lampLight(vec3 p, vec3 n, float reach) {
-    return mapLight(uLampLight, uLampLightRect, p, n, reach);
+    return mapLight(uLampLight, uLampLightRect, p, n, reach, 5.);
   }
 `;
 

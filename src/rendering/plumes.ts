@@ -52,7 +52,7 @@ const vertex = /* glsl */ `
     return plume.xyz + vec3(0., size * (t - .22 * t * t), 0.) + vec3(wind.x, 0., wind.y) * size * .75 * pow(t, 1.5);
   }
   void main() {
-    float size = mix(9., 62., plume.w * plume.w);
+    float size = mix(9., 62., plume.w * plume.w) + 32. * smoothstep(.65, 1., plume.w);
     float t = corner.y;
     vec3 p = centre(t, size);
     vec3 tangent = centre(t + .05, size) - p;

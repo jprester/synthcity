@@ -22,6 +22,19 @@ describe('procedural visual details', () => {
     expect(blockGlow('9746', 608, -608, 'neon')).toEqual(blockGlow(9746, 608, -608, 'neon'));
   });
 
+  it('keeps both haze targets and the depth filter aligned when quality changes', () => {
+    const pass = new HeightFogPass(new PerspectiveCamera(), 9746, createDistrictNoise(9746));
+    for (const divisor of [2, 3, 2]) {
+      pass.divisor = divisor;
+      pass.setSize(1281, 721);
+      const size = [Math.ceil(1281 / divisor), Math.ceil(721 / divisor)];
+      for (const target of [pass.target, pass.signTarget])
+        expect([target.width, target.height]).toEqual(size);
+      expect(pass.composite.uniforms.fogSize.value.toArray()).toEqual(size);
+    }
+    pass.dispose();
+  });
+
   it('anchors weather across crossings and teleports', () => {
     const camera = new PerspectiveCamera(80, 1, 1, 2800);
     const pass = new HeightFogPass(camera, 9746, createDistrictNoise(9746));

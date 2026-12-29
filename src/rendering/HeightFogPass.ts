@@ -44,11 +44,12 @@ const GLOW_STEPS = 12;
 const SKY_TOP = 0.14;
 const SKY_ZENITH = '0.5';
 
-// Integrate two height bands along the view ray, stopping at scene depth.
+// Integrate four height bands along the view ray, stopping at scene depth.
 // A small, world-aligned weather texture supplies seeded cloud banks.
-// Calculate haze at half resolution, then upsample against full scene depth
+// Calculate haze at reduced resolution, then upsample against full scene depth
 // to preserve sharp silhouettes. No alpha-sorted meshes or new point lights.
 export class HeightFogPass extends Pass {
+  divisor = 2;
   density = 1;
   fog: Fog | null = null; // the scene's fog, whose colour is also the sky's
   readonly data = new Uint8Array(GRID_SIZE * GRID_SIZE * 4);
@@ -57,14 +58,16 @@ export class HeightFogPass extends Pass {
   readonly composite: ShaderMaterial;
   readonly target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
   // The signs' coloured light scattered by the air round them
-  // (signLight.ts), at the haze's half resolution
+  // (signLight.ts), at the haze's resolution
   readonly signHaze: ShaderMaterial;
   readonly signTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
   readonly glow: DistrictGlow; // the districts' light, in the same target
   readonly quad: FullScreenQuad;
   originX = Infinity;
   originZ = Infinity;
-  readonly mist: DataTexture | null = null;
+  readonly mist: DataTexture;
+  banks = 1;
+  scatter = 1;
   // rain thickens the air and adds drifting ground mist
   mistDensity = 1;
 
@@ -78,13 +81,11 @@ export class HeightFogPass extends Pass {
     super();
     this.weather.minFilter = this.weather.magFilter = LinearFilter;
     const defines: Record<string, number> = {};
-    if (rain) {
-      defines.MIST = 1;
-      this.mist = new DataTexture(mistNoise(seed), 64, 64, RGBAFormat, UnsignedByteType);
-      this.mist.wrapS = this.mist.wrapT = RepeatWrapping;
-      this.mist.minFilter = this.mist.magFilter = LinearFilter;
-      this.mist.needsUpdate = true;
-    }
+    if (rain) defines.MIST = 1;
+    this.mist = new DataTexture(mistNoise(seed), 64, 64, RGBAFormat, UnsignedByteType);
+    this.mist.wrapS = this.mist.wrapT = RepeatWrapping;
+    this.mist.minFilter = this.mist.magFilter = LinearFilter;
+    this.mist.needsUpdate = true;
     this.material = new ShaderMaterial({
       defines,
       depthTest: false,
@@ -98,6 +99,7 @@ export class HeightFogPass extends Pass {
         weatherSize: { value: GRID_SIZE * HAZE_CELL_SIZE },
         density: { value: this.density },
         tMist: { value: this.mist },
+        banks: { value: 1 },
         worldTime: time,
         wind: { value: new Vector2(...rainWind(seed)) },
         rain: { value: 0 },
@@ -111,25 +113,24 @@ export class HeightFogPass extends Pass {
         uniform mat4 inverseProjection, cameraWorld;
         uniform vec2 weatherOrigin;
         uniform float weatherSize, density;
-        #ifdef MIST
-          uniform sampler2D tMist;
-          uniform float worldTime, rain, mistDensity;
-          uniform vec2 wind;
-          // Drifting mist density at a world position, 0.25 to 1.6.
-          float drift(vec2 p, float scale) {
-            vec2 d = wind * worldTime;
-            float n = texture2D(tMist, (p - d * .9) / (scale * 2.9)).r * .65
-              + texture2D(tMist, (p - d * 1.7) / scale).g * .35;
-            return .25 + 1.35 * smoothstep(.2, .85, n);
-          }
-        #endif
+        uniform float banks;
+        uniform sampler2D tMist;
+        uniform float worldTime, rain, mistDensity;
+        uniform vec2 wind;
+        // Drifting mist density at a world position, 0.25 to 1.6.
+        float drift(vec2 p, float scale) {
+          vec2 d = wind * worldTime;
+          float n = texture2D(tMist, (p - d * .9) / (scale * 2.9)).r * .65
+            + texture2D(tMist, (p - d * 1.7) / scale).g * .35;
+          return .25 + 1.35 * smoothstep(.2, .85, n);
+        }
         float erfApprox(float x) {
           float t = 1.0 / (1.0 + 0.3275911 * abs(x));
           float p = (((((1.061405429 * t - 1.453152027) * t)
             + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t;
           return sign(x) * (1.0 - p * exp(-x * x));
         }
-        float band(vec3 start, vec3 ray, float height, float thickness, bool upper) {
+        float band(vec3 start, vec3 ray, float height, float thickness, bool upper, out float column) {
           float distanceToSurface = length(ray);
           float integral;
           float center = 0.5;
@@ -151,9 +152,10 @@ export class HeightFogPass extends Pass {
           vec2 uv = (start.xz + ray.xz * center - weatherOrigin) / weatherSize;
           vec2 uvA = (start.xz + ray.xz * max(0.0, center - spread) - weatherOrigin) / weatherSize;
           vec2 uvB = (start.xz + ray.xz * min(1.0, center + spread) - weatherOrigin) / weatherSize;
-          vec2 banks = texture2D(tWeather, uv).rg * 0.6
+          vec2 weather = texture2D(tWeather, uv).rg * 0.6
             + (texture2D(tWeather, uvA).rg + texture2D(tWeather, uvB).rg) * 0.2;
-          return integral * (upper ? banks.g * 0.0005 : banks.r * 0.00065);
+          column = integral;
+          return integral * (upper ? weather.g * 0.0005 : weather.r * 0.00065);
         }
         void main() {
           float depth = texture2D(tDepth, vUv).r;
@@ -163,25 +165,35 @@ export class HeightFogPass extends Pass {
           vec3 ray = end - start;
           // Analytic height integration avoids thin layers being skipped by
           // large ray-march steps in aerial views. No temporal history/noise.
-          float low = band(start, ray, 45.0, 38.0, false);
+          float street, mid, high, cirrus;
+          float low = band(start, ray, 45.0, 38.0, false, street);
           #ifdef MIST
             // The low band drifts with the wind. Sample where the ray
             // crosses it, or near the camera for level rays.
-            float lowAt = abs(ray.y) < .01 ? min(.5, 120. / max(length(ray), 1.))
-              : clamp((45. - start.y) / ray.y, 0., 1.);
+            float lowAt = min(.5, 120. / max(length(ray), 1.));
+            if (abs(ray.y) > .01) lowAt = mix(lowAt, clamp((45. - start.y) / ray.y, 0., 1.), smoothstep(0.,38.,abs(ray.y)));
             low *= mix(1., drift(start.xz + ray.xz * lowAt, 300.), rain);
           #endif
           float opticalDepth = low
-            + band(start, ray, 185.0, 65.0, true);
-            // Sample the city below the sightline, clamped to the first
-            // visible surface so light cannot bleed through nearer roofs.
-            float t = clamp((250.0-start.y) / (abs(ray.y)<.01 ? .01 : ray.y),0.,1.);
-            t = mix(.5,t,smoothstep(0.,250.,abs(ray.y)));
-            vec2 uv = (start.xz + ray.xz*t - weatherOrigin)/weatherSize;
-            vec2 sky = texture2D(tWeather,uv).ba;
-            float upper = band(start,ray,470.,175.,false) + band(start,ray,820.,260.,true);
-            opticalDepth += upper * sky.y + length(ray) * .000045;
-            float glow = sky.x * exp(-max(0.,start.y + ray.y*t - 260.) / 360.);
+            + band(start, ray, 185.0, 65.0, true, mid);
+          // Sample the city below the sightline, clamped to the first
+          // visible surface so light cannot bleed through nearer roofs.
+          float t = clamp((250.0-start.y) / (abs(ray.y)<.01 ? .01 : ray.y),0.,1.);
+          t = mix(.5,t,smoothstep(0.,250.,abs(ray.y)));
+          vec2 uv = (start.xz + ray.xz*t - weatherOrigin)/weatherSize;
+          vec2 sky = texture2D(tWeather,uv).ba;
+          float upper = band(start,ray,470.,175.,false,high) + band(start,ray,820.,260.,true,cirrus);
+          opticalDepth += upper * sky.y + length(ray) * .000045;
+          float glow = sky.x * exp(-max(0.,start.y + ray.y*t - 260.) / 360.);
+          // Sample the wind field at the crossing of the tower layer.
+          // Keep the first block clear and preserve gaps between banks.
+          float crossing = .5;
+          if (abs(ray.y) > .01) crossing = mix(.5, clamp((185. - start.y) / ray.y, 0., 1.), smoothstep(0., 120., abs(ray.y)));
+          float cloud = smoothstep(.5, 1.5, drift(start.xz + ray.xz * crossing, 1250.));
+          float depthFade = smoothstep(65., 540., length(ray)) * banks;
+          float veil = depthFade * (.22 + cloud * sky.y);
+          opticalDepth += veil * (.00048 * street + .00085 * mid + .00032 * high + .00012 * cirrus);
+          glow *= 1. + veil * .85;
           #ifdef MIST
             // Ground mist: a thin layer on the streets, drifting in banks.
             // Integrated like the bands; its density is sampled along the
@@ -240,7 +252,7 @@ export class HeightFogPass extends Pass {
               // reaches higher far off, so it has no hard edge at the horizon.
               float near = smoothstep(80., 600., t);
               float top = 1. - smoothstep(.3, 1., q.y / ${GLOW_TOP.toFixed(1)});
-              sum += districtGlow(q.xz) * near * top * exp(-max(q.y, 0.) / (26. + .035 * t) - t / 1000.) * dt;
+              sum += districtGlow(q.xz) * near * top * exp(-max(q.y, 0.) / (33. + .05 * t) - t / 1000.) * dt;
             }
             sum *= glowStrength;
             return sum / (1. + max(sum.r, max(sum.g, sum.b)) / ${GLOW_HAZE_MAX});
@@ -264,8 +276,8 @@ export class HeightFogPass extends Pass {
               float t = reach * u * u;
               vec3 q = start + dir * (last + t) * .5;
               // the air thins with height, like the low haze band
-              float air = exp(-max(q.y - 60., 0.) / 50.);
-              sum += signLight(q, vec3(0.), 0.) * air * (t - last);
+              float air = .24 + .76 * exp(-max(q.y - 60., 0.) / 135.);
+              sum += mapLight(uSignLight, uSignLightRect, q, vec3(0.), 0., 9.) * air * (t - last);
               last = t;
             }
             // Saturate: next to a big screen the air glows, but never as
@@ -338,7 +350,10 @@ export class HeightFogPass extends Pass {
   }
 
   override setSize(width: number, height: number): void {
-    this.target.setSize(Math.max(1, Math.ceil(width / 2)), Math.max(1, Math.ceil(height / 2)));
+    this.target.setSize(
+      Math.max(1, Math.ceil(width / this.divisor)),
+      Math.max(1, Math.ceil(height / this.divisor)),
+    );
     this.signTarget.setSize(this.target.width, this.target.height);
     this.composite.uniforms.fogSize.value.set(this.target.width, this.target.height);
   }
@@ -376,6 +391,7 @@ export class HeightFogPass extends Pass {
     this.glow.update(this.camera.position);
     this.material.uniforms.tDepth.value = readBuffer.depthTexture;
     this.material.uniforms.density.value = this.density;
+    this.material.uniforms.banks.value = this.glow.enabled ? this.banks : 0;
     if (this.rain) {
       this.material.uniforms.rain.value = this.rain.amount * this.rain.front;
       this.material.uniforms.mistDensity.value = this.mistDensity;
@@ -386,7 +402,7 @@ export class HeightFogPass extends Pass {
     this.signHaze.uniforms.tDepth.value = readBuffer.depthTexture;
     // rain thickens the air: more of the signs' light scatters
     const wet = this.rain ? this.rain.amount * this.rain.front : 0;
-    this.signHaze.uniforms.strength.value = SIGN_HAZE * (1 + SIGN_HAZE_RAIN * wet);
+    this.signHaze.uniforms.strength.value = this.scatter * SIGN_HAZE * (1 + SIGN_HAZE_RAIN * wet);
     this.quad.material = this.signHaze;
     renderer.setRenderTarget(this.signTarget);
     this.quad.render(renderer);
@@ -403,7 +419,7 @@ export class HeightFogPass extends Pass {
 
   override dispose(): void {
     this.weather.dispose();
-    this.mist?.dispose();
+    this.mist.dispose();
     this.material.dispose();
     this.composite.dispose();
     this.target.dispose();

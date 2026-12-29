@@ -394,6 +394,14 @@ SHOTS.push(
     frames: [1],
   },
   {
+    // Centred under the viaduct. The foreground should be clear of streaks.
+    name: 'under-rail',
+    mode: 'freeroam',
+    seed: 9746,
+    view: { at: '140,550', alt: 45, yaw: 0, pitch: 4, fov: 66, rain: 1 },
+    frames: [1],
+  },
+  {
     name: 'skyways-monorail',
     mode: 'freeroam',
     seed: 9746,

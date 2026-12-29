@@ -200,7 +200,9 @@ export function createDevPanel(game: Game): GUI {
       .add(game.heightFog.signHaze.uniforms.glowStrength, 'value', 0, 0.005, 0.0001)
       .name('district glow');
     skyFolder.add(game.plumes.material.uniforms.density, 'value', 0, 2, 0.05).name('rooftop steam');
-    if (game.heightFog.mist) skyFolder.add(game.heightFog, 'mistDensity', 0, 4, 0.05).name('ground mist');
+    skyFolder.add(game.heightFog, 'banks', 0, 3, 0.05).name('fog banks');
+    skyFolder.add(game.heightFog, 'scatter', 0, 3, 0.05).name('sign scatter');
+    if (game.heightFog.rain) skyFolder.add(game.heightFog, 'mistDensity', 0, 4, 0.05).name('ground mist');
   }
 
   /*----- lights -----*/
