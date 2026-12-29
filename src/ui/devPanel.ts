@@ -205,6 +205,15 @@ export function createDevPanel(game: Game): GUI {
     if (game.heightFog.rain) skyFolder.add(game.heightFog, 'mistDensity', 0, 4, 0.05).name('ground mist');
   }
 
+  /*----- sound -----*/
+
+  if (game.sound) {
+    const sound = gui.addFolder('Sound');
+    const { trim } = game.sound;
+    for (const key of Object.keys(trim) as (keyof typeof trim)[]) sound.add(trim, key, 0, 1.5, 0.01);
+    sound.close();
+  }
+
   /*----- lights -----*/
 
   const lights = gui.addFolder('Lights');

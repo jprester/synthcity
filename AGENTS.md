@@ -1,6 +1,6 @@
 # Agent guide
 
-SynthCity is an infinite, procedurally generated cyberpunk city in three.js. It is always night, under heavy bloom. The camera cruises through it by itself (cruise mode, the default) or you fly it freely (freeroam mode). There is no sound yet; a soundtrack of our own is planned.
+SynthCity is an infinite, procedurally generated cyberpunk city in three.js. It is always night, under heavy bloom. The camera cruises through it by itself (cruise mode, the default) or you fly it freely (freeroam mode). A soundtrack and the city's sounds start on the first click.
 
 ## Project rules
 
@@ -52,6 +52,7 @@ Test layout:
 - `test/flight.test.ts` follows the cruise through the real city blocks (it must keep clear of every wall) and checks manual flight against walls.
 - `test/plannedSigns.test.ts` checks the planned-building neon slots: valid geometry, no overlap with real window openings, shop-scale bounds, and no overlapping signs in a block.
 - `test/skyways.test.ts` checks the bridges and viaducts: they end in real walls, join without gaps, and keep clear of the traffic, the cruise and the ads.
+- `test/sound.test.ts` checks the sound mix, which sources get a voice, the trains' positions and that every audio file exists.
 - `test/signs.test.ts` checks posters and screens on every building family: art shape, on a real wall, open air in front, no overlaps.
 - Tests marked `it.fails` document known bugs. When you fix one, change it to `it`.
 
@@ -63,7 +64,12 @@ src/main.ts             entry: styles, query params, creates the Game, loads it
 src/Game.ts             renderer, post-processing (FXAA + UnrealBloom), generators, frame loop
 src/settings.ts         launch settings (query params)
 src/hash.ts             deterministic hash of (seed, position, purpose) for world content
-src/ui/boot.ts          loading bar and pause overlay
+src/ui/boot.ts          loading bar, pause overlay and the note line at the foot of the screen
+src/audio/              the sound; no files are fetched before the first click or key, nor in captures (hold=1)
+  Soundscape.ts         plays the soundtrack (TRACKS), looped ambience, events far off and the nearest crafts and trains; `trim` holds the mix
+  mix.ts                how loud each ambience is by altitude, speed, rain, shelter and district (pure)
+  trains.ts             where the monorail's trains are; the same maths as the shader in rendering/monorail.ts, change them together
+public/assets/audio/    built by scripts/assets/build_audio.mjs, which holds every prompt and seed (local `sa3`, free)
 src/lib/                vendored Alea PRNG, Perlin noise and the r159 bloom/FXAA passes (plain JS with .d.ts types; not linted or formatted)
 src/types/              type augmentations (three-mesh-bvh on BufferGeometry)
 src/generation/         pure world generation: plain data from (seed, position), no three.js
@@ -145,5 +151,5 @@ Roughly in priority order:
 2. **Smaller fixes.**
    - FXAA runs before bloom (moving it is a look decision).
 3. **Building textures.** More window images for apartments; sources in `assets-src/`.
-4. **Sound.** An ambient soundtrack and city sounds of our own, chosen together with the owner.
+4. **Sound.** In, with the owner's approval of the tracks and mix (2026-12-29): dark beatless drones, no road noise, quiet city life. Still open: sounds for signs, steam and the like.
 5. **Assets.** Textures → KTX2.

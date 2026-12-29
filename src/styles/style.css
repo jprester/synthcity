@@ -134,6 +134,27 @@ body {
   width: 1rem;
   height: 1rem;
 }
+#graphics input[type='range'] {
+  width: 9.5rem;
+}
+#soundNote {
+  position: absolute;
+  z-index: 400;
+  left: 0;
+  right: 0;
+  bottom: 2rem;
+  text-align: center;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  color: #a9cfe0;
+  text-shadow: 0 0 6px #000;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1s;
+}
+#soundNote.on {
+  opacity: 0.9;
+}
 #graphicsInfo {
   color: #8fb4c8;
   font-size: 0.75rem;

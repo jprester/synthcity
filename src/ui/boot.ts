@@ -28,7 +28,18 @@ export function showPaused(): void {
   blocker.classList.remove('hide');
   setBootStatus('click to take control');
   const hint = $('bootHint');
-  if (hint) hint.textContent = HINT + '\nesc releases the mouse · g toggles graphics';
+  if (hint) hint.textContent = HINT + '\nm mutes · n next track\nesc releases the mouse · g toggles settings';
+}
+
+// a line at the foot of the screen, for some seconds (0: until the next one)
+let noteTimer = 0;
+export function showNote(text: string, seconds: number): void {
+  const note = $('soundNote');
+  if (!note) return;
+  note.textContent = text;
+  note.classList.add('on');
+  window.clearTimeout(noteTimer);
+  if (seconds) noteTimer = window.setTimeout(() => note.classList.remove('on'), seconds * 1000);
 }
 
 export function hideOverlay(): void {

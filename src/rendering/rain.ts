@@ -330,6 +330,17 @@ export class RainPass extends Pass {
     renderer.autoClear = autoClear;
   }
 
+  // Is this place under an expressway or a skyway?
+  covers({ x, y, z }: { x: number; y: number; z: number }): boolean {
+    const i = Math.floor(x - this.coverOrigin.x);
+    const j = Math.floor(z - this.coverOrigin.y);
+    const inside = i >= 0 && j >= 0 && i < COVER_SIZE && j < COVER_SIZE;
+    if (inside && y < this.heights[j * COVER_SIZE + i]) return true;
+    return this.shelterRect.some(
+      (r, n) => y < this.shelterTop[n] && Math.abs(x - r.x) < r.z && Math.abs(z - r.y) < r.w,
+    );
+  }
+
   override dispose(): void {
     for (const mesh of this.scene.children as Mesh[]) mesh.geometry.dispose();
     for (const m of this.materials) m.dispose();

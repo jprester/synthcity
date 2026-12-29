@@ -13,7 +13,7 @@ SynthCity 2.0 is the default city: planned buildings from the generated families
   - flying craft built in `VehicleKit.ts` (since 2026-12-22 wedges, gliders, streamliners, catamarans, spinners, shuttles and cargo lifters; about half as many as before);
   - a reflection panorama rendered from the city itself (`scripts/assets/build_environment.mjs`; rerun it when the city's look changes a lot).
   - Still derived from the original's code: the streaming grid (`Generator.ts`), the collider, the district light pool and the noise. LICENSE keeps its notice.
-  - Next: a soundtrack and ambience of our own, chosen with the owner.
+  - The soundtrack and ambience of our own are in, chosen with the owner (`src/audio/`).
   - The notes below that mention drive mode, the radio, `PlayerCar` or OBJ models are history.
 - **Build:**
   - Vite replaces webpack; built output is no longer committed.

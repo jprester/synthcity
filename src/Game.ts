@@ -63,7 +63,7 @@ import { RainPass } from './rendering/rain.ts';
 import { WetPass } from './rendering/wet.ts';
 import { ease, frameScale, paceFrame } from './classes/frameRate.ts';
 
-import { skywaysAt } from './generation/skyways.ts';
+import { skywaysAt, type SkywayPiece } from './generation/skyways.ts';
 import { CITY_BLOCK_SIZE, ROAD_WIDTH, CELL_SIZE, createDistrictNoise } from './generation/world.ts';
 import { districtKindAt } from './generation/districts.ts';
 import type { Perlin } from './lib/perlin.js';
@@ -73,7 +73,9 @@ import type { Mode, StartView } from './settings.ts';
 import type { Seed } from './hash.ts';
 import type { CityLight, WorldContext } from './classes/WorldContext.ts';
 import type { ArchitectureLab, LabTextures } from './classes/ArchitectureLab.ts';
-import { hideOverlay, setBootStatus, setLoadProgress, showPaused } from './ui/boot.ts';
+import { hideOverlay, setBootStatus, setLoadProgress, showNote, showPaused } from './ui/boot.ts';
+import { Soundscape, type SoundFrame, type Source } from './audio/Soundscape.ts';
+import { trainsOn } from './audio/trains.ts';
 import { StatsOverlay } from './ui/stats.ts';
 
 // resolved launch settings (userSettings with defaults), fixed at launch
@@ -146,6 +148,11 @@ export class Game {
   readonly cameraVelocity = new Vector3();
   readonly lastCameraPosition = new Vector3();
   cameraTracked = false;
+  // the city's sound; none in captures (?hold=1), the lab or with ?sound=0
+  sound: Soundscape | null = null;
+  private viaducts: SkywayPiece[] = []; // near the camera, for their trains' sound
+  private viaductsCell = '';
+  private skywaysNear: ((x: number, z: number) => SkywayPiece[]) | null = null;
   sunLight!: DirectionalLight;
   ambientLight!: AmbientLight;
   cityLights: CityLight[] = [];
@@ -459,12 +466,15 @@ export class Game {
 
     this.planned = world.planned;
     const plans = world.planned;
-    if (this.rain && plans)
-      this.rain.piecesAt = (x, z) => skywaysAt(world.seed, world.noise, x, z, (e) => plans.plan(e));
+    if (plans) {
+      this.skywaysNear = (x, z) => skywaysAt(world.seed, world.noise, x, z, (e) => plans.plan(e));
+      if (this.rain) this.rain.piecesAt = this.skywaysNear;
+    }
     this.furniture = world.furniture;
     this.furniture?.prepare();
     this.updateDetail();
     this.bindGraphics();
+    if (!userSettings.hold && !userSettings.silent && !this.settings.lab) this.startSound();
     // Only the local isolation benchmark can pause the world and alter passes.
     if (import.meta.env.MODE === 'isolate') {
       this.timeScale = 0;
@@ -672,6 +682,8 @@ export class Game {
     if (this.generatorCityLights !== null) this.generatorCityLights.update(worldK);
     if (this.generatorTraffic !== null) this.generatorTraffic.update(worldK);
 
+    this.sound?.update(delta, () => this.soundFrame());
+
     // render
 
     this.planned?.trim(this.instances, profiles[this.adaptive.active].cacheMiB * 1048576);
@@ -682,6 +694,76 @@ export class Game {
     if (this.stats) this.stats.begin();
     this.composer.render();
     if (this.stats) this.stats.end(interval ?? delta);
+  }
+
+  private startSound(): void {
+    const sound = (this.sound = new Soundscape());
+    const music = document.querySelector<HTMLInputElement>('#musicVolume')!;
+    const city = document.querySelector<HTMLInputElement>('#cityVolume')!;
+    const muted = document.querySelector<HTMLInputElement>('#muted')!;
+    music.valueAsNumber = sound.prefs.music;
+    city.valueAsNumber = sound.prefs.city;
+    muted.checked = sound.prefs.muted;
+    music.oninput = () => sound.set({ music: music.valueAsNumber });
+    city.oninput = () => sound.set({ city: city.valueAsNumber });
+    muted.onchange = () => sound.set({ muted: muted.checked });
+    document.addEventListener('keydown', (event) => {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.target instanceof HTMLElement && event.target.closest('.lil-gui')) return;
+      if (event.code === 'KeyN') sound.next();
+      if (event.code === 'KeyM') {
+        muted.checked = !muted.checked;
+        sound.set({ muted: muted.checked });
+        showNote(muted.checked ? 'sound off' : 'sound on', 2);
+      }
+    });
+    sound.onTrack = (title) => showNote(`♪ ${title}`, 5);
+    if (!sound.prefs.muted) showNote('click for sound', 0);
+    sound.listen(document);
+  }
+
+  // what the sound needs to know about this frame
+  private soundFrame(): SoundFrame {
+    const { camera } = this.player;
+    const { position } = camera;
+    const [i, j] = [Math.floor(position.x / CELL_SIZE), Math.floor(position.z / CELL_SIZE)];
+    if (this.viaductsCell !== `${i},${j}`) {
+      this.viaductsCell = `${i},${j}`;
+      this.viaducts = [];
+      // a block builds the skyways on its west and north side, so one more
+      // to the east and south
+      for (let a = i - 1; a <= i + 2; a++)
+        for (let b = j - 1; b <= j + 2; b++)
+          for (const p of this.skywaysNear?.(a * CELL_SIZE, b * CELL_SIZE) ?? [])
+            if (p.style === 'viaduct') this.viaducts.push(p);
+    }
+    const time = this.assets.time.value;
+    return {
+      altitude: position.y,
+      speed: this.cameraVelocity.length(),
+      rain: this.rain ? this.rain.amount * this.rain.front : 0,
+      sheltered: this.rain?.covers(position) ?? false,
+      district: districtKindAt(this.districtNoise, position.x, position.z),
+      position,
+      forward: camera.getWorldDirection(this.soundForward),
+      up: this.soundUp.set(0, 1, 0).applyQuaternion(camera.quaternion),
+      crafts: this.crafts(),
+      trains: this.viaducts.flatMap((p) => trainsOn(p, time)),
+    };
+  }
+  private readonly soundForward = new Vector3();
+  private readonly soundUp = new Vector3();
+
+  private crafts(): Source[] {
+    const crafts: Source[] = [];
+    for (const row of this.generatorTraffic?.grid ?? [])
+      for (const cell of row)
+        if (cell instanceof GeneratorItem_Traffic)
+          for (const car of cell.cars) {
+            const { x, y, z } = car.mesh.position;
+            crafts.push({ id: car, x, y, z });
+          }
+    return crafts;
   }
 
   // Smoothed camera velocity in world units per second. Jumps (respawns,

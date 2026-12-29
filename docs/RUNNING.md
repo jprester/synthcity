@@ -123,6 +123,12 @@ Lab parameters: `scene=architecture-lab`, `family=corporate|industrial|residenti
 
 To find a spot of your own, turn on `stats=1`, fly there, and copy the position the overlay shows into `at=`.
 
+## Sound
+
+Sound starts on the first click or key press, as browsers require. `m` mutes, `n` plays the next track; its title shows at the foot of the screen. The volumes of music and city are in the pause overlay (`g`) and are remembered. `sound=0` in a link turns sound off.
+
+The ambience follows the camera: the city's murmur and people low down (most of them in the neon districts), wind high up and at speed, rain with `rain=1` (softer under a deck), air conditioners and a faint neon hum near the street, machinery in industrial districts. There is no road noise: the cars are electric. Now and then something sounds far off: a siren, a station chime, a clank, an airship's horn. Passing crafts and the monorail are heard where they are. The tweak panel's **Sound** folder has a level for each.
+
 ## Tweak panel tips
 
 - **Weather** folder: rain amount, the live local rain front, wet surfaces and reflections on/off (useful for before/after).

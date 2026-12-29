@@ -17,7 +17,7 @@
         <div id="bootBar"><div id="bootProgress"></div></div>
         <div id="bootStatus">loading the city</div>
         <div id="bootHint"></div>
-        <section id="graphics" aria-label="Graphics settings">
+        <section id="graphics" aria-label="Graphics and sound settings">
           <label
             >Graphics
             <select id="quality">
@@ -30,9 +30,14 @@
           </label>
           <label>Dynamic resolution <input type="checkbox" id="dynamic" /></label>
           <output id="graphicsInfo"></output>
+          <label>Music <input type="range" id="musicVolume" min="0" max="1" step="0.01" /></label>
+          <label>City <input type="range" id="cityVolume" min="0" max="1" step="0.01" /></label>
+          <label>Mute <input type="checkbox" id="muted" /></label>
         </section>
       </div>
     </div>
+
+    <div id="soundNote" aria-live="polite"></div>
 
     <canvas id="canvas" style="opacity: 0"></canvas>
 

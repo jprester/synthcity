@@ -16,6 +16,7 @@
 //   fov=<degrees>           vertical field of view (30–90)
 //   at=<x>,<z>              start position (world units), with
 //   alt=<y> yaw=<deg> pitch=<deg>   height and view direction (yaw 0 looks along +z)
+//   sound=0                 no sound
 //   videos=0                video ads hold their first frame (deterministic captures)
 //
 // Architecture lab (SynthCity 2.0 procedural buildings, see docs/ARCHITECTURE_LAB.md):
@@ -82,6 +83,7 @@ export interface UserSettings {
   fov?: number;
   view?: StartView;
   stillVideos?: boolean;
+  silent?: boolean;
   scene?: SceneName;
   lab?: LabSettings;
 }
@@ -115,6 +117,7 @@ export function applyQueryParams(search = window.location.search): UserSettings 
   const fov = Number(q.get('fov'));
   if (Number.isFinite(fov) && fov > 0) userSettings.fov = fov;
   if (q.has('videos')) userSettings.stillVideos = q.get('videos') == '0';
+  if (q.has('sound')) userSettings.silent = q.get('sound') == '0';
   const at = q.get('at')?.split(',').map(Number);
   if (at && at.length == 2 && at.every(Number.isFinite)) {
     const num = (key: string) =>
