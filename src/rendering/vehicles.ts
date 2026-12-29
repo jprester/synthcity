@@ -9,12 +9,13 @@ import type { Texture, WebGLProgramParametersWithUniforms } from 'three';
 // Traffic cells spawn their cars about 760 units out, in view; fade cars out
 // with horizontal distance before that, so lanes of cars do not pop in as the
 // camera crosses traffic cells.
-export function fadeTraffic(shader: WebGLProgramParametersWithUniforms): void {
+export function fadeTraffic(shader: WebGLProgramParametersWithUniforms, instanced = false): void {
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vCarWorld;')
     .replace(
       '#include <project_vertex>',
-      '#include <project_vertex>\nvCarWorld = (modelMatrix * vec4(transformed, 1.)).xyz;',
+      `#include <project_vertex>
+vCarWorld = (modelMatrix * ${instanced ? 'instanceMatrix * ' : ''}vec4(transformed, 1.)).xyz;`,
     );
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vCarWorld;')
@@ -27,25 +28,62 @@ export function fadeTraffic(shader: WebGLProgramParametersWithUniforms): void {
 // Blinking lights: seconds of phase are added per vehicle variant.
 export const BLINK = { steady: 0, policeA: 1, policeB: 2, hazard: 3 } as const;
 
+const HULL_PLATES = `// painted panels (thin seams, not window frames) are plated: finer
+        // seams, each plate a shade of its own, grime streaked by the wind
+        if (vEdge.w > 0. && vEdge.w < .052 && vGlow.x + vGlow.y + vGlow.z == 0.) {
+          // rows by the angle around the hull: they never turn back on
+          // themselves, as rows by height would on a curved flank
+          float radius = length(vec2(vLocal.x, vLocal.y - .55));
+          vec2 q = vec2(vLocal.z / .92, atan(vLocal.y - .55, abs(vLocal.x)) / .47);
+          vec2 w = max(fwidth(q), 1e-4);
+          q.x += plateHash(vec2(floor(q.y), 3.)) * .7;
+          vec2 d = .5 - abs(fract(q) - .5), thin = vec2(.009, .018 / max(radius, .3));
+          float near = 1. - smoothstep(.12, .5, max(w.x, w.y));
+          vec2 cut = clamp((thin - d) / w + .5, 0., 1.) * min(vec2(1.), 2. * thin / w);
+          wear = wearNoise(vec2(vLocal.z * .8, (vLocal.y + vLocal.x) * 5.)) * wearNoise(vLocal.zy * 1.7 + 9.);
+          paintColor *= 1. + near * (plateHash(floor(q)) - .5) * .34;
+          paintColor *= 1. - .6 * wear;
+          paintColor *= 1. - near * .6 * max(cut.x, cut.y);
+        }`;
+// road cars are smooth pressed metal, dusty towards the ground
+const ROAD_DIRT = `wear = wearNoise(vLocal.zy * vec2(1.3, 3.)) * smoothstep(.9, .2, vLocal.y) * .6;
+        paintColor *= 1. - .6 * wear;`;
+
 // Vertex attributes: paint (albedo), surface (roughness, metalness), glow
 // (emission), blink (mode, phase), panel (distance to the panel's four borders,
 // metres) and edge (colour and width of the seam or window frame along them).
+//
+// ground: for the vehicles on the roads, whose attributes come from elsewhere.
+export interface VertexSource {
+  key: string;
+  declare: string; // GLSL that declares the attributes above, and any uniforms
+  place: string; // sets them, and `vec3 objectNormal` and `carPosition`
+  uniforms: Record<string, { value: unknown }>;
+}
 export function vehicleMaterial(
   time: { readonly value: number },
   environment: Texture | null,
+  ground: VertexSource | null = null,
 ): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ envMap: environment, envMapIntensity: 1.15 });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = time;
-    fadeTraffic(shader);
+    fadeTraffic(shader, !!ground);
+    if (ground) {
+      Object.assign(shader.uniforms, ground.uniforms);
+      shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', ground.place);
+    }
     Object.assign(shader.uniforms, signLightUniforms);
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
-        attribute vec3 paint, glow;
+        ${
+          ground?.declare ??
+          `attribute vec3 paint, glow;
         attribute vec2 blink, surface;
-        attribute vec4 panel, edge;
+        attribute vec4 panel, edge;`
+        }
         uniform float uTime;
         varying vec3 vPaint, vGlow;
         varying vec2 vSurface;
@@ -56,11 +94,12 @@ export function vehicleMaterial(
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
+        ${ground ? 'transformed = carPosition;' : ''}
         vPaint = paint;
         vSurface = surface;
         vPanel = panel;
         vEdge = edge;
-        vLocal = position;
+        vLocal = ${ground ? 'carLocal' : 'position'};
         float t = uTime + blink.y, on = 1.;
         // police: two quick flashes a side, the sides taking turns
         if (blink.x > .5 && blink.x < 2.5) {
@@ -70,7 +109,7 @@ export function vehicleMaterial(
           on = .2 + smoothstep(.2, .6, sin(t * 5.));
         }
         vGlow = glow * on;
-        vUp = normalize(mat3(modelMatrix) * normal).y * .5 + .5;`,
+        vUp = normalize(mat3(modelMatrix) * ${ground ? 'objectNormal' : 'normal'}).y * .5 + .5;`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -99,23 +138,7 @@ export function vehicleMaterial(
         float seam = clamp((vEdge.w - border) / pixel + .5, 0., 1.) * min(1., 2. * vEdge.w / pixel);
         vec3 paintColor = vPaint;
         float wear = 0.;
-        // painted panels (thin seams, not window frames) are plated: finer
-        // seams, each plate a shade of its own, grime streaked by the wind
-        if (vEdge.w > 0. && vEdge.w < .052 && vGlow.x + vGlow.y + vGlow.z == 0.) {
-          // rows by the angle around the hull: they never turn back on
-          // themselves, as rows by height would on a curved flank
-          float radius = length(vec2(vLocal.x, vLocal.y - .55));
-          vec2 q = vec2(vLocal.z / .92, atan(vLocal.y - .55, abs(vLocal.x)) / .47);
-          vec2 w = max(fwidth(q), 1e-4);
-          q.x += plateHash(vec2(floor(q.y), 3.)) * .7;
-          vec2 d = .5 - abs(fract(q) - .5), thin = vec2(.009, .018 / max(radius, .3));
-          float near = 1. - smoothstep(.12, .5, max(w.x, w.y));
-          vec2 cut = clamp((thin - d) / w + .5, 0., 1.) * min(vec2(1.), 2. * thin / w);
-          wear = wearNoise(vec2(vLocal.z * .8, (vLocal.y + vLocal.x) * 5.)) * wearNoise(vLocal.zy * 1.7 + 9.);
-          paintColor *= 1. + near * (plateHash(floor(q)) - .5) * .34;
-          paintColor *= 1. - .6 * wear;
-          paintColor *= 1. - near * .6 * max(cut.x, cut.y);
-        }
+        ${ground ? ROAD_DIRT : HULL_PLATES}
         paintColor = mix(paintColor, vEdge.rgb, seam);
         diffuseColor.rgb = paintColor;`,
       )
@@ -133,6 +156,6 @@ export function vehicleMaterial(
           paintColor * mix(vec3(.02, .032, .042), vec3(.06, .09, .11), vUp * vUp);`,
       );
   };
-  material.customProgramCacheKey = () => 'vehicles-4';
+  material.customProgramCacheKey = () => 'vehicles-4' + (ground?.key ?? '');
   return material;
 }

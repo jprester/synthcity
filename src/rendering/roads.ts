@@ -1,14 +1,34 @@
 import { STREET_GLSL } from './sidewalk.ts';
 import { MeshBasicMaterial } from 'three';
 import { CELL_SIZE } from '../generation/world.ts';
+import { GROUND_KINDS, groundKind, LONG, type GroundKind } from '../generation/groundTraffic.ts';
 import { SIGN_LIGHT_GLSL, signLightUniforms } from './signLight.ts';
 
 // how strongly the wet asphalt takes the signs' light
 const ROAD_SPILL = 0.16;
 
+// A value per kind of vehicle, as a chain of comparisons: an array in a shader
+// is slow on Metal.
+const float = (v: number) => v.toFixed(4);
+const perKind = (value: (k: GroundKind) => string) =>
+  GROUND_KINDS.slice(0, -1).reduceRight(
+    (rest, k, i) => `kind<${i + 1}?${value(k)}:${rest}`,
+    value(GROUND_KINDS[GROUND_KINDS.length - 1]),
+  );
+// which kind a hash of 0 to 1 stands for, by the shares of the traffic
+const shares = (() => {
+  let [street, express] = [0, 0];
+  return GROUND_KINDS.slice(0, -1).map((k) => {
+    street += k.street;
+    express += k.express;
+    return `mix(${float(street)},${float(express)},express)`;
+  });
+})();
+const is = (name: string) => `kind==${groundKind(name)}`;
+
 // Each segment shares its motion parameters with its wet light footprints.
 // x = longitudinal phase, y = elevated, z = eastbound axis, w = local tint.
-const flow = `
+export const ROAD_FLOW = `
   uniform float worldTime;
   const float span = ${CELL_SIZE}.0;
   float wrapRoad(float s) { return mod(s + .5*span,span)-.5*span; }
@@ -42,7 +62,7 @@ const flow = `
   float carId(float segment,float lane,float s,float travelled){
     return segment*sign(lane)+floor((s-travelled)/span+.5);
   }
-  struct Car { float present; float len; float tall; float side; float drift; float brake; float paint; float head; };
+  struct Car { float present; int kind; float len; float side; float drift; float brake; float paint; float head; };
   Car carAt(float id,float slot,float lane,vec4 road){
     Car c;
     float express=road.y;
@@ -51,22 +71,42 @@ const flow = `
     float busy=mix(mix(.55,.95,carHash(0.,0.,road.x,9.)),mix(.72,.94,carHash(0.,1.,road.x,9.)),express);
     carSlot=slot;
     c.present=step(carHash(id,lane,road.x,1.),busy);
-    // compacts, sedans, vans and (mostly on the expressway) trucks
     float k=carHash(id,lane,road.x,2.);
-    c.len=1.; c.tall=1.;
-    if(k<mix(.15,.10,express)){ c.len=.86; c.tall=.95; }
-    else if(k>mix(.95,.85,express)){ c.len=1.45; c.tall=1.5; }
-    else if(k>mix(.80,.65,express)){ c.len=1.22; c.tall=1.3; }
+    int kind=${shares.reduceRight((rest, share, i) => `k<${share}?${i}:${rest}`, String(GROUND_KINDS.length - 1))};
+    bool heavy=${GROUND_KINDS.flatMap((k) => (k.length > LONG ? [is(k.name)] : [])).join('||')};
+    if(heavy&&mod(slot,2.)>.5){ heavy=false; kind=${groundKind('sedan')}; }
+    c.kind=kind;
+    c.len=${perKind((k) => float(k.length / 4.4))};
     c.side=(carHash(id,lane,road.x,3.)-.5)*.36;
     // each car slowly gains on and drops back in its platoon; its brake
     // lights come on as it slows
     float w=.22+.3*carHash(id,lane,road.x,4.);
     float phase=worldTime*w+6.2831853*carHash(id,lane,road.x,5.);
-    c.drift=mix(.9,2.4,express)*sin(phase);
+    c.drift=mix(.9,2.4,express)*(heavy?.2:1.)*sin(phase);
     c.brake=smoothstep(.6,.9,sin(phase));
     c.paint=carHash(id,lane,road.x,6.);
     c.head=carHash(id,lane,road.x,7.);
     return c;
+  }
+  // The paint of a vehicle's body and of its second part (roof, container,
+  // stripe), as albedo; t: the car's own 0 to 1.
+  vec3 bodyPaint(int kind,float t){
+    if(${is('cab')}) return t<.55?vec3(.5,.29,.018):t<.8?vec3(.025,.19,.1):t<.92?vec3(.4,.4,.39):vec3(.02,.022,.028);
+    if(${is('patrol')}) return vec3(.018,.021,.034);
+    if(${is('bus')}) return t<.4?vec3(.34,.34,.32):t<.7?vec3(.03,.15,.16):vec3(.26,.045,.025);
+    if(${is('courier')}) return t<.6?vec3(.42,.42,.4):t<.8?vec3(.4,.2,.02):vec3(.03,.13,.17);
+    return t<.22?vec3(.014,.016,.021):t<.4?vec3(.05,.056,.066):t<.54?vec3(.19,.2,.215)
+      :t<.64?vec3(.4,.4,.385):t<.73?vec3(.21,.016,.016):t<.81?vec3(.018,.04,.13)
+      :t<.87?vec3(.015,.12,.11):t<.92?vec3(.3,.09,.018):t<.96?vec3(.085,.022,.13):vec3(.4,.26,.02);
+  }
+  vec3 secondPaint(int kind,float t){
+    float u=fract(t*17.31);
+    if(${is('truck')}||${is('hauler')}) return u<.3?vec3(.26,.265,.26):u<.45?vec3(.05,.1,.17):u<.6?vec3(.22,.06,.03)
+      :u<.75?vec3(.05,.13,.1):u<.88?vec3(.28,.17,.035):vec3(.09,.095,.105);
+    if(${is('bus')}) return t<.4?vec3(.02,.16,.2):vec3(.3,.3,.28);
+    if(${is('courier')}) return bodyPaint(kind,t)*.55;
+    if(${is('cab')}) return t<.8?vec3(.03,.032,.036):vec3(.4,.03,.02);
+    return u<.6?vec3(.016,.018,.022):vec3(.38,.38,.37);
   }
   // Warm headlights: yellow halogen and warm white, as in night streets
   // seen from above; tail lights small and red, brighter when braking.
@@ -180,13 +220,13 @@ export function roadMaterial(clock: { readonly value: number }, cars: boolean, s
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -2,
   });
-  material.customProgramCacheKey = () => (cars ? 'road-cars-3' : 'road-deck-3');
+  material.customProgramCacheKey = () => (cars ? 'road-cars-4' : 'road-deck-4');
   material.onBeforeCompile = (shader) => {
     if (!cars) shader.uniforms.streetSeed = { value: streetSeed };
     shader.uniforms.worldTime = clock;
     Object.assign(shader.uniforms, signLightUniforms);
     shader.vertexShader =
-      flow +
+      ROAD_FLOW +
       `
       attribute vec4 instanceData;
       attribute vec4 instancePrev;
@@ -222,18 +262,29 @@ export function roadMaterial(clock: { readonly value: number }, cars: boolean, s
         float travelled=travel(lane,instanceData)+part.z*spacing(instanceData.y)+variation(part.z,lane,instanceData);
         float center=wrapRoad(travelled);
         Car car=carAt(carId(vSegment.x,lane,center,travelled),part.z,lane,instanceData);
-        // the body and cabin scale about the car's own centre
-        transformed=vec3(lane+(position.x-lane)*mix(1.,1.08,step(1.4,car.len))+car.side,
-          position.y*car.tall,(center+car.drift)*sign(lane)+position.z*car.len)*car.present;
+        // the two boxes take the outline of the car's kind
+        int kind=car.kind;
+        vec4 cabin=${perKind((k) => `vec4(${k.cabin.map(float).join(',')})`)};
+        vec3 size=${perKind((k) => `vec3(${float(k.width)},${float(k.height)},${float(k.belt)})`)};
+        float half_=2.2*car.len, turn=sign(lane);
+        vec3 p=vec3((position.x-lane)*size.x/1.94,position.y,position.z*turn);
+        if(part.x<.5) p=vec3(p.x,p.y>.5?size.z:.16,sign(p.z)*half_);
+        else {
+          bool high=p.y>1.1, front=p.z>-.24;
+          p.y=high?size.y:size.z-.02;
+          p.z=half_*(high?(front?cabin.z:cabin.w):(front?cabin.x:cabin.y));
+          p.x*=size.y>2.?1.12:1.;
+        }
+        transformed=vec3(lane+p.x+car.side,p.y,(center+car.drift+p.z)*turn)*car.present;
         vSignP=(modelMatrix * instanceMatrix * vec4(transformed,1.)).xyz;
-        vCar=vec4(car.brake,car.head,car.paint,car.len);
+        vCar=vec4(car.brake,car.head,car.paint,float(kind));
       `
           : ''
       }
     `,
       );
     shader.fragmentShader =
-      flow +
+      ROAD_FLOW +
       `
       flat varying vec3 vPart;
       flat varying vec4 vRoad;
@@ -251,19 +302,19 @@ export function roadMaterial(clock: { readonly value: number }, cars: boolean, s
         '#include <color_fragment>',
         cars
           ? `
-      // body paint: mostly black, graphite and silver, some white, red,
-      // navy, teal and the odd cab yellow (cabs are cars, not vans or trucks)
-      float t=vCar.w>1.1?min(vCar.z,.96):vCar.z;
-      vec3 body=t<.30?vec3(.0015,.0022,.003):t<.50?vec3(.007,.009,.012):t<.66?vec3(.013,.016,.019)
-        :t<.76?vec3(.024,.025,.028):t<.84?vec3(.026,.003,.004):t<.92?vec3(.003,.008,.022)
-        :t<.97?vec3(.003,.02,.022):vec3(.032,.021,.002);
-      // the signs' light on the paint
-      body+=body*signLight(vSignP,vec3(0.,1.,0.),0.)*8.;
+      int kind=int(vCar.w+.5);
+      vec3 light=1.+signLight(vSignP,vec3(0.,1.,0.),0.)*8.; // the signs' light on the paint
+      vec3 body=bodyPaint(kind,vCar.z)*.075*light;
+      vec3 second=secondPaint(kind,vCar.z)*.075*light;
       vec3 paint=body;
-      if(vPart.x==1.) paint=vec3(.0007,.002,.004);
+      bool boxy=${is('van')}||${is('courier')};
+      bool cargo=${is('truck')}||${is('hauler')};
+      if(vPart.x==1.) paint=boxy?body:cargo?second:vec3(.0007,.002,.004);
+      // a bus's rows of lit windows
+      if(vPart.x==1.&&${is('bus')}) paint=mix(body,vec3(.06,.04,.02),step(.72,abs(vLocal.x-vPart.y))*step(.95,vHeight)*step(vHeight,1.3)*step(.12,fract(vLocal.y*2.6)));
       float across=abs(vLocal.x-vPart.y);
       // roof panel on the cabin top (it rises to 1.40)
-      if(vPart.x==1. && vHeight>1.395) paint=body;
+      if(vPart.x==1. && vHeight>1.395) paint=cargo?second:body;
       if(vPart.x<1.5){
         float band=smoothstep(.68,.74,abs(vLocal.x-vPart.y));
         paint*=1.-.72*band;

@@ -279,6 +279,20 @@ for (const [kind, at, alt, yaw] of [
   });
 }
 
+// The road vehicles: on an expressway from close by, and along a street.
+for (const [name, at, alt, yaw, pitch, fov] of [
+  ['express', '-12,50', '15', '20', '-22', '35'],
+  ['street', '146,-20', '5', '200', '-22', '40'],
+]) {
+  SHOTS.push({
+    name: 'road-vehicles-' + name,
+    mode: 'freeroam',
+    seed: 9746,
+    view: { at, alt, yaw, pitch, fov },
+    frames: [1, 90],
+  });
+}
+
 SHOTS.push({
   name: 'sidewalk',
   mode: 'freeroam',

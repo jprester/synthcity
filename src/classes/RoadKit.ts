@@ -1,11 +1,22 @@
-import { BoxGeometry, Float32BufferAttribute, Matrix4, Mesh, PlaneGeometry, Sphere, Vector3 } from 'three';
-import type { BufferGeometry, Material } from 'three';
+import {
+  BoxGeometry,
+  BufferGeometry,
+  Float32BufferAttribute,
+  Matrix4,
+  Mesh,
+  PlaneGeometry,
+  Sphere,
+  Vector3,
+} from 'three';
+import type { Material, Texture } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshBVH } from 'three-mesh-bvh';
 import { ROAD_HALF, STREET_HEIGHT, roadsAt, type RoadSegment } from '../generation/roads.ts';
 import { CELL_SIZE } from '../generation/world.ts';
 import type { Seed } from '../hash.ts';
+import { groundVehicleMaterial } from '../rendering/groundVehicles.ts';
 import { roadMaterial } from '../rendering/roads.ts';
+import { groundModels } from './GroundVehicleKit.ts';
 import type { InstanceHandle, InstancesLike } from './WorldContext.ts';
 
 // Geometry is built once per road type. Each part carries a surface ID,
@@ -77,10 +88,31 @@ function expressway(height: number) {
   return geometry;
 }
 
+const LANES = [-5.4, -1.9, 1.9, 5.4];
+const slots = (elevated: boolean) => (elevated ? [-4, -3, -2, -1, 0, 1, 2, 3] : [-2, -1, 0, 1, 2]);
+// all positions the vertex shaders can reach during a cycle: drift, long trucks
+const CAR_BOUNDS = new Sphere(new Vector3(), CELL_SIZE / 2 + 10);
+
+// Blank vertices for the models of a segment's cars: which vertex, lane and slot.
+function detailedVehicles(elevated: boolean) {
+  const { vertices } = groundModels();
+  const at: number[] = [];
+  for (const lane of LANES)
+    for (const slot of slots(elevated)) for (let v = 0; v < vertices; v++) at.push(v, lane, slot);
+  const geometry = new BufferGeometry();
+  const position = new Float32BufferAttribute(at, 3);
+  geometry.setAttribute('position', position);
+  // never read, but three.js shades a geometry without normals flat
+  geometry.setAttribute('normal', position);
+  geometry.boundingSphere = CAR_BOUNDS.clone();
+  return geometry;
+}
+
+// Their stand-ins further off: a body and a cabin, shaped in the shader.
 function vehicles(elevated: boolean) {
   const parts = new Parts();
-  for (const lane of [-5.4, -1.9, 1.9, 5.4]) {
-    for (let slot = elevated ? -4 : -2; slot <= (elevated ? 3 : 2); slot++) {
+  for (const lane of LANES) {
+    for (const slot of slots(elevated)) {
       const add = (g: BufferGeometry, id: number) => {
         if (lane < 0) g.rotateY(Math.PI);
         parts.add(g.translate(lane, 0, 0), id, lane, slot);
@@ -100,8 +132,7 @@ function vehicles(elevated: boolean) {
     }
   }
   const geometry = parts.merge();
-  // Include all positions the vertex shader can reach during a cycle.
-  geometry.boundingSphere = new Sphere(new Vector3(), CELL_SIZE / 2 + 10); // drift and long trucks
+  geometry.boundingSphere = CAR_BOUNDS.clone();
   return geometry;
 }
 
@@ -113,6 +144,51 @@ function transform(s: RoadSegment) {
   return matrix.setPosition(s.x + (s.east ? 0 : mid), s.height || STREET_HEIGHT, s.z - (s.east ? mid : 0));
 }
 
+const crossing = (segments: RoadSegment[]) => segments.find((s) => s.east && !s.height)!.phase;
+const segmentData = (s: RoadSegment, crossPhase: number) => [
+  s.phase,
+  Number(!!s.height),
+  Number(s.east),
+  s.tint,
+  crossPhase,
+];
+
+// The cars of one road segment: full models near the camera, plain shapes
+// beyond, where a car is some 30 pixels long.
+const NEAR = 120;
+const FAR = 135;
+export class GroundCars {
+  private handle: InstanceHandle | null = null;
+  private near = false;
+  private readonly matrix: Matrix4;
+  constructor(
+    private readonly kit: RoadKit,
+    private readonly segment: RoadSegment,
+    private readonly data: number[],
+  ) {
+    this.matrix = transform(segment);
+  }
+  update(camera: { x: number; y: number; z: number }): void {
+    const { x, z, east, height } = this.segment;
+    const [dx, dz] = [Math.abs(camera.x - x), Math.abs(camera.z - z)];
+    const [along, across] = east ? [dx, dz] : [dz, dx];
+    const d = Math.hypot(Math.max(0, along - CELL_SIZE / 2), across, camera.y - height);
+    const near = d < (this.near ? FAR : NEAR);
+    if (this.handle && near === this.near) return;
+    this.remove();
+    this.near = near;
+    const { kit } = this;
+    const deck = height ? 1 : 0;
+    this.handle = near
+      ? kit.pool.add(kit.detailed[deck], kit.bodywork, this.matrix, undefined, this.data)
+      : kit.pool.add(kit.cars[deck], kit.paint, this.matrix, undefined, this.data);
+  }
+  remove(): void {
+    if (this.handle) this.kit.pool.remove(this.handle);
+    this.handle = null;
+  }
+}
+
 export class RoadKit {
   readonly streets = [street(false), street(true)];
   readonly decks = new Map([
@@ -120,30 +196,36 @@ export class RoadKit {
     [26, expressway(26)],
   ]);
   readonly cars = [vehicles(false), vehicles(true)];
+  readonly detailed = [detailedVehicles(false), detailedVehicles(true)];
   readonly asphalt: Material;
   readonly paint: Material;
+  readonly bodywork: Material;
   constructor(
     readonly seed: Seed,
     readonly pool: InstancesLike,
     time: { readonly value: number },
     streetSeed = 0,
+    environment: Texture | null = null,
   ) {
+    this.bodywork = groundVehicleMaterial(time, environment);
     this.asphalt = roadMaterial(time, false, streetSeed);
     this.paint = roadMaterial(time, true, streetSeed);
   }
 
   // The city disc owns infrastructure. The smaller traffic disc owns car
   // meshes. Pavement light pools remain visible beyond the mesh cutoff.
-  add(x: number, z: number, handles: InstanceHandle[], colliders?: Mesh[]) {
+  traffic(x: number, z: number): GroundCars[] {
     const segments = roadsAt(this.seed, x, z);
-    const crossPhase = segments.find((s) => s.east && !s.height)!.phase;
+    const crossPhase = crossing(segments);
+    return segments.map((s) => new GroundCars(this, s, segmentData(s, crossPhase)));
+  }
+
+  add(x: number, z: number, handles: InstanceHandle[], colliders: Mesh[]) {
+    const segments = roadsAt(this.seed, x, z);
+    const crossPhase = crossing(segments);
     for (const s of segments) {
       const matrix = transform(s);
-      const data = [s.phase, Number(!!s.height), Number(s.east), s.tint, crossPhase];
-      if (!colliders) {
-        handles.push(this.pool.add(this.cars[s.height ? 1 : 0], this.paint, matrix, undefined, data));
-        continue;
-      }
+      const data = segmentData(s, crossPhase);
       const geometry = s.height ? this.decks.get(s.height)! : this.streets[Number(s.east)];
       handles.push(this.pool.add(geometry, this.asphalt, matrix, undefined, data));
       if (s.height) {

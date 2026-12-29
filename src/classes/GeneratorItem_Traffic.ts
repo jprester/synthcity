@@ -3,14 +3,15 @@ import { Vector2, Mesh } from 'three';
 import { generateTrafficCell } from '../generation/traffic.ts';
 import type { CarSpawn } from '../generation/traffic.ts';
 import type { GeneratorItem } from './Generator.ts';
-import type { InstanceHandle, WorldContext } from './WorldContext.ts';
+import type { GroundCars } from './RoadKit.ts';
+import type { WorldContext } from './WorldContext.ts';
 
 // Spawns and moves the cars of one traffic cell.
 class GeneratorItem_Traffic implements GeneratorItem {
   x: number;
   z: number;
   cars: Car[];
-  ground: InstanceHandle[] = [];
+  ground: GroundCars[];
 
   constructor(
     x: number,
@@ -20,16 +21,21 @@ class GeneratorItem_Traffic implements GeneratorItem {
     this.x = x;
     this.z = z;
 
-    context.roads?.add(x, z, this.ground);
+    this.ground = context.roads?.traffic(x, z) ?? [];
+    this.updateGround();
     this.cars = generateTrafficCell({ seed: context.seed, x, z }).map((c) => new Car(c, context));
   }
+  private updateGround(): void {
+    for (const cars of this.ground) cars.update(this.context.player.camera.position);
+  }
   remove(): void {
-    for (const handle of this.ground) this.context.instances.remove(handle);
+    for (const cars of this.ground) cars.remove();
     for (var i = 0; i < this.cars.length; i++) {
       this.cars[i].remove();
     }
   }
   update(k: number): void {
+    this.updateGround();
     for (var i = 0; i < this.cars.length; i++) {
       this.cars[i].update(k);
     }
