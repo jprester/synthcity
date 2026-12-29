@@ -49,6 +49,7 @@ class GeneratorItem_CityBlock implements GeneratorItem {
   furniture: BlockFurniture | null = null;
   frames: Matrix4[] = []; // roof sign frame members, drawn while the block is near
   frameHandles: InstanceHandle[] = [];
+  billboards: Billboard[] = [];
   lights: number[] = []; // the signs' spill (signLight.ts), LIGHT_FLOATS each
   lightHandle = 0;
   lampHandles: number[] = [];
@@ -179,7 +180,9 @@ class GeneratorItem_CityBlock implements GeneratorItem {
         signData(art, o.width / o.height, o.effect, o.counter / o.interval),
       );
       this.instances.push(handle);
-      if (o.switches) this.updateables.push(new SignSwitcher(o, handle, this.context));
+      const switcher = o.switches ? new SignSwitcher(o, handle, this.context) : null;
+      if (switcher) this.updateables.push(switcher);
+      if (o.atlas === 'billboards') this.billboards.push({ sign: o, yaw, switcher });
     }
   }
 
@@ -227,6 +230,13 @@ class GeneratorItem_CityBlock implements GeneratorItem {
       this.updateables[i].update(k);
     }
   }
+}
+
+// one face of a billboard; its switcher knows what it shows now
+export interface Billboard {
+  sign: SignObject;
+  yaw: number;
+  switcher: { current: number } | null;
 }
 
 // The light a sign spills (signLight.ts): a soft disc a little in front of its

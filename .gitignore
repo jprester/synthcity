@@ -10,3 +10,6 @@ scripts/assets/__pycache__/
 # local secrets (API keys)
 .env
 .env.*
+
+# paid takes of scripts/assets/generate_sounds.mjs that the game does not use
+assets-src/sounds/unused/

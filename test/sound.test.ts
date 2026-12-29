@@ -1,13 +1,29 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { bedLevels, doppler, eventLevels, type Surroundings } from '../src/audio/mix.ts';
+import {
+  bedLevels,
+  doppler,
+  eventLevels,
+  FAR_EVENTS,
+  livelyAt,
+  type Surroundings,
+} from '../src/audio/mix.ts';
 import { soundPreferences } from '../src/audio/preferences.ts';
-import { EVENTS, pickEvent, pickSources, Soundscape, TRACKS } from '../src/audio/Soundscape.ts';
+import { ONCE, pickEvent, pickSources, Soundscape, TRACKS } from '../src/audio/Soundscape.ts';
+import { AD_VOICES, pickAd } from '../src/audio/ads.ts';
+import { AD_ATLASES } from '../src/rendering/adArt.ts';
 import { trainsOn } from '../src/audio/trains.ts';
 import { pointOn, type SkywayPiece } from '../src/generation/skyways.ts';
 import { MONORAIL } from '../src/rendering/monorail.ts';
 
-const place: Surroundings = { altitude: 20, speed: 10, rain: 0, sheltered: false, district: 'mixed' };
+const place: Surroundings = {
+  altitude: 20,
+  speed: 10,
+  rain: 0,
+  sheltered: false,
+  district: 'mixed',
+  lively: 1,
+};
 
 describe('sound mix', () => {
   it('keeps every level between silence and full, everywhere', () => {
@@ -28,14 +44,38 @@ describe('sound mix', () => {
     // already in the cruise's lower storey
     expect(bedLevels({ ...place, altitude: 120 }).city).toBeLessThan(0.5 * low.city);
     expect(high.city).toBeLessThan(0.1);
-    expect(high.crowd).toBe(0);
+    for (const crowd of ['street', 'crossing', 'alley', 'market', 'arcade', 'plaza'] as const)
+      expect(high[crowd]).toBe(0);
     expect(high.wind).toBeGreaterThan(low.wind);
     expect(high.hum).toBe(0);
   });
   it('has more people out in the neon district than at the works', () => {
-    const crowd = (district: Surroundings['district']) => bedLevels({ ...place, district }).crowd;
+    const crowd = (district: Surroundings['district']) => {
+      const { street, crossing, alley, market, arcade } = bedLevels({ ...place, district });
+      return street + crossing + alley + market + arcade;
+    };
     expect(crowd('neon')).toBeGreaterThan(crowd('residential'));
     expect(crowd('residential')).toBeGreaterThan(crowd('industrial'));
+  });
+  it('lets the traffic lead on every street, however lively', () => {
+    const { trim } = new Soundscape();
+    for (const district of ['mixed', 'downtown', 'neon', 'industrial', 'residential'] as const) {
+      const levels = bedLevels({ ...place, altitude: 8, district });
+      for (const bed of Object.keys(levels) as (keyof typeof levels)[])
+        if (bed !== 'traffic')
+          expect(levels[bed] * trim[bed], `${district} ${bed}`).toBeLessThan(levels.traffic * trim.traffic);
+    }
+  });
+  it('gathers the crowds in patches, without jumps between them', () => {
+    let quiet = 0;
+    for (let n = 0; n < 4000; n++) {
+      const [x, z] = [(n % 63) * 97 - 3000, Math.floor(n / 63) * 97 - 3000];
+      const here = livelyAt(9746, x, z);
+      if (here < 0.15) quiet++;
+      expect(Math.abs(livelyAt(9746, x + 1, z) - here)).toBeLessThan(0.05);
+    }
+    expect(quiet / 4000).toBeGreaterThan(0.35);
+    expect(quiet / 4000).toBeLessThan(0.75);
   });
   it('has rain only when it rains, softer under a deck', () => {
     expect(bedLevels(place).rain).toBe(0);
@@ -64,16 +104,34 @@ describe('sound sources', () => {
   it('never plays the same event twice running, nor one that is not heard here', () => {
     const levels = eventLevels({ ...place, altitude: 900 });
     for (let r = 0; r < 1; r += 0.05) {
-      const event = pickEvent(levels, 'horn', r);
-      expect(['siren-a', 'siren-b']).toContain(event);
+      const event = pickEvent(FAR_EVENTS, levels, 'horn', r)!;
+      expect(event).not.toBe('horn');
+      expect(levels[event]).toBeGreaterThan(0.05);
     }
   });
   it('has a file for every track and loop', () => {
     for (const { file } of TRACKS)
       expect(existsSync(`public/assets/audio/music/${file}.mp3`), file).toBe(true);
-    const loops = Object.keys(new Soundscape().trim).filter((name) => name !== 'events');
-    for (const name of [...loops, ...EVENTS])
+    const loops = Object.keys(new Soundscape().trim).filter((name) => !['far', 'near', 'ads'].includes(name));
+    for (const name of [...loops, ...ONCE])
       expect(existsSync(`public/assets/audio/${name}.mp3`), name).toBe(true);
+  });
+});
+
+describe('speaking billboards', () => {
+  const ad = (art: string, z: number, yaw = 0) => ({ art, x: 0, y: 20, z, yaw });
+  const at = { x: 0, y: 20, z: 0 };
+  it('has a voice only for ads that exist', () => {
+    const ids = AD_ATLASES.billboards.entries.map((e) => e.id);
+    for (const art of Object.keys(AD_VOICES)) expect(ids).toContain(art);
+  });
+  it('picks the nearest that is in range, faces the camera and was not just heard', () => {
+    const near = ad('port-raijin', -30);
+    const far = ad('land-umami', -60);
+    const ads = [ad('port-hana', -5), ad('land-kitsu', -10, Math.PI), far, near, ad('wide-mochi', -500)];
+    expect(pickAd(ads, at, [])).toBe(near);
+    expect(pickAd(ads, at, ['ad-raijin'])).toBe(far);
+    expect(pickAd(ads, at, ['ad-raijin', 'ad-umami'])).toBeNull();
   });
 });
 

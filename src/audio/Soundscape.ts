@@ -1,10 +1,21 @@
 // The city's sound: a soundtrack, beds of ambience that follow the camera
-// (mix.ts), and the nearest crafts and monorail trains as they pass. Nothing
+// (mix.ts), sounds now and then, billboards that speak (ads.ts), and the
+// nearest crafts and monorail trains as they pass. Nothing
 // is fetched until the first click or key: browsers allow no sound before.
 //
 // The files are built by scripts/assets/build_audio.mjs.
 
-import { bedLevels, doppler, eventLevels, type Bed, type Event, type Surroundings } from './mix.ts';
+import { AD_VOICES, pickAd, type AdSource } from './ads.ts';
+import {
+  bedLevels,
+  doppler,
+  eventLevels,
+  FAR_EVENTS,
+  NEAR_EVENTS,
+  type Bed,
+  type Event,
+  type Surroundings,
+} from './mix.ts';
 import { loadSound, saveSound, type SoundPreferences } from './preferences.ts';
 
 export const TRACKS = [
@@ -22,26 +33,38 @@ export const TRACKS = [
 // longer than that, so the loop can be cut inside it, clear of the silence
 // that encoders add at the ends.
 const LOOPS = {
-  ...{ city: 50, crowd: 50, vents: 50, wind: 50, rain: 50, hum: 30, industry: 50 },
-  ...{ craft: 20, train: 20 },
+  ...{ city: 25, street: 25, market: 25, arcade: 25, machines: 25 },
+  ...{ crossing: 53, alley: 53, plaza: 53 },
+  ...{ traffic: 50, vents: 50, wind: 50, rain: 50, hum: 30 },
+  ...{ craft: 20, train: 9 },
 } as const;
 type Loop = keyof typeof LOOPS;
 const LOOP_START = 0.5;
 
-const BEDS: readonly Bed[] = ['city', 'crowd', 'vents', 'wind', 'rain', 'hum', 'industry'];
-export const EVENTS: readonly Event[] = [
-  ...(['siren-a', 'siren-b', 'chime-a', 'chime-b', 'clank-a', 'clank-b', 'horn'] as const),
+const BEDS: readonly Bed[] = [
+  ...(['traffic', 'city', 'plaza', 'street', 'crossing', 'alley', 'market', 'arcade'] as const),
+  ...(['machines', 'vents', 'hum', 'wind', 'rain'] as const),
 ];
-const EVENT_GAP = [18, 55] as const; // seconds from one to the next
+export const ONCE: readonly string[] = [...FAR_EVENTS, ...NEAR_EVENTS, ...Object.values(AD_VOICES)];
+// seconds from one to the next
+const FAR_GAP = [14, 40] as const;
+const NEAR_GAP = [6, 18] as const;
+const AD_GAP = [4, 12] as const;
+const between = ([from, to]: readonly [number, number]) => from + Math.random() * (to - from);
 const PASSING = {
-  craft: { voices: 4, range: 110, near: 9 },
-  train: { voices: 2, range: 260, near: 14 },
+  craft: { voices: 6, range: 340, near: 40, rolloff: 1.5 },
+  train: { voices: 2, range: 260, near: 14, rolloff: 1.2 },
 } as const;
 const PAUSE_BETWEEN_TRACKS = 8; // seconds
 
 // Which event comes next, by how likely each is; r: 0 to 1. Not the same twice.
-export function pickEvent(levels: Record<Event, number>, last: Event | null, r: number): Event | null {
-  const open = EVENTS.filter((e) => e !== last && levels[e] > 0.05);
+export function pickEvent(
+  events: readonly Event[],
+  levels: Record<Event, number>,
+  last: Event | null,
+  r: number,
+): Event | null {
+  const open = events.filter((e) => e !== last && levels[e] > 0.05);
   let left = r * open.reduce((sum, e) => sum + levels[e], 0);
   for (const e of open) if ((left -= levels[e]) < 0) return e;
   return open.at(-1) ?? null;
@@ -60,6 +83,7 @@ export interface SoundFrame extends Surroundings {
   up: { x: number; y: number; z: number };
   crafts: Iterable<Source>;
   trains: Iterable<Source>;
+  ads: Iterable<AdSource>;
 }
 
 interface Voice {
@@ -92,17 +116,25 @@ export function pickSources(
 
 export class Soundscape {
   readonly prefs: SoundPreferences = loadSound();
-  readonly trim: Record<Loop | 'events', number> = {
-    city: 0.4,
-    crowd: 0.3,
-    vents: 0.07,
+  readonly trim: Record<Loop | 'far' | 'near' | 'ads', number> = {
+    traffic: 0.4,
+    city: 0.2,
+    plaza: 0.05,
+    street: 0.08,
+    crossing: 0.08,
+    alley: 0.06,
+    market: 0.06,
+    arcade: 0.06,
+    machines: 0.14,
+    vents: 0.025,
+    hum: 0.015,
     wind: 0.35,
     rain: 0.6,
-    hum: 0.05,
-    industry: 0.2,
-    craft: 0.22,
-    train: 0.7,
-    events: 0.3,
+    craft: 0.75,
+    train: 0.6,
+    far: 0.3,
+    near: 0.5,
+    ads: 0.7,
   };
   onTrack: (title: string) => void = () => {};
   onStart: () => void = () => {};
@@ -114,9 +146,14 @@ export class Soundscape {
   private player!: HTMLAudioElement;
   private readonly beds = new Map<Bed, GainNode>();
   private readonly voices: Record<keyof typeof PASSING, Voice[]> = { craft: [], train: [] };
-  private readonly events = new Map<Event, AudioBuffer>();
-  private lastEvent: Event | null = null;
-  private untilEvent = 12; // seconds
+  private readonly requested = new Set<Bed>();
+  private readonly once = new Map<string, AudioBuffer>(); // by file, see ONCE
+  private lastFar: Event | null = null;
+  private lastNear: Event | null = null;
+  private heard: string[] = []; // the last ads, newest first
+  private untilFar = 12; // seconds
+  private untilNear = 5;
+  private untilAd = 3;
   private track = 0;
   private timer = 0;
   private failures = 0;
@@ -163,18 +200,22 @@ export class Soundscape {
       if (++this.failures < TRACKS.length) this.queue(1);
     });
 
-    for (const loop of Object.keys(LOOPS) as Loop[])
-      this.load(loop).catch((e) => console.warn(`Sound "${loop}" failed to load`, e));
-    for (const event of EVENTS)
-      this.fetch(event)
-        .then((buffer) => this.events.set(event, buffer))
-        .catch((e) => console.warn(`Sound "${event}" failed to load`, e));
+    this.request('craft');
+    this.request('train');
+    for (const name of ONCE)
+      this.fetch(name)
+        .then((buffer) => this.once.set(name, buffer))
+        .catch((e) => console.warn(`Sound "${name}" failed to load`, e));
     this.play(this.track);
     this.apply();
     this.onStart();
   }
 
-  private async fetch(name: Loop | Event): Promise<AudioBuffer> {
+  private request(loop: Loop): void {
+    this.load(loop).catch((e) => console.warn(`Sound "${loop}" failed to load`, e));
+  }
+
+  private async fetch(name: string): Promise<AudioBuffer> {
     const response = await fetch(`${this.path}${name}.mp3`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return this.context!.decodeAudioData(await response.arrayBuffer());
@@ -206,17 +247,17 @@ export class Soundscape {
 
   private voice(kind: keyof typeof PASSING, buffer: AudioBuffer): Voice {
     const context = this.context!;
-    const { near, range } = PASSING[kind];
+    const { near, range, rolloff } = PASSING[kind];
     const gain = new GainNode(context, { gain: 0 });
     const panner = new PannerNode(context, {
       panningModel: 'equalpower',
       distanceModel: 'inverse',
       refDistance: near,
       maxDistance: range,
-      rolloffFactor: 1.2,
+      rolloffFactor: rolloff,
     });
     // each from another place in the loop, or two together would sound as one
-    const source = this.loop(kind, buffer, this.voices[kind].length * 4.7);
+    const source = this.loop(kind, buffer, (this.voices[kind].length * 4.7) % LOOPS[kind]);
     source.connect(gain).connect(panner).connect(this.cityBus);
     return { source, gain, panner, id: null, level: 0, distance: 0, closing: 0 };
   }
@@ -306,40 +347,71 @@ export class Soundscape {
     }
 
     const levels = bedLevels(f);
-    for (const bed of BEDS) this.beds.get(bed)?.gain.setTargetAtTime(levels[bed] * this.trim[bed], now, 1.2);
-    if ((this.untilEvent -= dt) < 0) {
-      this.untilEvent = EVENT_GAP[0] + Math.random() * (EVENT_GAP[1] - EVENT_GAP[0]);
-      this.occur(f);
+    for (const bed of BEDS) {
+      const level = levels[bed] * this.trim[bed];
+      // each is loaded where it is first heard
+      if (level > 0.002 && !this.requested.has(bed)) {
+        this.requested.add(bed);
+        this.request(bed);
+      }
+      this.beds.get(bed)?.gain.setTargetAtTime(level, now, 1.2);
     }
+    this.occasionally(f, dt);
     this.pass('craft', f.crafts, p, dt);
     this.pass('train', f.trains, p, dt);
   }
 
-  // Something out in the city, in any direction. It is sound only and nothing
-  // depends on it, so it need not follow the seed.
-  private occur(f: SoundFrame): void {
-    const levels = eventLevels(f);
-    const event = pickEvent(levels, this.lastEvent, Math.random());
-    const buffer = event && this.events.get(event);
-    if (!event || !buffer) return;
-    this.lastEvent = event;
-    const context = this.context!;
+  // What comes now and then. It is sound only and nothing depends on it, so it
+  // need not follow the seed; but the ads come from the billboards that show them.
+  private occasionally(f: SoundFrame, dt: number): void {
+    const { x, y, z } = f.position;
     const angle = Math.random() * Math.PI * 2;
-    const source = new AudioBufferSourceNode(context, { buffer, playbackRate: 0.93 + Math.random() * 0.12 });
-    const gain = new GainNode(context, {
-      gain: levels[event] * this.trim.events * (0.6 + 0.4 * Math.random()),
-    });
-    // so far off that only its direction counts
+    const around = (r: number, height: number) =>
+      ({ x: x + Math.cos(angle) * r, y: height, z: z + Math.sin(angle) * r }) as const;
+    if ((this.untilFar -= dt) < 0) {
+      this.untilFar = between(FAR_GAP);
+      const levels = eventLevels(f);
+      const event = pickEvent(FAR_EVENTS, levels, this.lastFar, Math.random());
+      // so far off that only its direction counts
+      if (event && this.sound(event, levels[event] * this.trim.far, around(2000, y), 0)) this.lastFar = event;
+    }
+    if ((this.untilNear -= dt) < 0) {
+      this.untilNear = between(NEAR_GAP);
+      const levels = eventLevels(f);
+      const event = pickEvent(NEAR_EVENTS, levels, this.lastNear, Math.random());
+      const place = around(15 + Math.random() * 40, 2);
+      if (event && this.sound(event, levels[event] * this.trim.near, place, 1)) this.lastNear = event;
+    }
+    if ((this.untilAd -= dt) < 0) {
+      const ad = pickAd(f.ads, f.position, this.heard);
+      const voice = ad && AD_VOICES[ad.art];
+      const seconds = voice ? this.sound(voice, this.trim.ads, ad, 1.1, 24) : 0;
+      if (voice && seconds) this.heard = [voice, ...this.heard].slice(0, 3);
+      this.untilAd = seconds ? seconds + between(AD_GAP) : 0.5;
+    }
+  }
+
+  // Plays a file once at a place; how long it lasts, or 0 if it isn't loaded.
+  private sound(
+    name: string,
+    level: number,
+    at: { x: number; y: number; z: number },
+    rolloffFactor: number,
+    refDistance = 14,
+  ): number {
+    const buffer = this.once.get(name);
+    if (!buffer) return 0;
+    const context = this.context!;
+    const source = new AudioBufferSourceNode(context, { buffer });
+    const gain = new GainNode(context, { gain: level });
     const panner = new PannerNode(context, {
-      panningModel: 'equalpower',
-      rolloffFactor: 0,
-      positionX: f.position.x + Math.cos(angle) * 2000,
-      positionY: f.position.y,
-      positionZ: f.position.z + Math.sin(angle) * 2000,
+      ...{ panningModel: 'equalpower', distanceModel: 'inverse', rolloffFactor, refDistance },
+      ...{ positionX: at.x, positionY: at.y, positionZ: at.z },
     });
     source.connect(gain).connect(panner).connect(this.cityBus);
     source.onended = () => panner.disconnect();
     source.start();
+    return buffer.duration;
   }
 
   private pass(

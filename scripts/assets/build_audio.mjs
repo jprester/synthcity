@@ -8,6 +8,9 @@
 // Needs ffmpeg, and sa3 for missing sources. MP3, because open-source builds of
 // Chromium cannot decode AAC.
 //
+// The sources in assets-src/sounds were bought (generate_sounds.mjs has their
+// prompts); this script never spends anything.
+//
 // Leave out --cfg and --negative-prompt: at --cfg 3 the output clips.
 
 import { execFile } from 'node:child_process';
@@ -56,21 +59,21 @@ const MUSIC_SECONDS = 240;
 
 // seconds: of the source; loop: of the result (LOOPS in src/audio/Soundscape.ts)
 const LOOPS = {
-  city: {
-    seed: 501,
+  city: { bought: 'far-1', loop: 25, filter: 'highpass=f=120' },
+  street: { bought: 'street-1', loop: 25, filter: 'highpass=f=100' },
+  market: { bought: 'market-2', loop: 25, filter: 'highpass=f=100' },
+  arcade: { bought: 'arcade-2', loop: 25, filter: 'highpass=f=100' },
+  machines: { bought: 'machines-2', loop: 25 },
+  crossing: { bought: 'scene-crossing', loop: 53, filter: 'highpass=f=100' },
+  alley: { bought: 'scene-alley', loop: 53, filter: 'highpass=f=100' },
+  plaza: { bought: 'scene-plaza', loop: 53, filter: 'highpass=f=100' },
+  traffic: {
+    seed: 206,
     seconds: 60,
     loop: 50,
-    filter: 'highpass=f=140', // no rumble, or it sounds like a road
+    filter: 'highpass=f=90', // the rush of it, not the rumble
     prompt:
-      'distant murmur of a huge crowded city at night heard from a rooftop, countless faraway voices blending together, faint echoes, airy, soft, spacious, no traffic, no engines',
-  },
-  crowd: {
-    seed: 313,
-    seconds: 60,
-    loop: 50,
-    filter: 'highpass=f=120',
-    prompt:
-      'busy night market street, many people walking and chatting, indistinct voices, footsteps, dishes clinking, occasional distant laughter, continuous, no music, no traffic',
+      'distant busy city street at night heard from above, continuous soft traffic rumble, steady, wide stereo ambience',
   },
   vents: {
     seed: 331,
@@ -101,48 +104,53 @@ const LOOPS = {
     filter: 'lowpass=f=500',
     prompt: 'low electrical hum of neon signs and transformers, soft steady buzz, continuous',
   },
-  industry: {
-    seed: 105,
-    seconds: 60,
-    loop: 50,
-    prompt: 'distant factory machinery hum, low ventilation fans, steady industrial room tone, continuous',
-  },
   craft: {
-    seed: 352,
+    seed: 611,
     seconds: 30,
     loop: 20,
     mono: true,
+    filter: 'highpass=f=220,highpass=f=220', // the rush of air, no hum
     prompt:
-      'quiet electric hovering vehicle, soft airy whoosh with a faint smooth electric motor tone, steady, continuous, no jet roar, no combustion engine',
+      'electric car driving at constant speed heard from the roadside, soft tyre and air noise with a light electric motor whine, continuous, steady',
   },
-  train: {
-    seed: 107,
-    seconds: 30,
-    loop: 20,
-    mono: true,
-    prompt:
-      'electric monorail train running at constant speed, smooth electric motor whine and rolling rumble, continuous',
-  },
+  train: { bought: 'monorail-run', loop: 9, cross: 2, mono: true },
 };
-// far off, now and then: seconds of the source, seed, prompt (EVENTS in Soundscape.ts)
-const SIREN =
-  'distant emergency siren wailing far away across a big city at night, echoing between buildings, rising and falling';
-const CHIME =
-  'soft public address chime of a futuristic train station, three gentle notes, far away, echoing between tall buildings, long reverb, no speech';
+const BOUGHT = 'assets-src/sounds';
+// Played once. far: what is lost on the way from far off; near; ad: a billboard's
+// loudspeaker. From the bought sources, or seconds, seed and prompt for sa3.
 const CLANK =
   'distant heavy metal clank and rumble from a construction site at night, echoing between tall buildings, long reverb tail';
-const EVENTS = {
-  'siren-a': [14, 362, SIREN],
-  'siren-b': [14, 363, SIREN],
-  'chime-a': [10, 371, CHIME],
-  'chime-b': [10, 373, CHIME],
-  'clank-a': [9, 391, CLANK],
-  'clank-b': [9, 393, CLANK],
-  horn: [
-    12,
-    401,
-    'very distant deep airship horn, one long low soft note echoing over a huge city, long reverb',
-  ],
+const ONCE = {
+  'siren-a': { far: true, bought: 'siren-1' },
+  'siren-b': { far: true, bought: 'siren-2' },
+  'station-a': { far: true, bought: 'station-1' },
+  'station-b': { far: true, bought: 'station-2' },
+  'flyby-a': { far: true, bought: 'flyby-a' },
+  'flyby-b': { far: true, bought: 'flyby-b' },
+  'flyby-police': { far: true, bought: 'flyby-police' },
+  'clank-a': { far: true, make: [9, 391, CLANK] },
+  'clank-b': { far: true, make: [9, 393, CLANK] },
+  horn: {
+    far: true,
+    make: [
+      12,
+      401,
+      'very distant deep airship horn, one long low soft note echoing over a huge city, long reverb',
+    ],
+  },
+  vending: { bought: 'vending-2' },
+  shopdoor: { bought: 'shopdoor-1' },
+  signal: { bought: 'crossing-1' },
+  drone: { bought: 'drone-1' },
+  sparks: { bought: 'sparks-1' },
+  'ad-raijin': { bought: 'ad-raijin-1' },
+  'ad-umami': { bought: 'ad-umami-2' },
+  'ad-hinode': { bought: 'ad-hinode-1' },
+  'ad-kitsu': { bought: 'ad-kitsu-1' },
+  'ad-sakura': { bought: 'ad-sakura-2' },
+  'ad-mochi': { bought: 'ad-mochi-2' },
+  'ad-tokaido': { bought: 'ad-tokaido-1' },
+  'ad-arcadia': { bought: 'ad-arcadia-1' },
 };
 
 const SKIP = 2.5; // of a source's start, which may fade in
@@ -160,7 +168,10 @@ if (!src) {
 }
 mkdirSync(join(OUT, 'music'), { recursive: true });
 mkdirSync(src, { recursive: true });
-const source = (name) => join(src, `${name}.wav`);
+const source = (name) => {
+  const bought = (LOOPS[name] ?? ONCE[name])?.bought;
+  return bought ? join(BOUGHT, `${bought}.mp3`) : join(src, `${name}.wav`);
+};
 
 async function generate(name, prompt, seconds, model, seed) {
   if (existsSync(source(name))) return;
@@ -170,9 +181,10 @@ async function generate(name, prompt, seconds, model, seed) {
 // one at a time: each takes the whole GPU
 for (const [name, [seed, prompt]] of Object.entries(MUSIC))
   await generate(name, prompt, MUSIC_SECONDS, 'medium', seed);
-for (const [name, l] of Object.entries(LOOPS)) await generate(name, l.prompt, l.seconds, 'sm-sfx', l.seed);
-for (const [name, [seconds, seed, prompt]] of Object.entries(EVENTS))
-  await generate(name, prompt, seconds, 'sm-sfx', seed);
+for (const [name, l] of Object.entries(LOOPS))
+  if (!l.bought) await generate(name, l.prompt, l.seconds, 'sm-sfx', l.seed);
+for (const [name, { make }] of Object.entries(ONCE))
+  if (make) await generate(name, make[2], make[0], 'sm-sfx', make[1]);
 
 // a plain change of volume, so that nothing pumps: to LOUDNESS, or as near as PEAK allows
 async function encode(name, filter, out, args) {
@@ -209,23 +221,25 @@ const jobs = [
     const fades = `[0:a]afade=t=in:d=3,afade=t=out:st=${MUSIC_SECONDS - 8}:d=8`;
     return encode(name, fades, join(OUT, 'music', `${name}.mp3`), ['-b:a', '128k']);
   }),
-  ...Object.entries(LOOPS).map(([name, { loop, mono, filter: tone }]) => () => {
+  ...Object.entries(LOOPS).map(([name, { bought, loop, mono, filter: tone, cross = CROSS }]) => () => {
+    const skip = bought ? 0.6 : SKIP;
     // What follows the loop fades out over its own start. The end then runs
     // on into the start as it did in the source.
     const cut = (from, to) => `atrim=${from}:${to},asetpts=PTS-STARTPTS`;
     const filter =
       `[0:a]${mono ? 'pan=mono|c0=.5*c0+.5*c1,' : ''}${tone ? `${tone},` : ''}asplit=2[a][b];` +
-      `[a]${cut(SKIP + loop, SKIP + loop + CROSS)}[tail];[b]${cut(SKIP, SKIP + loop)}[body];` +
-      `[tail][body]acrossfade=d=${CROSS}:c1=qsin:c2=qsin,asplit=2[c][d];` +
+      `[a]${cut(skip + loop, skip + loop + cross)}[tail];[b]${cut(skip, skip + loop)}[body];` +
+      `[tail][body]acrossfade=d=${cross}:c1=qsin:c2=qsin,asplit=2[c][d];` +
       `[d]${cut(0, EXTRA)}[again];[c][again]concat=n=2:v=0:a=1`;
     return encode(name, filter, join(OUT, `${name}.mp3`), ['-b:a', mono ? '80k' : '112k']);
   }),
-  ...Object.entries(EVENTS).map(([name, [seconds]]) => () => {
-    // the high and low ends of a sound are lost on the way from far off
+  ...Object.entries(ONCE).map(([name, { far }]) => () => {
+    // from its first sound, and faded out
     const filter =
-      '[0:a]pan=mono|c0=.5*c0+.5*c1,highpass=f=70,lowpass=f=2500,' +
-      `afade=t=in:d=0.4,afade=t=out:st=${seconds - 3.5}:d=3.4`;
-    return encode(name, filter, join(OUT, `${name}.mp3`), ['-b:a', '80k']);
+      `[0:a]pan=mono|c0=.5*c0+.5*c1,highpass=f=${far ? 70 : 110},lowpass=f=${far ? 3500 : 9000},` +
+      `silenceremove=start_periods=1:start_threshold=-55dB,afade=t=in:d=${far ? 0.4 : 0.03},` +
+      `areverse,afade=t=in:d=${far ? 3 : 0.6},areverse`;
+    return encode(name, filter, join(OUT, `${name}.mp3`), ['-b:a', '96k']);
   }),
 ];
 // a few at a time

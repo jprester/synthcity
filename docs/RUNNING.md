@@ -127,7 +127,9 @@ To find a spot of your own, turn on `stats=1`, fly there, and copy the position 
 
 Sound starts on the first click or key press, as browsers require. `m` mutes, `n` plays the next track; its title shows at the foot of the screen. The volumes of music and city are in the pause overlay (`g`) and are remembered. `sound=0` in a link turns sound off.
 
-The ambience follows the camera: the city's murmur and people low down (most of them in the neon districts), wind high up and at speed, rain with `rain=1` (softer under a deck), air conditioners and a faint neon hum near the street, machinery in industrial districts. There is no road noise: the cars are electric. Now and then something sounds far off: a siren, a station chime, a clank, an airship's horn. Passing crafts and the monorail are heard where they are. The tweak panel's **Sound** folder has a level for each.
+The ambience follows the camera. Traffic leads on the streets and is left behind on the way up. Crowds gather in patches (`livelyAt` in `src/audio/mix.ts`) and suit the district: a crossing downtown, arcades and food stalls in the neon districts, small bars elsewhere; the works have machinery instead. Higher up there are the decks between the towers, then the wind, which also grows with speed; and rain with `rain=1` (softer under a deck). Now and then something sounds close by (a vending machine, a shop door, a drone) or far off (a siren, a station melody, a craft passing). Passing crafts and the monorail are heard where they are.
+
+Eight of the billboards' ads speak Japanese, from the billboard that shows them (`src/audio/ads.ts`), one at a time. The tweak panel's **Sound** folder has a level for each sound.
 
 ## Tweak panel tips
 

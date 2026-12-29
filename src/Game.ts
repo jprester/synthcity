@@ -75,6 +75,9 @@ import type { CityLight, WorldContext } from './classes/WorldContext.ts';
 import type { ArchitectureLab, LabTextures } from './classes/ArchitectureLab.ts';
 import { hideOverlay, setBootStatus, setLoadProgress, showNote, showPaused } from './ui/boot.ts';
 import { Soundscape, type SoundFrame, type Source } from './audio/Soundscape.ts';
+import { AD_RANGE, type AdSource } from './audio/ads.ts';
+import { AD_ATLASES } from './rendering/adArt.ts';
+import { livelyAt } from './audio/mix.ts';
 import { trainsOn } from './audio/trains.ts';
 import { StatsOverlay } from './ui/stats.ts';
 
@@ -744,15 +747,32 @@ export class Game {
       rain: this.rain ? this.rain.amount * this.rain.front : 0,
       sheltered: this.rain?.covers(position) ?? false,
       district: districtKindAt(this.districtNoise, position.x, position.z),
+      lively: livelyAt(this.settings.worldSeed, position.x, position.z),
       position,
       forward: camera.getWorldDirection(this.soundForward),
       up: this.soundUp.set(0, 1, 0).applyQuaternion(camera.quaternion),
       crafts: this.crafts(),
+      ads: this.billboards(position),
       trains: this.viaducts.flatMap((p) => trainsOn(p, time)),
     };
   }
   private readonly soundForward = new Vector3();
   private readonly soundUp = new Vector3();
+
+  // on the blocks around the camera
+  private *billboards({ x, z }: Vector3): Iterable<AdSource> {
+    for (const row of this.generatorCityBlock?.grid ?? [])
+      for (const block of row)
+        if (
+          block instanceof GeneratorItem_CityBlock &&
+          Math.max(Math.abs(block.x - x), Math.abs(block.z - z)) < CELL_SIZE + AD_RANGE
+        )
+          for (const { sign, yaw, switcher } of block.billboards)
+            yield {
+              ...{ x: sign.x, y: sign.y, z: sign.z, yaw },
+              art: AD_ATLASES.billboards.entries[switcher?.current ?? sign.art].id,
+            };
+  }
 
   private crafts(): Source[] {
     const crafts: Source[] = [];
