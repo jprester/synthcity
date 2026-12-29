@@ -107,7 +107,8 @@ const LOOPS = {
   craft: {
     seed: 611,
     seconds: 30,
-    loop: 20,
+    skip: 4.7, // it clicks before this, and again after 23.4 s
+    loop: 14,
     mono: true,
     filter: 'highpass=f=220,highpass=f=220', // the rush of air, no hum
     prompt:
@@ -221,18 +222,20 @@ const jobs = [
     const fades = `[0:a]afade=t=in:d=3,afade=t=out:st=${MUSIC_SECONDS - 8}:d=8`;
     return encode(name, fades, join(OUT, 'music', `${name}.mp3`), ['-b:a', '128k']);
   }),
-  ...Object.entries(LOOPS).map(([name, { bought, loop, mono, filter: tone, cross = CROSS }]) => () => {
-    const skip = bought ? 0.6 : SKIP;
-    // What follows the loop fades out over its own start. The end then runs
-    // on into the start as it did in the source.
-    const cut = (from, to) => `atrim=${from}:${to},asetpts=PTS-STARTPTS`;
-    const filter =
-      `[0:a]${mono ? 'pan=mono|c0=.5*c0+.5*c1,' : ''}${tone ? `${tone},` : ''}asplit=2[a][b];` +
-      `[a]${cut(skip + loop, skip + loop + cross)}[tail];[b]${cut(skip, skip + loop)}[body];` +
-      `[tail][body]acrossfade=d=${cross}:c1=qsin:c2=qsin,asplit=2[c][d];` +
-      `[d]${cut(0, EXTRA)}[again];[c][again]concat=n=2:v=0:a=1`;
-    return encode(name, filter, join(OUT, `${name}.mp3`), ['-b:a', mono ? '80k' : '112k']);
-  }),
+  ...Object.entries(LOOPS).map(
+    ([name, { bought, skip = bought ? 0.6 : SKIP, loop, mono, filter: tone, cross = CROSS }]) =>
+      () => {
+        // What follows the loop fades out over its own start. The end then runs
+        // on into the start as it did in the source.
+        const cut = (from, to) => `atrim=${from}:${to},asetpts=PTS-STARTPTS`;
+        const filter =
+          `[0:a]${mono ? 'pan=mono|c0=.5*c0+.5*c1,' : ''}${tone ? `${tone},` : ''}asplit=2[a][b];` +
+          `[a]${cut(skip + loop, skip + loop + cross)}[tail];[b]${cut(skip, skip + loop)}[body];` +
+          `[tail][body]acrossfade=d=${cross}:c1=qsin:c2=qsin,asplit=2[c][d];` +
+          `[d]${cut(0, EXTRA)}[again];[c][again]concat=n=2:v=0:a=1`;
+        return encode(name, filter, join(OUT, `${name}.mp3`), ['-b:a', mono ? '80k' : '112k']);
+      },
+  ),
   ...Object.entries(ONCE).map(([name, { far }]) => () => {
     // from its first sound, and faded out
     const filter =

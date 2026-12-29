@@ -36,7 +36,7 @@ const LOOPS = {
   ...{ city: 25, street: 25, market: 25, arcade: 25, machines: 25 },
   ...{ crossing: 53, alley: 53, plaza: 53 },
   ...{ traffic: 50, vents: 50, wind: 50, rain: 50, hum: 30 },
-  ...{ craft: 20, train: 9 },
+  ...{ craft: 14, train: 9 },
 } as const;
 type Loop = keyof typeof LOOPS;
 const LOOP_START = 0.5;
@@ -257,7 +257,7 @@ export class Soundscape {
       rolloffFactor: rolloff,
     });
     // each from another place in the loop, or two together would sound as one
-    const source = this.loop(kind, buffer, (this.voices[kind].length * 4.7) % LOOPS[kind]);
+    const source = this.loop(kind, buffer, ((this.voices[kind].length * 0.618) % 1) * LOOPS[kind]);
     source.connect(gain).connect(panner).connect(this.cityBus);
     return { source, gain, panner, id: null, level: 0, distance: 0, closing: 0 };
   }
