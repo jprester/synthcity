@@ -134,7 +134,7 @@ export class Soundscape {
     train: 0.6,
     far: 0.3,
     near: 0.5,
-    ads: 0.7,
+    ads: 0.4,
   };
   onTrack: (title: string) => void = () => {};
   onStart: () => void = () => {};
