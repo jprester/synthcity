@@ -4,7 +4,6 @@
 // camera's distance.
 
 import { BufferGeometry, Float32BufferAttribute, Matrix4, Quaternion, Vector3 } from 'three';
-import type { Material } from 'three';
 import {
   CURB,
   DEEP,
@@ -415,16 +414,19 @@ const MOLDS: Record<PropKey, (m: Mold, detail: 0 | 1) => void> = {
 
 // Distances from the camera to the block's pavement, times the quality
 // preset's detail scale: every prop within NEAR, the major ones' far versions
-// within FAR; blocks fall back a level a fifth further out.
-const NEAR = 110;
-const FAR = 250;
+// within FAR; blocks fall back a level a fifth further out. The shaders have
+// faded them out by then (SMALL_BAND and LARGE_BAND in rendering/fade.ts). The
+// light they cast reaches past the sign light map's edge, where it fades too.
+export const NEAR = 135;
+export const FAR = 265;
+const LIGHT = 620;
 const HYSTERESIS = 1.2;
 type Level = 0 | 1 | 2;
 
 export class StreetFurnitureKit {
   detailScale = 1;
   readonly material: FurnitureMaterial;
-  readonly contact: Material = contactMaterial();
+  readonly contact = contactMaterial();
   readonly patch: BufferGeometry;
   private geometries = new Map<string, BufferGeometry>();
 
@@ -447,6 +449,9 @@ export class StreetFurnitureKit {
   setDetailScale(scale: number): void {
     this.detailScale = scale;
     this.material.far.value = FAR * scale;
+    this.material.detailScale.value = scale;
+    this.contact.detailScale.value = scale;
+    this.shops?.setDetailScale(scale);
   }
 
   geometry(key: PropKey, detail: 0 | 1): BufferGeometry {
@@ -485,12 +490,12 @@ const _rotation = new Quaternion();
 const _scale = new Vector3();
 const _up = new Vector3(0, 1, 0);
 
-// One block's furniture. It is generated when the camera comes near and let go
-// when it leaves, so a block out of range holds nothing.
+// One block's furniture. It is generated when the camera comes within reach of
+// its light and let go when it leaves, so a block out of range holds nothing.
 export class BlockFurniture {
   level: Level = 0;
   private handles: InstanceHandle[] = [];
-  private lights = 0;
+  private lights: number | null = null;
   private props: StreetProp[] = [];
   private shops: Shop[] = [];
   private building?: PlannedBuildingObject;
@@ -524,48 +529,58 @@ export class BlockFurniture {
     const near = NEAR * (this.level === 2 ? HYSTERESIS : 1);
     const far = FAR * (this.level > 0 ? HYSTERESIS : 1);
     const want: Level = d < near * near ? 2 : d < far * far ? 1 : 0;
+    // the light map's reach doesn't depend on the preset
+    const away = d * this.context.furniture!.detailScale ** 2;
+    const lit = want > 0 || away < (LIGHT * (this.lights === null ? 1 : HYSTERESIS)) ** 2;
+    if (lit) this.furnish();
     if (want !== this.level) this.show(want);
+    if (!lit) this.clear();
+  }
+
+  // what stands here, and its light
+  private furnish(): void {
+    if (this.lights !== null) return;
+    const { seed, noise, signLights, furniture: kit } = this.context;
+    const district = districtKindAt(noise, this.x, this.z);
+    this.props = streetFurniture(seed, this.x, this.z, district);
+    if (kit!.shops && this.building && this.context.planned)
+      this.shops = storefronts(
+        seed,
+        district,
+        this.building,
+        this.context.planned.plan(this.building),
+        this.signs,
+      );
+    this.lights = signLights?.add(new Float32Array(this.lamps())) ?? 0;
+  }
+  private clear(): void {
+    if (this.lights) this.context.signLights?.remove(this.lights);
+    this.lights = null;
+    this.props = [];
+    this.shops = [];
   }
 
   private show(level: Level): void {
-    const { seed, noise, instances, signLights, furniture: kit } = this.context;
+    const { instances, furniture: kit } = this.context;
     for (const h of this.handles) instances.remove(h);
     this.handles = [];
-    if (this.level === 0) {
-      const district = districtKindAt(noise, this.x, this.z);
-      this.props = streetFurniture(seed, this.x, this.z, district);
-      if (kit!.shops && this.building && this.context.planned)
-        this.shops = storefronts(
-          seed,
-          district,
-          this.building,
-          this.context.planned.plan(this.building),
-          this.signs,
-        );
-      if (signLights) this.lights = signLights.add(new Float32Array(this.lamps()));
-    }
     this.level = level;
-    if (level === 0) {
-      this.props = [];
-      this.shops = [];
-      if (this.lights) signLights?.remove(this.lights);
-      this.lights = 0;
-      return;
-    }
+    if (level === 0) return;
     for (const shop of this.shops) this.handles.push(kit!.shops!.add(instances, shop, level === 2));
     for (const p of this.props) {
-      if (level === 1 && !MAJOR.includes(p.key)) continue;
+      const major = MAJOR.includes(p.key);
+      if (level === 1 && !major) continue;
       _position.set(p.x, PAVEMENT_HEIGHT, p.z);
       _rotation.setFromAxisAngle(_up, p.yaw);
       _matrix.compose(_position, _rotation, _scale.set(1, 1, 1));
-      this.handles.push(
-        instances.add(kit!.geometry(p.key, level === 2 ? 1 : 0), kit!.material, _matrix, undefined, [
-          ...TONES[p.tone],
-          p.variation,
-          ...GLOWS[p.glow],
-          p.lit ? 1 : 0,
-        ]),
-      );
+      // near, the large ones are there in both versions, one fading into the other
+      for (const detail of [0, 1] as const) {
+        if (detail ? level < 2 : !major) continue;
+        const look = [...TONES[p.tone], p.variation, ...GLOWS[p.glow], p.lit ? 1 : 0, 1 - detail];
+        this.handles.push(
+          instances.add(kit!.geometry(p.key, detail), kit!.material, _matrix, undefined, look),
+        );
+      }
       if (level === 2) {
         const { width, depth } = PROPS[p.key];
         _position.y += 0.006;
@@ -607,6 +622,7 @@ export class BlockFurniture {
 
   remove(): void {
     if (this.level > 0) this.show(0);
+    this.clear();
   }
 }
 

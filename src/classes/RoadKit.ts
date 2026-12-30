@@ -14,7 +14,8 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { ROAD_HALF, STREET_HEIGHT, roadsAt, type RoadSegment } from '../generation/roads.ts';
 import { CELL_SIZE } from '../generation/world.ts';
 import type { Seed } from '../hash.ts';
-import { groundVehicleMaterial } from '../rendering/groundVehicles.ts';
+import { CAR_BANDS } from '../rendering/fade.ts';
+import { groundVehicleMaterial, SIMPLE } from '../rendering/groundVehicles.ts';
 import { roadMaterial } from '../rendering/roads.ts';
 import { groundModels } from './GroundVehicleKit.ts';
 import type { InstanceHandle, InstancesLike } from './WorldContext.ts';
@@ -94,11 +95,12 @@ const slots = (elevated: boolean) => (elevated ? [-4, -3, -2, -1, 0, 1, 2, 3] : 
 const CAR_BOUNDS = new Sphere(new Vector3(), CELL_SIZE / 2 + 10);
 
 // Blank vertices for the models of a segment's cars: which vertex, lane and slot.
-function detailedVehicles(elevated: boolean) {
-  const { vertices } = groundModels();
+function detailedVehicles(elevated: boolean, simple: boolean) {
+  const vertices = groundModels()[simple ? 'simple' : 'vertices'];
   const at: number[] = [];
   for (const lane of LANES)
-    for (const slot of slots(elevated)) for (let v = 0; v < vertices; v++) at.push(v, lane, slot);
+    for (const slot of slots(elevated))
+      for (let v = 0; v < vertices; v++) at.push(v, lane, simple ? slot + SIMPLE : slot);
   const geometry = new BufferGeometry();
   const position = new Float32BufferAttribute(at, 3);
   geometry.setAttribute('position', position);
@@ -153,13 +155,15 @@ const segmentData = (s: RoadSegment, crossPhase: number) => [
   crossPhase,
 ];
 
-// The cars of one road segment: full models near the camera, plain shapes
-// beyond, where a car is some 30 pixels long.
-const NEAR = 120;
-const FAR = 135;
+// The cars of one road segment. Plain shapes are always there, and near the
+// camera the simple and the full models too: the shaders decide by each car's
+// own distance which of them it shows, and blend them (CAR_BANDS in
+// rendering/fade.ts). Here only the meshes that no car needs are left out.
+const REACH = 12; // a car's middle past its segment's end, and to its side
+const KEEP = 15; // a mesh stays this much longer than it takes to appear
 export class GroundCars {
-  private handle: InstanceHandle | null = null;
-  private near = false;
+  private readonly plain: InstanceHandle;
+  private readonly models: (InstanceHandle | null)[] = [null, null]; // full, simple
   private readonly matrix: Matrix4;
   constructor(
     private readonly kit: RoadKit,
@@ -167,25 +171,29 @@ export class GroundCars {
     private readonly data: number[],
   ) {
     this.matrix = transform(segment);
+    this.plain = kit.pool.add(kit.cars[segment.height ? 1 : 0], kit.paint, this.matrix, undefined, data);
   }
   update(camera: { x: number; y: number; z: number }): void {
     const { x, z, east, height } = this.segment;
     const [dx, dz] = [Math.abs(camera.x - x), Math.abs(camera.z - z)];
     const [along, across] = east ? [dx, dz] : [dz, dx];
-    const d = Math.hypot(Math.max(0, along - CELL_SIZE / 2), across, camera.y - height);
-    const near = d < (this.near ? FAR : NEAR);
-    if (this.handle && near === this.near) return;
-    this.remove();
-    this.near = near;
-    const { kit } = this;
-    const deck = height ? 1 : 0;
-    this.handle = near
-      ? kit.pool.add(kit.detailed[deck], kit.bodywork, this.matrix, undefined, this.data)
-      : kit.pool.add(kit.cars[deck], kit.paint, this.matrix, undefined, this.data);
+    const past = (d: number, size: number) => Math.max(0, d - size);
+    const d = Math.hypot(past(along, CELL_SIZE / 2 + REACH), past(across, REACH), camera.y - height);
+    const { kit, models } = this;
+    for (const [i, meshes] of [kit.detailed, kit.simple].entries()) {
+      const handle = models[i];
+      const want = d < CAR_BANDS[i][1] + (handle ? KEEP : 0);
+      if (want && !handle)
+        models[i] = kit.pool.add(meshes[height ? 1 : 0], kit.bodywork, this.matrix, undefined, this.data);
+      else if (!want && handle) {
+        kit.pool.remove(handle);
+        models[i] = null;
+      }
+    }
   }
   remove(): void {
-    if (this.handle) this.kit.pool.remove(this.handle);
-    this.handle = null;
+    for (const handle of [this.plain, ...this.models]) if (handle) this.kit.pool.remove(handle);
+    this.models.fill(null);
   }
 }
 
@@ -196,7 +204,8 @@ export class RoadKit {
     [26, expressway(26)],
   ]);
   readonly cars = [vehicles(false), vehicles(true)];
-  readonly detailed = [detailedVehicles(false), detailedVehicles(true)];
+  readonly detailed = [detailedVehicles(false, false), detailedVehicles(true, false)];
+  readonly simple = [detailedVehicles(false, true), detailedVehicles(true, true)];
   readonly asphalt: Material;
   readonly paint: Material;
   readonly bodywork: Material;
@@ -209,7 +218,7 @@ export class RoadKit {
   ) {
     this.bodywork = groundVehicleMaterial(time, environment);
     this.asphalt = roadMaterial(time, false, streetSeed);
-    this.paint = roadMaterial(time, true, streetSeed);
+    this.paint = roadMaterial(time, true, streetSeed, environment);
   }
 
   // The city disc owns infrastructure. The smaller traffic disc owns car

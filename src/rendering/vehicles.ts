@@ -59,6 +59,8 @@ export interface VertexSource {
   declare: string; // GLSL that declares the attributes above, and any uniforms
   place: string; // sets them, and `vec3 objectNormal` and `carPosition`
   uniforms: Record<string, { value: unknown }>;
+  fragment: string; // declared in the fragment shader
+  skip: string; // discards the pixels it leaves out
 }
 export function vehicleMaterial(
   time: { readonly value: number },
@@ -115,6 +117,7 @@ export function vehicleMaterial(
       .replace(
         '#include <common>',
         `#include <common>
+        ${ground?.fragment ?? ''}
         ${SIGN_LIGHT_GLSL}
         varying vec3 vPaint, vGlow;
         varying vec2 vSurface;
@@ -131,7 +134,8 @@ export function vehicleMaterial(
       )
       .replace(
         '#include <map_fragment>',
-        `// seams and window frames: sharp close by, fading out as they get
+        `${ground?.skip ?? ''}
+        // seams and window frames: sharp close by, fading out as they get
         // thinner than a pixel
         float border = min(min(vPanel.x, vPanel.y), min(vPanel.z, vPanel.w));
         float pixel = max(fwidth(border), 1e-4);
@@ -156,6 +160,6 @@ export function vehicleMaterial(
           paintColor * mix(vec3(.02, .032, .042), vec3(.06, .09, .11), vUp * vUp);`,
       );
   };
-  material.customProgramCacheKey = () => 'vehicles-4' + (ground?.key ?? '');
+  material.customProgramCacheKey = () => 'vehicles-5' + (ground?.key ?? '');
   return material;
 }

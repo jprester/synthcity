@@ -49,6 +49,7 @@ Test layout:
 - `test/generator.test.ts` covers the streaming grid, including teleports and disc coverage after moving.
 - `test/collisionStreaming.test.ts` checks that the city's own collision proxies are solid far from the origin and right after streaming in. `Collider` finds nearby meshes by their world matrix, not `position`.
 - `test/traffic.test.ts` and `test/input.test.ts` cover cars turning round, the controls and the seed parameter.
+- `test/fade.test.ts` checks that detail has faded out before its mesh is swapped, and that the district lights change smoothly.
 - `test/groundTraffic.test.ts` checks the road vehicles: shares, models that fit their stated size, no two touching, and the swap between models and plain shapes.
 - `test/flight.test.ts` follows the cruise through the real city blocks (it must keep clear of every wall) and checks manual flight against walls.
 - `test/plannedSigns.test.ts` checks the planned-building neon slots: valid geometry, no overlap with real window openings, shop-scale bounds, and no overlapping signs in a block.
@@ -104,6 +105,7 @@ assets-src/blender-exported/  earlier building models exported from Blender; not
 src/rendering/adArt.ts  the ad atlases; sign quads read their art rectangle and animation per instance
 src/rendering/looks.ts  the looks (?look=night|midnight|noir|neon|amber|smog): sky, haze, light, bloom and grade per look
 src/rendering/rain.ts   RainPass: world-anchored rain streaks lit by the blurred scene (?rain=1)
+src/rendering/fade.ts   the distances over which detail fades in and out (see Conventions)
 src/rendering/steam.ts  street steam plumes around the camera, drawn by RainPass
 src/rendering/streetFurniture.ts  the furniture's one material: paint, lit panels and lamps drawn in the shader
 src/rendering/plumes.ts  PlumePass: steam and smoke off the roofs (plan `plumes`), rain or not
@@ -115,12 +117,12 @@ src/classes/
   Generator.ts          streaming grid: spawns/removes items in a disc of cells around the camera
   GeneratorItem_CityBlock.ts   builds a block's meshes from generateCityBlock
   VehicleKit.ts / VehicleShape.ts   the flying traffic's craft (wedges, gliders, spinners, police, shuttles, cargo lifters) and the hull builder they use; material in src/rendering/vehicles.ts
-  GroundVehicleKit.ts   the road vehicles' models (sedan, cab, van, bus, hauler, ...), packed into one texture; the vertex shader (src/rendering/groundVehicles.ts) picks each car's model by its kind. Where the cars are and what they are is in src/rendering/roads.ts, shared with their light on the asphalt; RoadKit's GroundCars swaps in plain shapes further off
+  GroundVehicleKit.ts   the road vehicles' models (sedan, cab, van, bus, hauler, ...), packed into one texture; the vertex shader (src/rendering/groundVehicles.ts) picks each car's model by its kind. Where the cars are and what they are is in src/rendering/roads.ts, shared with their light on the asphalt; RoadKit's GroundCars adds the full and the simple models near the camera, and plain shapes stand for the cars further off
   PlannedKit.ts / BuildingKit.ts   catalogue plans, their merged geometry and collision; the facade material (src/rendering/facade.ts: which rooms are lit, window shapes and wall material per building; lit windows show windows.webp at mid distance and a ray-traced room up close)
   SkywayKit.ts          one mesh per block of its bridges and viaducts, with their lamps, a simpler one to collide with, and shared plants; shading, lamplight and tunnel mouths in src/rendering/skyways.ts; the trains' movement and look in src/rendering/monorail.ts
   StreetFurnitureKit.ts  street furniture meshes, and each block's instances and lights by camera distance
   ArchitectureLab.ts    the ?scene=architecture-lab test scene
-  GeneratorItem_CityLight.ts   assigns pooled PointLights to district edges
+  GeneratorItem_CityLight.ts   the lights at district edges; `shareCityLights` gives the pooled PointLights to the nearest each frame, dimmed before they move
   GeneratorItem_Traffic.ts     spawns and moves the cars of a traffic cell
   WorldContext.ts       the context type generator items receive (seed, noise, assets, scene, ...)
   InstancePool.ts       one InstancedMesh per geometry+material, per-instance frustum culling
@@ -141,6 +143,7 @@ Generation and rendering are separate. New world content goes into `src/generati
 
 - Per-frame motion takes `k` (frame time in 60 Hz frames, `src/classes/frameRate.ts`): scale increments by `k`, use `decay(f, k)` for damping and `ease(a, k)` for easing. Never assume 60 Hz.
 - TypeScript (strict) and three.js; no framework. Vite runs `.ts` directly; `tsc` only type-checks. Import local modules with their `.ts` extension. Type data contracts explicitly (e.g. `BlockObject`, `WorldContext`) rather than reaching for `any`. Match the surrounding code; Prettier handles formatting.
+- Detail must not pop. Whatever a nearer mesh adds fades in per pixel over a band of distance (`src/rendering/fade.ts`: a noise pattern, so it stays opaque), and the mesh is swapped only beyond that band, where the shader already hides it. Two versions of one object fill complementary parts of the pattern, and should be equally bright.
 - No plain loops in the facade shader (`src/rendering/facade.ts`): on Metal one loop, even in a branch that never runs, doubled the cost of every facade pixel. Use three.js's `#pragma unroll_loop_start` form; `test/facadeShader.test.ts` checks it.
 - three.js is pinned at 0.186.1 (with `@types/three` 0.186.0). The bloom and FXAA passes are vendored from r159 in `src/lib/three-r159/` to keep the tuned look; don't swap them for the current addons as a side effect. Upgrades are separate, visually verified tasks.
 - Keep commits focused: one concern per commit, with the verification you ran mentioned in the message.

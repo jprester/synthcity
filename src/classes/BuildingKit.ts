@@ -127,11 +127,18 @@ function reserve(vertices: number, indices: number): void {
 
 const NONE = [0, 0, 0, 0];
 
+// read by the facade shader's vertex stage
+export const Part = { always: -1, prop: -2, trim: -3 } as const;
+type Part = (typeof Part)[keyof typeof Part];
+
 // Writes into the shared buffers: finish one builder (geometry()) before
 // starting the next.
 class Builder {
   vertices = 0;
   indices = 0;
+  // which of what is built now fades out with the distance (rendering/fade.ts),
+  // in place of a facade run's id: these have none
+  part: Part = Part.always;
 
   constructor(private readonly styleBase: [number, number, number]) {}
 
@@ -226,7 +233,7 @@ class Builder {
     const grid = [...PANELS[role], 0, 0];
     for (const p of c) {
       const u = level ? p[0] : p[0] * ax + p[2] * az;
-      this.vertex(p[0], p[1], p[2], n, u, level ? -p[2] : p[1], ROLES[role], grid, NONE, NONE, -1);
+      this.vertex(p[0], p[1], p[2], n, u, level ? -p[2] : p[1], ROLES[role], grid, NONE, NONE, this.part);
     }
     this.fan(base, c.length);
   }
@@ -437,7 +444,7 @@ class Builder {
       [...PANELS[role], ...(role === 'furnace' || role === 'channel' ? [u0, len] : [0, 0])],
       NONE,
       NONE,
-      -1,
+      this.part,
     );
   }
 
@@ -457,7 +464,7 @@ class Builder {
         [...PANELS[role], 0, 0],
         NONE,
         NONE,
-        -1,
+        this.part,
       );
     } else {
       this.quad(
@@ -471,7 +478,7 @@ class Builder {
         [...PANELS[role], 0, 0],
         NONE,
         NONE,
-        -1,
+        this.part,
       );
     }
   }
@@ -643,17 +650,28 @@ export function buildBuildingGeometry(plan: BuildingPlan, detail: number = 1): B
   }
   for (const wedge of plan.wedges) b.wedge(wedge);
   const level = Math.max(detail, 0);
-  for (const solid of plan.solids)
-    if ((solid.detail ?? 0) <= level && (detail >= 0 || showsFarOff(solid))) b.box(solid);
-  for (const prism of plan.prisms) if ((prism.detail ?? 0) <= level) b.prism(prism);
+  const part = (d: number | undefined, trim: boolean) => (d ? Part.prop : trim ? Part.trim : Part.always);
+  for (const solid of plan.solids) {
+    const trim = !showsFarOff(solid);
+    if ((solid.detail ?? 0) > level || (detail < 0 && trim)) continue;
+    b.part = part(solid.detail, trim);
+    b.box(solid);
+  }
+  for (const prism of plan.prisms) {
+    if ((prism.detail ?? 0) > level) continue;
+    b.part = part(prism.detail, false);
+    b.prism(prism);
+  }
   for (const cyl of plan.cylinders) {
     if ((cyl.detail ?? 0) > level) continue;
-    if (detail < 0 && !GLOWS.has(cyl.role) && cyl.axis !== 'y' && 2 * Math.max(cyl.r0, cyl.r1) < PIXEL)
-      continue;
+    const trim = !GLOWS.has(cyl.role) && cyl.axis !== 'y' && 2 * Math.max(cyl.r0, cyl.r1) < PIXEL;
+    if (detail < 0 && trim) continue;
+    b.part = part(cyl.detail, trim);
     // distant pipes and tanks keep their outline with fewer sides
     const sides = Math.min(cyl.sides, detail < 0 ? 6 : detail < 1 ? 8 : cyl.sides);
     b.cylinder(sides < cyl.sides ? { ...cyl, sides } : cyl);
   }
+  b.part = Part.always;
   for (const beacon of plan.beacons) {
     // An obstruction light: small up close, so bloom gives it its size. Its
     // vertices carry its centre and half-size (aGrid), so the shader can

@@ -68,13 +68,18 @@ function body(s: VehicleShape, b: Body): void {
     [middle(0, 0), pick(0, 0), pick(1, 1), pick(2, 2), pick(3, 3), middle(3, crown)],
     (span, line) =>
       line === 0 ? BLACK : line === 1 ? sill : line === 2 ? flank : line === 3 ? b.side(span) : b.top(span),
-    { smooth: b.smooth ?? [2, 2], creases: [1, 2, 3], nose: own(BODY, 0.9), tail: own(BODY, 0.9) },
+    {
+      smooth: s.simple ? [1, 1] : (b.smooth ?? [2, 2]),
+      creases: [1, 2, 3],
+      nose: own(BODY, 0.9),
+      tail: own(BODY, 0.9),
+    },
   );
 }
 
 // A wheel in its dark arch on both sides; x: the outer face.
 function wheels(s: VehicleShape, x: number, radius: number, ...axles: number[]): void {
-  const N = 12;
+  const N = s.simple ? 8 : 12;
   for (const z of axles)
     for (const side of [1, -1]) {
       const disc = (r: number, at: number, n: number, turn = 0): V3[] =>
@@ -85,6 +90,11 @@ function wheels(s: VehicleShape, x: number, radius: number, ...axles: number[]):
       // the arch: a dark patch just off the flank
       const arch = disc(radius * 1.2, x + 0.004, N).map((p): V3 => [p[0], Math.max(p[1], 0.17), p[2]]);
       const inside: V3 = [0, radius, z];
+      if (s.simple) {
+        s.poly(disc(radius * 1.12, x + 0.01, N), inside, RUBBER);
+        s.poly(disc(radius * 0.6, x + 0.03, 6), inside, { ...TRIM, edge: undefined });
+        continue;
+      }
       s.poly(arch, inside, RUBBER);
       s.loft([disc(radius, x - 0.2, N), disc(radius, x + 0.012, N)], () => RUBBER, RUBBER);
       s.poly(disc(radius * 0.7, x + 0.018, 10), inside, { ...TRIM, edge: undefined });
@@ -460,22 +470,27 @@ const BUILDS: Record<string, (s: VehicleShape) => void> = {
   ...{ sedan, cab, compact, coupe, crossover, van, pickup, courier, truck, bus, hauler, patrol },
 };
 
-export function groundVehicle(name: string): BufferGeometry {
-  const s = new VehicleShape(0);
+export function groundVehicle(name: string, simple = false): BufferGeometry {
+  const s = new VehicleShape(0, simple);
   BUILDS[name](s);
   return s.geometry();
 }
 
 export interface GroundModels {
-  texture: DataTexture;
-  vertices: number; // of the largest model; the others are padded with nothing
+  texture: DataTexture; // the full models by kind, then the simple ones
+  // of the largest full and the largest simple model; the others are padded
+  // with nothing
+  vertices: number;
+  simple: number;
 }
 
 let packed: GroundModels | null = null;
 export function groundModels(): GroundModels {
   if (packed) return packed;
-  const models = GROUND_KINDS.map((k) => groundVehicle(k.name));
-  const vertices = Math.max(...models.map((g) => g.getAttribute('position').count));
+  const models = [false, true].flatMap((far) => GROUND_KINDS.map((k) => groundVehicle(k.name, far)));
+  const size = (from: number) =>
+    Math.max(...models.slice(from, from + GROUND_KINDS.length).map((g) => g.getAttribute('position').count));
+  const [vertices, simple] = [size(0), size(GROUND_KINDS.length)];
   const data = new Float32Array(vertices * TEXELS * models.length * 4);
   models.forEach((g, m) => {
     const read = (name: string, i: number, k: number) =>
@@ -497,5 +512,5 @@ export function groundModels(): GroundModels {
   const texture = new DataTexture(data, vertices, TEXELS * models.length, RGBAFormat, FloatType);
   texture.minFilter = texture.magFilter = NearestFilter;
   texture.needsUpdate = true;
-  return (packed = { texture, vertices });
+  return (packed = { texture, vertices, simple });
 }

@@ -62,7 +62,11 @@ export class VehicleShape {
   private panel: number[] = [];
   private edge: number[] = [];
 
-  constructor(readonly phase: number) {}
+  // simple: for a model seen from afar, without its small boxes
+  constructor(
+    readonly phase: number,
+    readonly simple = false,
+  ) {}
 
   private vertex(p: V3, n: V3, look: Look, borders: readonly number[]): void {
     this.positions.push(...p);
@@ -240,6 +244,7 @@ export class VehicleShape {
   }
 
   box(x: number, y: number, z: number, w: number, h: number, d: number, look: Look): void {
+    if (this.simple && !look.glow && [w, h, d].sort((a, b) => b - a)[1] < 0.16) return;
     const ring = (zz: number): V3[] => [
       [x - w / 2, y - h / 2, zz],
       [x + w / 2, y - h / 2, zz],

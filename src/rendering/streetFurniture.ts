@@ -15,6 +15,7 @@ import {
 import { CELL_SIZE, ROAD_WIDTH } from '../generation/world.ts';
 import type { Glow, Tone } from '../generation/streetFurniture.ts';
 import { STREET_GLSL } from './sidewalk.ts';
+import { band, LARGE_BAND, SHOW_GLSL, SMALL_BAND } from './fade.ts';
 import { SIGN_LIGHT_GLSL, signLightUniforms } from './signLight.ts';
 
 export const FINISH = {
@@ -222,15 +223,18 @@ const light = /* glsl */ `
 export interface FurnitureMaterial extends MeshPhongMaterial {
   // distance at which the furniture is dropped
   readonly far: { value: number };
+  readonly detailScale: { value: number };
 }
 
 export function furnitureMaterial(time: { readonly value: number }, streetSeed: number): FurnitureMaterial {
   const far = { value: 300 };
+  const detailScale = { value: 1 };
   const material = new MeshPhongMaterial({ color: 0xffffff, specular: 0x14181c, shininess: 28 });
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, signLightUniforms, {
       worldTime: time,
       uFar: far,
+      uDetailScale: detailScale,
       streetSeed: { value: streetSeed },
     });
     shader.vertexShader = shader.vertexShader
@@ -239,7 +243,9 @@ export function furnitureMaterial(time: { readonly value: number }, streetSeed: 
         `#include <common>
         attribute vec3 tint;
         attribute vec4 face; // finish, u, v, shade
-        attribute vec4 instanceData, instancePrev;
+        attribute vec4 instanceData, instancePrev, instanceAnim; // instanceAnim.x: 1 for a large prop's far version
+        uniform float uDetailScale;
+        flat varying vec2 vShow;
         flat varying float vFinish;
         flat varying vec4 vPaint, vGlow;
         varying vec3 vTint, vPropP, vPropN;
@@ -255,14 +261,22 @@ export function furnitureMaterial(time: { readonly value: number }, streetSeed: 
         vTint = tint;
         vPaint = instanceData;
         vGlow = instancePrev;
+        float away = distance(cameraPosition, (modelMatrix * instanceMatrix[3]).xyz) / uDetailScale;
+        float small = ${band(SMALL_BAND, 'away')};
+        vShow = instanceAnim.x > .5 ? vec2(small, ${band(LARGE_BAND, 'away')}) : vec2(0., small);
+        if (vShow.y <= vShow.x) transformed = vec3(0.);
         vPropP = (modelMatrix * instanceMatrix * vec4(position, 1.)).xyz;
         vPropN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + SIGN_LIGHT_GLSL + STREET_GLSL + surface + light)
+      .replace(
+        '#include <common>',
+        '#include <common>\n' + SHOW_GLSL + SIGN_LIGHT_GLSL + STREET_GLSL + surface + light,
+      )
       .replace(
         '#include <map_fragment>',
-        `Prop prop = propSurface();
+        `if (hidden()) discard;
+        Prop prop = propSurface();
         diffuseColor.rgb = prop.albedo;`,
       )
       .replace(
@@ -276,13 +290,14 @@ export function furnitureMaterial(time: { readonly value: number }, streetSeed: 
         totalEmissiveRadiance = prop.emit + prop.albedo * received;`,
       );
   };
-  material.customProgramCacheKey = () => 'street-furniture-1';
-  return Object.assign(material, { far });
+  material.customProgramCacheKey = () => 'street-furniture-2';
+  return Object.assign(material, { far, detailScale });
 }
 
 // A soft dark patch under a prop, on a unit quad (x and z from -1 to 1),
 // scaled to the footprint; the attribute face.xy is its position there.
-export function contactMaterial(): MeshBasicMaterial {
+export function contactMaterial(): MeshBasicMaterial & { detailScale: { value: number } } {
+  const detailScale = { value: 1 };
   const material = new MeshBasicMaterial({
     color: new Color(0, 0, 0),
     transparent: true,
@@ -293,17 +308,27 @@ export function contactMaterial(): MeshBasicMaterial {
     polygonOffsetUnits: -4,
   });
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.uDetailScale = detailScale;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vPatch;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPatch = position.xz;');
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec2 vPatch;\nflat varying float vNear;\nuniform float uDetailScale;',
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vPatch = position.xz;
+        float away = distance(cameraPosition, (modelMatrix * instanceMatrix[3]).xyz) / uDetailScale;
+        vNear = ${band(SMALL_BAND, 'away')};`,
+      );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vPatch;')
+      .replace('#include <common>', '#include <common>\nvarying vec2 vPatch;\nflat varying float vNear;')
       .replace(
         '#include <map_fragment>',
         `vec2 e = 1. - smoothstep(.35, 1., abs(vPatch));
-        diffuseColor.a = .62 * e.x * e.y;`,
+        diffuseColor.a = .62 * e.x * e.y * vNear;`,
       );
   };
-  material.customProgramCacheKey = () => 'street-contact-1';
-  return material;
+  material.customProgramCacheKey = () => 'street-contact-2';
+  return Object.assign(material, { detailScale });
 }

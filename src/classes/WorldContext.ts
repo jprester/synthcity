@@ -5,6 +5,7 @@ import type { StreetFurnitureKit } from './StreetFurnitureKit.ts';
 import type { RoadKit } from './RoadKit.ts';
 import type { SkywayKit } from './SkywayKit.ts';
 import type { PlannedKit } from './PlannedKit.ts';
+import type { LightSpot } from './GeneratorItem_CityLight.ts';
 import type { VehicleKit } from './VehicleKit.ts';
 // What generator items (city blocks, lights, traffic) get from the game.
 // Game.init builds one and passes it through each Generator. The members are
@@ -58,7 +59,7 @@ export interface Viewer {
 // a pooled district light (see GeneratorItem_CityLight)
 export interface CityLight {
   light: PointLight;
-  free: boolean;
+  power: number; // its intensity at full strength
 }
 
 export interface WorldContext {
@@ -68,7 +69,7 @@ export interface WorldContext {
   scene: SceneLike;
   collider: ColliderLike;
   player: Viewer;
-  cityLights: CityLight[];
+  lightSpots: Set<LightSpot>; // where the district lights may go
   instances: InstancesLike;
   roads?: RoadKit;
   skyways?: SkywayKit; // bridges and viaducts between the towers

@@ -1,3 +1,4 @@
+import { band, PROP_BAND, SHOW_GLSL } from '../rendering/fade.ts';
 import { UNBOUNDED } from '../rendering/signLight.ts';
 import {
   BoxGeometry,
@@ -190,10 +191,12 @@ class GeneratorItem_CityBlock implements GeneratorItem {
   showFrames(): void {
     const near = this.planned?.detail === 1;
     if (near === this.frameHandles.length > 0 || this.frames.length === 0) return;
-    const { instances } = this.context;
+    const { instances, planned } = this.context;
     if (near) {
       const { geometry, material } = frameParts();
-      for (const m of this.frames) this.frameHandles.push(instances.add(geometry, material, m));
+      const { x, z } = this.planned!.o;
+      for (const m of this.frames)
+        this.frameHandles.push(instances.add(geometry, material, m, undefined, [x, z, planned!.detailScale]));
     } else {
       for (const h of this.frameHandles) instances.remove(h);
       this.frameHandles = [];
@@ -274,17 +277,41 @@ let frameShared: { geometry: BoxGeometry; material: MeshStandardMaterial } | nul
 function frameParts() {
   frameShared ??= {
     geometry: new BoxGeometry(1, 1, 1),
-    material: new MeshStandardMaterial({ color: 0x23272e, roughness: 0.55, metalness: 0.6 }),
+    material: frameMaterial(),
   };
   return frameShared;
+}
+// fades with its building's props; instanceData: the building's place
+function frameMaterial() {
+  const material = new MeshStandardMaterial({ color: 0x23272e, roughness: 0.55, metalness: 0.6 });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute vec4 instanceData;\nflat varying vec2 vShow;',
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        float away = distance(cameraPosition.xz, instanceData.xy) / instanceData.z;
+        vShow = vec2(0., ${band(PROP_BAND, 'away')});`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + SHOW_GLSL)
+      .replace('#include <map_fragment>', 'if (hidden()) discard;');
+  };
+  material.customProgramCacheKey = () => 'roof-sign-frames';
+  return material;
 }
 const _euler = new Euler();
 
 // A planned building: an instance of the near, far or distant geometry of its
 // catalogue plan, switched with the camera's distance, and a collision proxy.
-const NEAR = 260; // detail 1 inside this distance from the lot centre
-const FAR = 320; // back to detail 0 beyond this one
-const DISTANT_MARGIN = 60; // detail -1 beyond kit.distant, back to 0 this much nearer
+// What a switch adds or drops has faded out there (PROP_BAND, TRIM_BAND in
+// rendering/fade.ts), so nobody sees it.
+export const NEAR = 350; // detail 1 inside this distance from the lot centre
+const FAR = 380; // back to detail 0 beyond this one
+export const DISTANT_MARGIN = 60; // detail -1 beyond kit.distant, back to 0 this much nearer
 class PlannedInstance {
   handle: InstanceHandle;
   detail: BuildingDetail;

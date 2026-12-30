@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { GROUND_KINDS, LONG } from '../src/generation/groundTraffic.ts';
 import { groundModels, groundVehicle } from '../src/classes/GroundVehicleKit.ts';
+import { CAR_BANDS } from '../src/rendering/fade.ts';
 import { InstancePool } from '../src/classes/InstancePool.ts';
 import { RoadKit } from '../src/classes/RoadKit.ts';
 import { CELL_SIZE } from '../src/generation/world.ts';
@@ -67,23 +68,27 @@ describe('road vehicles', () => {
     }
   });
 
-  it('are full models near the camera and plain shapes beyond, never both', () => {
+  it('draw the full and the simple models only near enough for a car to show them', () => {
     const world = makeWorld();
     const pool = new InstancePool(world.scene);
     const roads = new RoadKit(9746, pool, world.time);
-    const [street] = roads.traffic(0, 0);
+    const [street, ...others] = roads.traffic(0, 0);
+    for (const cars of others) cars.remove();
     const count = () =>
-      [...roads.detailed, ...roads.cars].map((g) =>
+      [roads.detailed[0], roads.simple[0], roads.cars[0]].map((g) =>
         [...(pool.batches.get(g)?.values() ?? [])].reduce((n, b) => n + b.handles.length, 0),
       );
-    const at = (x: number) => (street.update({ x, y: 5, z: 0 }), count());
-    expect(at(0)).toEqual([1, 0, 0, 0]);
-    expect(at(400)).toEqual([0, 0, 1, 0]);
-    expect(at(118)).toEqual([0, 0, 1, 0]);
-    // the street runs 12 units off the cell's origin; near is under 120
-    expect(at(100)).toEqual([1, 0, 0, 0]);
-    expect(at(118)).toEqual([1, 0, 0, 0]); // no flicker at the edge
+    // the street runs 12 units off the cell's origin, its cars up to 12 to a side
+    const at = (x: number) => (street.update({ x, y: 0, z: 0 }), count());
+    const [full, simple] = CAR_BANDS.map((band) => band[1]);
+    expect(at(0)).toEqual([1, 1, 1]);
+    expect(at(full - 2)).toEqual([1, 1, 1]);
+    expect(at(full + 5)).toEqual([1, 1, 1]); // kept a little longer
+    expect(at(full + 30)).toEqual([0, 1, 1]);
+    expect(at(full + 5)).toEqual([0, 1, 1]);
+    expect(at(simple - 2)).toEqual([0, 1, 1]);
+    expect(at(simple + 30)).toEqual([0, 0, 1]);
     street.remove();
-    expect(count()).toEqual([0, 0, 0, 0]);
+    expect(count()).toEqual([0, 0, 0]);
   });
 });

@@ -8,16 +8,24 @@ import {
   type BufferGeometry,
   type Texture,
 } from 'three';
+import { band, LARGE_BAND, SHOW_GLSL, SMALL_BAND } from './fade.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+// added to a part's id when only the near version has it
+const NEAR_ONLY = 10;
 
 // Shared shop cassette. X,Y in fractions of the lease, Z in metres out
 // from the original glass. Keep the entrance back from the display frames.
 export function shopGeometry(near: boolean) {
   const parts: BufferGeometry[] = [];
+  let extra = false;
   function part(geometry: BufferGeometry, id: number) {
     geometry.setAttribute(
       'finish',
-      new Float32BufferAttribute(new Float32Array(geometry.getAttribute('position').count).fill(id), 1),
+      new Float32BufferAttribute(
+        new Float32Array(geometry.getAttribute('position').count).fill(extra ? id + NEAR_ONLY : id),
+        1,
+      ),
     );
     parts.push(geometry);
   }
@@ -29,6 +37,7 @@ export function shopGeometry(near: boolean) {
   box(2, 0, 0.818, 0.23, 0.96, 0.012, 0.08);
   part(new PlaneGeometry(0.24, 0.15).translate(0, 0.913, 0.343), 3);
   if (near) {
+    extra = true;
     // Deep reveals, a recessed entrance with its own transom and pull,
     // raised display plinth, and narrow metal caps on the jambs.
     for (const x of [-0.48, -0.265, 0.48]) box(1, x, 0.41, 0.162, 0.04, 0.82, 0.22);
@@ -152,10 +161,12 @@ const paint = /* glsl */ `
 `;
 
 export function shopMaterial(rooms: Texture, lettering: Texture, skyline: Texture) {
+  const detailScale = { value: 1 };
   const m = new MeshBasicMaterial();
-  m.customProgramCacheKey = () => 'storefront';
+  m.customProgramCacheKey = () => 'storefront-2';
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
+      uDetailScale: detailScale,
       rooms: { value: rooms },
       lettering: { value: lettering },
       skyline: { value: skyline },
@@ -165,23 +176,29 @@ export function shopMaterial(rooms: Texture, lettering: Texture, skyline: Textur
       `
      attribute vec4 instanceData,instancePrev,instanceAnim;
      attribute float finish;
+     uniform float uDetailScale;
+     flat varying vec2 vShow;
    ` +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
      #include <begin_vertex>
      mat4 pose=modelMatrix*instanceMatrix;
+     float part=mod(finish,${NEAR_ONLY}.);
      // Collapse the bracket and lantern for tenants without paper lamps.
-     if(finish==6.||finish==7.){
+     if(part==6.||part==7.){
        if((instanceData.x!=0. && instanceData.x!=2.)||instanceData.y==0.) transformed=vec3(0.,.9,.12);
-       else if(finish==7.) transformed.x=(position.x+.26)*8./instanceData.w-.26;
+       else if(part==7.) transformed.x=(position.x+.26)*8./instanceData.w-.26;
      }
+     float away=distance(cameraPosition,pose[3].xyz)/uDetailScale;
+     vShow=vec2(0.,finish>${NEAR_ONLY}.-.5?${band(SMALL_BAND, 'away')}:${band(LARGE_BAND, 'away')});
+     if(vShow.y<=0.) transformed=vec3(0.);
      shopWorld=(pose*vec4(transformed,1.)).xyz;
      mat3 axes=mat3(normalize(pose[0].xyz),normalize(pose[1].xyz),normalize(pose[2].xyz));
      shopRay=(cameraPosition-shopWorld)*axes;
      shopNormal=axes*normal;
      shopUV=uv;
-     shopPart=finish;
+     shopPart=part;
      lease=instanceData;
      fascia=instancePrev;
      trim=instanceAnim;
@@ -189,8 +206,12 @@ export function shopMaterial(rooms: Texture, lettering: Texture, skyline: Textur
       );
     shader.fragmentShader =
       varyings +
+      SHOW_GLSL +
       paint +
-      shader.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb=shopPaint();');
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        'if(hidden()) discard;\ndiffuseColor.rgb=shopPaint();',
+      );
   };
-  return m;
+  return Object.assign(m, { detailScale });
 }

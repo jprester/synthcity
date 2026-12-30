@@ -32,6 +32,9 @@ export class StorefrontKit {
       height,
     ]);
   }
+  setDetailScale(scale: number) {
+    this.material.detailScale.value = scale;
+  }
   dispose() {
     this.near.dispose();
     this.far.dispose();

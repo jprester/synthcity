@@ -49,7 +49,7 @@ export function makeWorld({ worldSeed = 9746 } = {}): WorldContext {
     scene: { add() {}, remove() {} },
     collider: { add() {}, remove() {} },
     player: { camera: { position: new Vector3() }, body: { position: new Vector3() } },
-    cityLights: [],
+    lightSpots: new Set(),
     instances: { add: () => ({}), setData() {}, setBrightness() {}, remove() {} },
     planned: makePlannedKit(worldSeed),
     vehicles: new VehicleKit({ value: 0 }),

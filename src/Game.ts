@@ -43,7 +43,11 @@ import { Controls } from './classes/Controls.ts';
 
 import { Generator } from './classes/Generator.ts';
 import { GeneratorItem_CityBlock } from './classes/GeneratorItem_CityBlock.ts';
-import { GeneratorItem_CityLight } from './classes/GeneratorItem_CityLight.ts';
+import {
+  GeneratorItem_CityLight,
+  shareCityLights,
+  type LightSpot,
+} from './classes/GeneratorItem_CityLight.ts';
 import { GeneratorItem_Traffic } from './classes/GeneratorItem_Traffic.ts';
 
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
@@ -159,6 +163,7 @@ export class Game {
   sunLight!: DirectionalLight;
   ambientLight!: AmbientLight;
   cityLights: CityLight[] = [];
+  private readonly lightSpots = new Set<LightSpot>();
   instances!: InstancePool;
   districtNoise!: Perlin;
   generatorCityBlock: Generator<WorldContext> | null = null;
@@ -431,7 +436,7 @@ export class Game {
       scene: this.scene,
       collider: this.collider,
       player: this.player,
-      cityLights: this.cityLights,
+      lightSpots: this.lightSpots,
       instances: this.instances,
       planned:
         this.labTextures && !this.settings.lab
@@ -511,10 +516,7 @@ export class Game {
       for (let i = 0; i < 10; i++) {
         const light = new PointLight(0x000000, 100, 2000);
         light.decay = 1;
-        const l = {
-          light: light,
-          free: true,
-        };
+        const l = { light, power: 100 };
         this.scene.add(l.light);
         this.cityLights.push(l);
       }
@@ -688,7 +690,11 @@ export class Game {
     this.trackCameraVelocity(worldK);
     if (this.planned) this.planned.switchBudget = 1;
     if (this.generatorCityBlock !== null) this.generatorCityBlock.update(worldK);
-    if (this.generatorCityLights !== null) this.generatorCityLights.update(worldK);
+    if (this.generatorCityLights !== null) {
+      this.generatorCityLights.update(worldK);
+      shareCityLights(this.lightSpots, this.cityLights, this.player.camera.position);
+    }
+    this.easeDetail(k);
     if (this.generatorTraffic !== null) this.generatorTraffic.update(worldK);
 
     this.sound?.update(delta, () => this.soundFrame());
@@ -816,10 +822,24 @@ export class Game {
 
   private updateDetail() {
     if (!this.planned) return;
-    const detail = profiles[this.adaptive.active].detail;
-    this.planned.detailScale = detail;
-    this.furniture?.setDetailScale(detail);
-    this.planned.material.facade.detailScale.value = detail;
+    if (this.detailScale === null) this.setDetail(profiles[this.adaptive.active].detail);
+  }
+  private detailScale: number | null = null;
+  private setDetail(scale: number) {
+    this.detailScale = scale;
+    if (this.planned) {
+      this.planned.detailScale = scale;
+      this.planned.material.facade.detailScale.value = scale;
+    }
+    this.furniture?.setDetailScale(scale);
+  }
+  // A new quality preset moves the distances at which detail fades: let them
+  // slide there over a second or two, or everything would change at once.
+  private easeDetail(k: number) {
+    const to = profiles[this.adaptive.active].detail;
+    const now = this.detailScale;
+    if (now === null || now === to) return;
+    this.setDetail(Math.abs(to - now) < 0.004 ? to : now + (to - now) * ease(0.04, k));
   }
 
   private bindGraphics() {

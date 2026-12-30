@@ -251,20 +251,23 @@ describe('street furniture meshes', () => {
       return [block.level, active(), lights.size];
     };
     const south = CITY_BLOCK_SIZE / 2 + CURB;
-    const near = [2, props.length * 2, 1]; // each prop and its shadow
+    // each prop and its shadow, and the far version of the large ones
+    const near = [2, props.length * 2 + major, 1];
     const far = [1, major, 1];
+    const lit = [0, 0, 1]; // only its light, for as far as the light map reaches
     const gone = [0, 0, 0];
     expect(major).toBeGreaterThan(0);
     expect([block.level, active(), lights.size]).toEqual(gone);
     for (let pass = 0; pass < 2; pass++) {
-      expect(at(south + 260)).toEqual(gone);
-      expect(at(south + 240)).toEqual(far);
-      expect(at(south + 120)).toEqual(far);
-      expect(at(south + 100)).toEqual(near);
-      expect(at(south + 120)).toEqual(near); // hysteresis
-      expect(at(south + 140)).toEqual(far);
-      expect(at(south + 290)).toEqual(far);
-      expect(at(south + 310)).toEqual(gone);
+      expect(at(south + 275)).toEqual(lit);
+      expect(at(south + 255)).toEqual(far);
+      expect(at(south + 145)).toEqual(far);
+      expect(at(south + 125)).toEqual(near);
+      expect(at(south + 145)).toEqual(near); // hysteresis
+      expect(at(south + 170)).toEqual(far);
+      expect(at(south + 310)).toEqual(far);
+      expect(at(south + 330)).toEqual(lit);
+      expect(at(south + 800)).toEqual(gone);
     }
     // standing on the far curb counts as near, though the lot's centre is far
     expect(at(south + 3)).toEqual(near);

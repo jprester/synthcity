@@ -9,6 +9,7 @@
 // As windows become small on screen, the detail blends into the
 // occupancy-weighted mean of the bay, then of the floor.
 
+import { band, FADE_GLSL, PROP_BAND, TRIM_BAND } from './fade.ts';
 import { LAMP_LIGHT_GLSL, SIGN_LIGHT_GLSL, lampLightUniforms, signLightUniforms } from './signLight.ts';
 import { Color, MeshStandardMaterial, Vector3 } from 'three';
 import type { Texture } from 'three';
@@ -79,6 +80,7 @@ const common = /* glsl */ `
   flat varying vec3 vT, vB, vN;
   varying vec3 vWorldP; // for the sign light map
   flat varying vec3 vWorldN;
+  flat varying float vFade; // how much of a part that only shows near is there
 `;
 
 const vertexHooks = /* glsl */ `
@@ -88,6 +90,7 @@ const vertexHooks = /* glsl */ `
   vZone = aZone;
   vWin = aWin;
   vStyle = aStyle;
+  vFade = 1.;
   #ifdef USE_INSTANCING_COLOR
     // city instances: the pool's brightness is a per-instance seed, so copies
     // of one catalogue plan light different rooms (and never tint the albedo)
@@ -99,6 +102,13 @@ const vertexHooks = /* glsl */ `
   mat4 toWorld = modelMatrix;
   #ifdef USE_INSTANCING
     toWorld = modelMatrix * instanceMatrix;
+    // parts that only show near (Part in BuildingKit.ts)
+    if (aStyle.w < -1.5) {
+      float away = distance(cameraPosition.xz, toWorld[3].xz) / uDetailScale;
+      vFade = aStyle.w > -2.5 ? ${band(PROP_BAND, 'away')} : ${band(TRIM_BAND, 'away')};
+      vStyle.w = -1.;
+      if (vFade <= 0.) transformed = vec3(0.); // nothing to draw
+    }
   #endif
   // beacons grow about their centre to stay ~1.2 pixels across far off
   if (abs(aRole - 7.) < .5) {
@@ -1167,11 +1177,11 @@ export function createFacadeMaterial(textures: FacadeTextures, time: { value: nu
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\n' + common + SIGN_LIGHT_GLSL + LAMP_LIGHT_GLSL + surfaces,
+        '#include <common>\n' + common + FADE_GLSL + SIGN_LIGHT_GLSL + LAMP_LIGHT_GLSL + surfaces,
       )
       .replace(
         '#include <map_fragment>',
-        'Surface surf = facadeSurface();\nif (gCut > .5) discard;\ndiffuseColor.rgb = surf.albedo;',
+        'if (vFade < 1. && fadeNoise() >= vFade) discard;\nSurface surf = facadeSurface();\nif (gCut > .5) discard;\ndiffuseColor.rgb = surf.albedo;',
       )
       .replace(
         '#include <roughnessmap_fragment>',
@@ -1212,6 +1222,6 @@ export function createFacadeMaterial(textures: FacadeTextures, time: { value: nu
         'if (uDebug > .5) outgoingLight = uDebug > 2.5 && uDebug < 3.5 ? debugColor(surf) : debugColor(surf) * .09;\n#include <opaque_fragment>',
       );
   };
-  material.customProgramCacheKey = () => 'facade-v14';
+  material.customProgramCacheKey = () => 'facade-v15';
   return material;
 }

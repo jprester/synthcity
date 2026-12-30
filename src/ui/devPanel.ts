@@ -224,9 +224,9 @@ export function createDevPanel(game: Game): GUI {
   if (game.cityLights.length) {
     const pooled: PointLight[] = game.cityLights.map((l) => l.light);
     const intensity = groupProxy(
-      pooled,
-      (l) => l.intensity,
-      (l, v) => void (l.intensity = v),
+      game.cityLights,
+      (l) => l.power,
+      (l, v) => void (l.power = v),
     );
     lights.add(intensity.proxy, 'value', 0, 500, 1).name('city lights').onChange(intensity.apply);
     const distance = groupProxy(

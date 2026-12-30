@@ -3,39 +3,56 @@ import { CELL_SIZE, CITY_BLOCK_SIZE } from '../generation/world.ts';
 import type { GeneratorItem } from './Generator.ts';
 import type { CityLight, WorldContext } from './WorldContext.ts';
 
-// Assigns a pooled PointLight to a district edge cell.
-class GeneratorItem_CityLight implements GeneratorItem {
+export interface LightSpot {
   x: number;
   z: number;
-  cityLights: CityLight[];
-  lightIndex: number | null;
+  hue: number;
+}
 
-  constructor(x: number, z: number, context: WorldContext) {
-    this.x = x;
-    this.z = z;
+// A district edge cell that wants a light: shareCityLights hands them out.
+class GeneratorItem_CityLight implements GeneratorItem {
+  private spot: LightSpot | null = null;
 
-    this.cityLights = context.cityLights;
-    this.lightIndex = null;
-
+  constructor(
+    x: number,
+    z: number,
+    private readonly context: WorldContext,
+  ) {
     const hue = cityLightHue({ seed: context.seed, noise: context.noise, x, z });
     if (hue === null) return;
-
-    const i = this.cityLights.findIndex((l) => l.free);
-    if (i == -1) return;
     // over the middle of the crossing: at the block's corner it would hang
     // right against a tower's wall and burn it out
     const road = (CELL_SIZE - CITY_BLOCK_SIZE) / 2;
-    this.cityLights[i].light.position.set(this.x - road, 100, this.z - road);
-    this.cityLights[i].light.color.setHSL(hue, 1, 0.5);
-    this.cityLights[i].free = false;
-    this.lightIndex = i;
+    this.spot = { x: x - road, z: z - road, hue };
+    context.lightSpots.add(this.spot);
   }
   remove(): void {
-    if (this.lightIndex !== null) {
-      this.cityLights[this.lightIndex].free = true;
-    }
+    if (this.spot) this.context.lightSpots.delete(this.spot);
   }
-  update(): void {}
+}
+
+// The few lights go to the nearest spots, whatever way the camera came. A
+// light dims to nothing before its spot is out of range (the streaming disc
+// reaches further) or loses it to a nearer one, so none is seen to jump.
+const RANGE = 1800;
+const FULL = 0.55; // of the distance at which it has gone
+export function shareCityLights(
+  spots: Iterable<LightSpot>,
+  lights: readonly CityLight[],
+  camera: { x: number; z: number },
+): void {
+  const near = [...spots]
+    .map((spot) => ({ spot, d: Math.hypot(spot.x - camera.x, spot.z - camera.z) }))
+    .sort((a, b) => a.d - b.d || a.spot.x - b.spot.x || a.spot.z - b.spot.z);
+  const gone = Math.min(RANGE, near[lights.length]?.d ?? RANGE);
+  lights.forEach(({ light, power }, i) => {
+    const at = near[i];
+    const t = at ? Math.min(Math.max((gone - at.d) / (gone * (1 - FULL)), 0), 1) : 0;
+    light.intensity = power * t * t * (3 - 2 * t);
+    if (t === 0) return;
+    light.position.set(at.spot.x, 100, at.spot.z);
+    light.color.setHSL(at.spot.hue, 1, 0.5);
+  });
 }
 
 export { GeneratorItem_CityLight };

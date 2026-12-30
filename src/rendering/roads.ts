@@ -1,7 +1,8 @@
 import { STREET_GLSL } from './sidewalk.ts';
-import { MeshBasicMaterial } from 'three';
+import { MeshBasicMaterial, MeshStandardMaterial, type Texture } from 'three';
 import { CELL_SIZE } from '../generation/world.ts';
 import { GROUND_KINDS, groundKind, LONG, type GroundKind } from '../generation/groundTraffic.ts';
+import { band, CAR_BANDS, SHOW_GLSL } from './fade.ts';
 import { SIGN_LIGHT_GLSL, signLightUniforms } from './signLight.ts';
 
 // how strongly the wet asphalt takes the signs' light
@@ -25,6 +26,15 @@ const shares = (() => {
   });
 })();
 const is = (name: string) => `kind==${groundKind(name)}`;
+
+// How much of the full model, the simple one and the plain shape of a car shows
+// (fade.ts); at: its middle, on its road segment.
+export const CAR_FADE_GLSL = `
+  vec3 carFades(vec3 at){
+    float away=distance(cameraPosition,(modelMatrix*instanceMatrix*vec4(at,1.)).xyz);
+    return vec3(${CAR_BANDS.map((b) => band(b, 'away')).join(',')});
+  }
+`;
 
 // Each segment shares its motion parameters with its wet light footprints.
 // x = longitudinal phase, y = elevated, z = eastbound axis, w = local tint.
@@ -214,13 +224,19 @@ const asphalt = `
   }
 `;
 
-export function roadMaterial(clock: { readonly value: number }, cars: boolean, streetSeed: number) {
-  const material = new MeshBasicMaterial({
-    polygonOffset: !cars,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -2,
-  });
-  material.customProgramCacheKey = () => (cars ? 'road-cars-4' : 'road-deck-4');
+// cars: for the plain shapes of the cars far off, instead of the asphalt. They
+// are lit as the models are (vehicles.ts), or a car would change its colour as
+// it comes near and turns into its model.
+export function roadMaterial(
+  clock: { readonly value: number },
+  cars: boolean,
+  streetSeed: number,
+  environment: Texture | null = null,
+) {
+  const material = cars
+    ? new MeshStandardMaterial({ envMap: environment, envMapIntensity: 1.15, metalness: 0.4 })
+    : new MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  material.customProgramCacheKey = () => (cars ? 'road-cars-6' : 'road-deck-4');
   material.onBeforeCompile = (shader) => {
     if (!cars) shader.uniforms.streetSeed = { value: streetSeed };
     shader.uniforms.worldTime = clock;
@@ -241,6 +257,7 @@ export function roadMaterial(clock: { readonly value: number }, cars: boolean, s
       flat varying vec2 vSegment;
       flat varying vec4 vCar;
     ` +
+      (cars ? 'flat varying vec2 vShow;\nflat varying float vUp;' + CAR_FADE_GLSL : '') +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
@@ -278,6 +295,10 @@ export function roadMaterial(clock: { readonly value: number }, cars: boolean, s
         transformed=vec3(lane+p.x+car.side,p.y,(center+car.drift+p.z)*turn)*car.present;
         vSignP=(modelMatrix * instanceMatrix * vec4(transformed,1.)).xyz;
         vCar=vec4(car.brake,car.head,car.paint,float(kind));
+        vec3 fades=carFades(vec3(lane+car.side,0.,(center+car.drift)*turn));
+        vShow=fades.yz;
+        vUp=normal.y*.5+.5;
+        if(vShow.y<=vShow.x) transformed=vec3(0.);
       `
           : ''
       }
@@ -297,29 +318,22 @@ export function roadMaterial(clock: { readonly value: number }, cars: boolean, s
       flat varying vec4 vCar;
     ` +
       SIGN_LIGHT_GLSL +
-      (cars ? '' : STREET_GLSL + asphalt) +
+      (cars ? SHOW_GLSL + 'flat varying float vUp;\nvec3 carGlow;\n' : STREET_GLSL + asphalt) +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         cars
           ? `
+      if(hidden()) discard;
       int kind=int(vCar.w+.5);
-      vec3 light=1.+signLight(vSignP,vec3(0.,1.,0.),0.)*8.; // the signs' light on the paint
-      vec3 body=bodyPaint(kind,vCar.z)*.075*light;
-      vec3 second=secondPaint(kind,vCar.z)*.075*light;
+      vec3 body=bodyPaint(kind,vCar.z);
       vec3 paint=body;
+      carGlow=vec3(0.);
       bool boxy=${is('van')}||${is('courier')};
       bool cargo=${is('truck')}||${is('hauler')};
-      if(vPart.x==1.) paint=boxy?body:cargo?second:vec3(.0007,.002,.004);
+      if(vPart.x==1.&&!boxy) paint=cargo?secondPaint(kind,vCar.z):vHeight>1.395?body:vec3(.008,.011,.014);
       // a bus's rows of lit windows
-      if(vPart.x==1.&&${is('bus')}) paint=mix(body,vec3(.06,.04,.02),step(.72,abs(vLocal.x-vPart.y))*step(.95,vHeight)*step(vHeight,1.3)*step(.12,fract(vLocal.y*2.6)));
+      if(vPart.x==1.&&${is('bus')}) carGlow=vec3(.06,.04,.02)*step(.72,abs(vLocal.x-vPart.y))*step(.95,vHeight)*step(vHeight,1.3)*step(.12,fract(vLocal.y*2.6));
       float across=abs(vLocal.x-vPart.y);
-      // roof panel on the cabin top (it rises to 1.40)
-      if(vPart.x==1. && vHeight>1.395) paint=cargo?second:body;
-      if(vPart.x<1.5){
-        float band=smoothstep(.68,.74,abs(vLocal.x-vPart.y));
-        paint*=1.-.72*band;
-        paint+=vec3(.001,.004,.006)*pow(abs(sin(vLocal.y*1.6)),9.);
-      }
       // lamps on the body's end faces (|z| = 2.2); the geometry of
       // westbound and southbound lanes is turned, so its front is -z
       // Box-filtered over the pixel footprint, so a distant lamp gives its
@@ -329,13 +343,15 @@ export function roadMaterial(clock: { readonly value: number }, cars: boolean, s
         bool ahead=vLocal.y*vPart.y>0.;
         float fx=max(fwidth(across),1e-4);
         float fy=max(fwidth(vHeight),1e-4);
-        float h=ahead?.25:.31;
+        float h=ahead?.17:.2;
         float lx=clamp((min(h,across-.61+fx*.5)-max(-h,across-.61-fx*.5))/fx,0.,1.);
-        float ly=clamp((min(.135,vHeight-.71+fy*.5)-max(-.135,vHeight-.71-fy*.5))/fy,0.,1.);
-        vec3 head=headLamp(vCar.y)*.85;
-        vec3 tail=tailLamp(vCar.x);
-        paint=mix(paint,ahead?head:tail,lx*ly);
+        float ly=clamp((min(.09,vHeight-.71+fy*.5)-max(-.09,vHeight-.71-fy*.5))/fy,0.,1.);
+        carGlow=(ahead?headLamp(vCar.y)*1.25:tailLamp(vCar.x)*1.15)*lx*ly;
+        paint*=1.-lx*ly;
       }
+      // the flat tops would catch far more light than a model's sloped panels
+      // and glass: these values make both equally bright, measured
+      paint*=vUp>.9?.5:.9;
       diffuseColor.rgb=paint;
     `
           : `
@@ -351,6 +367,14 @@ export function roadMaterial(clock: { readonly value: number }, cars: boolean, s
       diffuseColor.rgb=paint;
     `,
       );
+    if (cars)
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vUp>.9?.6:.3;')
+        .replace(
+          '#include <emissivemap_fragment>',
+          `totalEmissiveRadiance+=carGlow+diffuseColor.rgb*(signLight(vSignP,vec3(0.),0.)*1.6
+          +mix(vec3(.02,.032,.042),vec3(.06,.09,.11),vUp*vUp));`,
+        );
   };
   return material;
 }
